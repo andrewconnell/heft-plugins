@@ -115,11 +115,22 @@ describe("absoluteLinks", () => {
     ["- **x**: [a](/docs/a.md)", "- **x**: [a](https://github.com/o/r/blob/main/docs/a.md)"],
     ["| a |\n| --- |\n| [a](a.md) |", "| a |\n| --- |\n| [a](https://github.com/o/r/blob/main/heft-plugins/x/a.md) |"],
     ["[a][b]\n\n[b]: b.md", "[a][b]\n\n[b]: https://github.com/o/r/blob/main/heft-plugins/x/b.md"],
+    ['[a](LICENSE "LICENSE")', '[a](https://github.com/o/r/blob/main/heft-plugins/x/LICENSE "LICENSE")'],
+    ['[a](b.md "x [y]")', '[a](https://github.com/o/r/blob/main/heft-plugins/x/b.md "x [y]")'],
+    ["| a |\n| --- |\n| [a\\|b](c.md) |", "| a |\n| --- |\n| [a\\|b](https://github.com/o/r/blob/main/heft-plugins/x/c.md) |"],
+    ["> [a\n> b](c.md)", "> [a\n> b](https://github.com/o/r/blob/main/heft-plugins/x/c.md)"],
+    ["`[a](b.md)` and [a](b.md)", "`[a](b.md)` and [a](https://github.com/o/r/blob/main/heft-plugins/x/b.md)"],
+    ["````md\n```\n[a](b.md)\n```\n````\n\n[a](b.md)", "````md\n```\n[a](b.md)\n```\n````\n\n[a](https://github.com/o/r/blob/main/heft-plugins/x/b.md)"],
   ])("makes %j absolute", (before, after) => {
     expect(absoluteLinks(before, base)).toBe(after);
   });
 
   it.each(["[a](#options)", "[a](https://stylelint.io)", "<https://stylelint.io>", "`[a](b.md)`", "```md\n[a](b.md)\n```", "a.md"])("leaves %j alone", (text) => {
     expect(absoluteLinks(text, base)).toBe(text);
+  });
+
+  // rather than an index.md with a link that goes nowhere
+  it.each(["[a]()", "[a](<b c.md>)"])("fails on %j, which it cannot rewrite", (text) => {
+    expect(() => absoluteLinks(text, base)).toThrow(/link/);
   });
 });

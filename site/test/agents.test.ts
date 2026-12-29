@@ -38,6 +38,10 @@ describe("renderIndex", () => {
     expect(quality).not.toContain("heft-a-plugin");
   });
 
+  it("keeps a description from reading as Markdown, and ends it with a period", () => {
+    expect(renderIndex([plugin({ slug: "b", description: "Sets [a] in <b>" })])).toContain("): Sets \\[a\\] in \\<b\\>. SPFx");
+  });
+
   it("names the catalog", () => {
     expect(text).toContain(`(${SITE}/catalog.json)`);
   });

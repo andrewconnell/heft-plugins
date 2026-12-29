@@ -69,20 +69,24 @@ function inline(tokens: Token[], base: string): Inline[] {
   }, []);
 }
 
+const isRelative = (href: string): boolean => !/^(#|[a-z][a-z\d+.-]*:)/i.test(href);
+
+/** Code of any kind, or what comes before a link's address and the address. */
+const CODE_OR_LINK = /(?<code>(?<ticks>`+)(?!`)[\s\S]*?(?<!`)\k<ticks>(?!`))|(?<before>\]\(|^ *\[[^\]]+\]: *)(?<href>[^\s()<>]+)/gm;
+
 /**
  * The same Markdown, with links that work away from its folder. Links
- * within the document stay.
+ * within the document stay. Throws when a relative link is left.
  */
 export function absoluteLinks(markdown: string, base: string): string {
-  let text = markdown;
-  walkTokens(new Lexer().lex(markdown), (token) => {
-    // a reference such as [a][b] has its address in the "def"
-    if (token.type !== "link" && token.type !== "def") return;
-    const { raw, href } = token as Tokens.Link | Tokens.Def;
-    if (/^(#|[a-z][a-z\d+.-]*:)/i.test(href)) return;
-    const at = raw.lastIndexOf(href);
-    // the address comes after the text, so [LICENSE](LICENSE) is safe
-    if (at > raw.lastIndexOf("]")) text = text.replaceAll(raw, () => raw.slice(0, at) + resolveLink(href, base) + raw.slice(at + href.length));
+  const text = markdown.replace(CODE_OR_LINK, (match: string, ...rest) => {
+    const { before, href } = rest.at(-1) as { before?: string; href?: string };
+    return before && href && isRelative(href) ? before + resolveLink(href, base) : match;
+  });
+  walkTokens(new Lexer().lex(text), (token) => {
+    if (token.type !== "link" && token.type !== "def" && token.type !== "image") return;
+    const { raw, href } = token as Tokens.Link | Tokens.Def | Tokens.Image;
+    if (isRelative(href)) throw new Error(`the site cannot make this link absolute: ${raw}. Write it as [text](address)`);
   });
   return text;
 }

@@ -14,7 +14,9 @@ export function renderIndex(plugins: CatalogPlugin[]): string {
   const categories = new Map<string, string[]>();
   for (const plugin of plugins) {
     const { markdown, runbook } = agentUrls(plugin.slug);
-    const line = `- [${shortName(plugin.name)}](${markdown}): ${plugin.description} SPFx ${plugin.spfx}. To add it, follow the [runbook](${runbook})`;
+    // plain text, so it must not read as Markdown
+    const description = plugin.description.replace(/[\\[\]<>*_`]/g, "\\$&").replace(/\.?$/, ".");
+    const line = `- [${shortName(plugin.name)}](${markdown}): ${description} SPFx ${plugin.spfx}. To add it, follow the [runbook](${runbook})`;
     categories.set(plugin.category.label, [...(categories.get(plugin.category.label) ?? []), line]);
   }
   return `${[

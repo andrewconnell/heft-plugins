@@ -35,8 +35,9 @@ The build fails, and names the file, when:
 
 - the README has no "Install", "Configure", "Options" or "Supported versions" section
 - an option in the JSON schema has no row in the options table
+- the README does not start with a `# ` title
 - "Supported versions" has no item such as "SPFx 1.22 to 1.24"
-- the README has Markdown that the site cannot show: HTML other than comments, images, footnotes, task lists, strikethrough, `---`, or an entity such as `&mdash;`
+- the README or the runbook has Markdown that the site cannot show: HTML other than comments, images, footnotes, task lists, strikethrough, `---`, an entity such as `&mdash;`, or a relative link that is not written as `[text](address)`
 
 This also covers a plugin that is not released yet, so a problem fails the pull request that brings it. Pull requests test the site only when a file in `site/` or a file that the site shows or imports changes, as `scripts/affected.mts` lists.
 

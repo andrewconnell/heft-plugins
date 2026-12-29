@@ -99,6 +99,14 @@ async function loadPlugin(root: string, folder: string, released: boolean, npm: 
     const base = `${SITE.repoUrl}/blob/main/${folder}/`;
     const markdown = readFileSync(join(dir, "README.md"), "utf8");
     const readme = inFile("README.md", () => readReadme(markdown, base, pkg.description, options));
+    const agentFiles = {
+      readme: inFile("README.md", () => absoluteLinks(markdown, base)),
+      runbook: inFile("RUNBOOK.md", () => {
+        const text = readFileSync(join(dir, "RUNBOOK.md"), "utf8");
+        parseMarkdown(text, base);
+        return absoluteLinks(text, base);
+      }),
+    };
     // after the checks, so that a new plugin fails on its own pull request
     if (published.state === "missing") return [];
     return [
@@ -114,8 +122,7 @@ async function loadPlugin(root: string, folder: string, released: boolean, npm: 
         agentPrompt: `Read ${agentUrls(slug).runbook} and follow it to add ${pkg.name} to this SPFx project.`,
         sourceUrl,
         ...readme,
-        readme: absoluteLinks(markdown, base),
-        runbook: absoluteLinks(readFileSync(join(dir, "RUNBOOK.md"), "utf8"), base),
+        ...agentFiles,
       },
     ];
   } catch (error) {
