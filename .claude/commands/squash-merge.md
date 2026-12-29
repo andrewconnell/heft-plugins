@@ -192,7 +192,7 @@ A PR without these headings still works — step 8 falls back to the plan/spec f
 
    Omit any bucket that is empty rather than printing a zero count, and omit the `PLANS` line when step 10 has no plan to remove. The `AUTHORS` line repeats the `Co-Authored-By:` trailers that end the body (step 7), so a missing one shows before the merge; print `AUTHORS  none` when the commits carry none.
 
-   `CHECKS` sums up `gh pr checks <num> --repo <repo>`. Name each check that failed or still runs. In `<this-repo>`, `checks` and `title` are required, and GitHub refuses the merge until both pass. `checks` is **not listed** until every other job has finished, so a list without it is not a pass. Wait for both before you ask for approval, and never use `--admin` to get around them:
+   `CHECKS` sums up `gh pr checks <num> --repo <repo>`. Name each check that failed or still runs. In `<this-repo>`, `checks` and `title` are required, and GitHub refuses the merge until both pass. `checks` is **not listed** until every other job has finished, so a list without it is not a pass. Wait for both before you ask for approval, and never use `--admin` to get around them. The loop takes up to 20 minutes, so run it in the background, and start it again if it is cut off:
 
    ```bash
    for i in $(seq 1 80); do
@@ -203,6 +203,8 @@ A PR without these headings still works — step 8 falls back to the plan/spec f
    done
    gh pr checks <num> --repo <repo>
    ```
+
+   In `<this-repo>`, if `checks` or `title` is still missing or pending after the loop, stop and report which one. Do not ask for approval.
 
    For a release PR, put `🚨 PUBLISHES <package> <version> to npm` first.
 
@@ -233,7 +235,7 @@ A PR without these headings still works — step 8 falls back to the plan/spec f
 
     Do not add `[skip ci]` to this commit. The push makes it the PR's new head, and the required checks (`checks` and `title`) must report on it: a skipped workflow leaves them pending and blocks the merge. Wait for both again with the loop from step 9.
 
-    If a required check fails, stop and report.
+    If a required check fails, or is still missing or pending after the loop, stop and report. Do not merge.
 
     If the worktree is dirty, the commit fails, or the push is rejected, stop and report — do not merge with the plan still on the branch, and never force-push.
 
@@ -248,11 +250,13 @@ A PR without these headings still works — step 8 falls back to the plan/spec f
 
     `--delete-branch` removes only the remote branch here, because `--repo` is set. Step 11 removes the local one.
 
-    Capture the squash-commit SHA — steps 12 and 13 both need it, and step 12 writes it into a public comment:
+    Confirm that the merge happened, and capture the squash-commit SHA, called `<squash-sha>` below — steps 12 and 13 both need it, and step 12 writes it into a public comment:
 
     ```bash
-    gh pr view <num> --repo <repo> --json mergeCommit -q .mergeCommit.oid
+    gh pr view <num> --repo <repo> --json state,mergeCommit -q '.state + " " + .mergeCommit.oid'
     ```
+
+    Unless it prints `MERGED` and a SHA, stop and report. Do not clean up anything.
 
 1. **Clean up the local branch and worktree.** Skip this entire step unless `<repo>` is `<this-repo>` **and** the local clone has the branch **and** `isCrossRepository` is false — a different repo's branch does not exist here, and a fork's branch can share its name with an unrelated local one. Report each skip; never swallow one silently.
 
@@ -265,15 +269,21 @@ A PR without these headings still works — step 8 falls back to the plan/spec f
 
     That prints the worktree that has the PR's branch checked out. Start every command below with the same two assignments, then:
 
-    - **No worktree has it checked out?** That is the common case for a branch that was never worked on in a worktree. Skip the removal and go straight to `git branch -d -- "$head"`.
+    - **No worktree has it checked out?** That is the common case for a branch that was never worked on in a worktree. Skip the removal and go straight to deleting the branch.
     - **Dirty?** If `git -C "$worktree" status --porcelain` prints anything, **skip and report**. Never force; uncommitted work is not yours to discard.
+    - **Ignored files?** `git worktree remove` deletes them without asking. If `git -C "$worktree" status --porcelain --ignored` lists anything that an install, a build or a test cannot make again, such as notes, a `.env` file or `.superpowers/`, **skip and report** it. `node_modules/`, `lib/`, `dist/`, `temp/` and the like are safe to lose.
     - **Is it the current working directory, or does the cwd sit inside it?** `cd` to the main checkout, the first entry of `git worktree list`, and go on. If that is not possible, skip and report. A worktree cannot remove itself.
     - **Otherwise:**
 
       ```bash
       git worktree remove -- "$worktree"
-      git branch -d -- "$head"
       ```
+
+    Then delete the branch, unless its worktree is still there. `<sha>` is the one that step 10 passed to `--match-head-commit`, not `<squash-sha>`:
+
+    ```bash
+    git merge-base --is-ancestor "refs/heads/$head" <sha> && git branch -D -- "$head"
+    ```
 
     Finally, regardless of which branches above were taken:
 
@@ -281,7 +291,7 @@ A PR without these headings still works — step 8 falls back to the plan/spec f
     git fetch --prune
     ```
 
-    `git branch -d` refuses to delete unmerged work. If it refuses, report the refusal and move on — **never** reach for `-D`.
+    `git branch -d` cannot do this: a squash merge makes a new commit, so git always sees the branch as unmerged. The `merge-base` check takes its place. It passes only when every commit on the local branch was part of what was merged. If it fails, the branch has commits that were not part of the PR, or `<sha>` is not in the local clone: keep the branch, report it and move on.
 
 1. **Re-check the referenced issues.** Re-resolve each ref from step 5:
 
@@ -295,7 +305,7 @@ A PR without these headings still works — step 8 falls back to the plan/spec f
 
     ```bash
     gh issue comment <number> --repo <owning-repo> \
-      --body "Resolved by <sha> (<repo>#<num>)."
+      --body "Resolved by <squash-sha> (<repo>#<num>)."
     gh issue close <number> --repo <owning-repo>
     ```
 
@@ -318,9 +328,9 @@ A PR without these headings still works — step 8 falls back to the plan/spec f
 - **Never merge a release PR** of this repo that the user did not name. Merging it publishes to npm.
 - **An agent that merges on its own** also needs a review by a second agent, with its findings fixed (`CLAUDE.md` → *Working unattended*).
 - **Never execute a manual checklist item** on the operator's behalf. Only read-only verification commands run automatically.
-- **Never `git branch -D`.** Only `-d`. A refusal is information, not an obstacle.
+- **Never `git branch -D` without the `merge-base` check** from step 11 in the same command. A failed check is information, not an obstacle.
 - **Never `git worktree remove --force`.**
-- **Never remove a worktree with uncommitted changes**, or the current working directory.
+- **Never remove a worktree with uncommitted changes**, with ignored files that cannot be made again, or that is the current working directory.
 - **Never hard-block a merge** over a manual checklist item or the version advice. Those are advisory; a blocker requires acknowledgment, not compliance. The other stops in this file are real.
 - **Skip all local cleanup** when the merge target is a different repo.
 - **Never merge with a superpowers plan still on the branch** in this repo; if removing it fails, stop and report.
