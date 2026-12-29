@@ -83,6 +83,8 @@ The domain is a setting of the repository, under **Pages**, and a DNS record: a 
 - **Every day**, `site/tools/monitor.mts` checks that every page and its files for agents answer, that `http://` goes to `https://`, and that the certificate is good for more than 14 days. A failure opens the issue "The site check failed", and the next good run closes it. To check now, run `node site/tools/monitor.mts`
 - **Every Monday**, [afdocs](https://afdocs.dev/) and [isitagentready.com](https://isitagentready.com/) report how well agents can read the site, in the job summary. Findings do not fail the run
 
+GitHub turns off scheduled workflows in a public repository after 60 days without activity in it. Turn this one on again from the Actions tab.
+
 GitHub Pages cannot answer with Markdown when a client asks for it with an `Accept` header, or send its own headers. Findings about those stay.
 
 ## Analytics

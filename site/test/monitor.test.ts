@@ -32,6 +32,7 @@ describe("checkSite", () => {
   it.each([
     ["a missing runbook", { [`${SITE}plugins/x/llms.txt`]: () => new Response("", { status: 404 }) }, /plugins\/x\/llms\.txt/, /404/],
     ["a page that moved", { [SITE]: () => new Response(null, { status: 301, headers: { location: "https://example.com/" } }) }, /andrewconnell\.com\/$/, /301 to https:\/\/example\.com/],
+    ["an empty page", { [`${SITE}plugins/x/`]: () => new Response("\n") }, /plugins\/x\/$/, /200, but it is empty/],
     ["http without a redirect", { "http://heftplugins.andrewconnell.com/": () => new Response("") }, /^http:/, /200/],
     ["a redirect to another host", { "http://heftplugins.andrewconnell.com/": () => new Response(null, { status: 301, headers: { location: "https://example.com/" } }) }, /^http:/, /example/],
     ["an empty sitemap", { [`${SITE}sitemap.xml`]: () => new Response("<urlset/>") }, /sitemap/, /no plugin/],
@@ -51,7 +52,7 @@ describe("checkSite", () => {
 
   it("tries three times before it fails", async () => {
     let answers = 0;
-    const flaky = { [`${SITE}llms.txt`]: () => new Response("", { status: ++answers < 3 ? 503 : 200 }) };
+    const flaky = { [`${SITE}llms.txt`]: () => new Response("text", { status: ++answers < 3 ? 503 : 200 }) };
     expect(failed(await site(flaky).run())).toEqual([]);
     const down = site({ [`${SITE}llms.txt`]: () => { throw new Error("ECONNRESET"); } });
     expect(failed(await down.run())[0]?.detail).toContain("ECONNRESET");
@@ -80,6 +81,16 @@ describe("syncIssue", () => {
 
   it("leaves an issue with a similar title alone", () => {
     expect(run([good], [{ number: 8, title: `${TITLE} again` }])).toEqual([]);
+  });
+
+  // anyone can open an issue with this title in a public repo
+  it("looks only at issues that the workflow opened", () => {
+    let list: string[] = [];
+    syncIssue([good], (args) => {
+      list = args;
+      return "[]";
+    });
+    expect(list[list.indexOf("--search") + 1]).toBe(`"${TITLE}" in:title author:app/github-actions`);
   });
 
   it("writes a table that a pipe cannot break", () => {

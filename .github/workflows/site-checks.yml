@@ -22,7 +22,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.schedule }}
+  # one group, so that two runs cannot both open an issue
+  group: ${{ github.workflow }}
   cancel-in-progress: false
 
 jobs:

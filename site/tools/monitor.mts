@@ -41,7 +41,9 @@ export async function checkSite(siteUrl: string, { get, certificate, now, wait }
   const page = (url: string): Promise<Check> =>
     check(url, async () => {
       const response = await get(url);
-      return { ok: response.status === 200, detail: answers(response) };
+      if (response.status !== 200) return { ok: false, detail: answers(response) };
+      const empty = !(await response.text()).trim();
+      return { ok: !empty, detail: empty ? "200, but it is empty" : "200" };
     });
 
   let pages: string[] = [];
@@ -74,7 +76,7 @@ export function report(checks: Check[]): string {
 }
 
 export function syncIssue(checks: Check[], gh: (args: string[]) => string): void {
-  const found = JSON.parse(gh(["issue", "list", "--state", "open", "--search", `"${TITLE}" in:title`, "--json", "number,title"])) as { number: number; title: string }[];
+  const found = JSON.parse(gh(["issue", "list", "--state", "open", "--search", `"${TITLE}" in:title author:app/github-actions`, "--json", "number,title"])) as { number: number; title: string }[];
   const open = found.find((issue) => issue.title === TITLE);
   const text = report(checks);
   if (checks.every((check) => check.ok)) {
