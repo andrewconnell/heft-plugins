@@ -1,0 +1,11 @@
+{
+  "changes": [
+    {
+      "comment": "Name Andrew Connell as the copyright holder",
+      "type": "none",
+      "packageName": "@andrewconnell/heft-stylelint-plugin"
+    }
+  ],
+  "packageName": "@andrewconnell/heft-stylelint-plugin",
+  "email": "me@andrewconnell.com"
+}

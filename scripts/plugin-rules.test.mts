@@ -58,6 +58,7 @@ const broken: [name: string, change: (dir: string) => void, expected: RegExp][] 
   ['no files list', editJson('package.json', (p) => { delete p.files; }), /files/],
   ['source in the package', editJson('package.json', (p) => { p.files.push('src/'); }), /src\//],
   ['no license file', (dir) => rmSync(join(dir, 'LICENSE')), /LICENSE/],
+  ['another copyright holder', (dir) => writeFileSync(join(dir, 'LICENSE'), 'MIT License\n\nCopyright (c) Someone Else\n'), /LICENSE.*Andrew Connell/],
   ['no README', (dir) => rmSync(join(dir, 'README.md')), /README\.md/],
   ['an option without a description', editJson(SCHEMA, (s) => { s.properties = { files: { type: 'array' } }; }), /files.*description/],
   ['an option nested in a list without a description', editJson(SCHEMA, (s) => {
@@ -100,6 +101,13 @@ test('accepts other ways to write the files list', () => {
   const change = editJson('package.json', (p) => { p.files = ['./lib', '!lib/**/*.spec.*', 'heft-plugin.json']; });
   assert.deepEqual(problemsAfter(change), []);
 });
+
+for (const years of ['', '2026 ', '2025-2026 ']) {
+  test(`accepts a license with the years "${years.trim()}"`, () => {
+    const license = `MIT License\n\nCopyright (c) ${years}Andrew Connell\n`;
+    assert.deepEqual(problemsAfter((dir) => writeFileSync(join(dir, 'LICENSE'), license)), []);
+  });
+}
 
 test('reports a package folder that Rush would not publish', () => {
   const root = mkdtempSync(join(tmpdir(), 'plugin-rules-'));

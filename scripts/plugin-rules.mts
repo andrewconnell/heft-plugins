@@ -138,6 +138,10 @@ export function checkPackage(root: string, folder: string): string[] {
   for (const file of required) {
     if (!existsSync(join(dir, file))) report(`${file} is missing`);
   }
+  const license = join(dir, 'LICENSE');
+  if (existsSync(license) && !/^Copyright \(c\) (\d{4}(-\d{4})? )?Andrew Connell\b/m.test(readFileSync(license, 'utf8'))) {
+    report('LICENSE must name Andrew Connell as the copyright holder');
+  }
   if (existsSync(join(dir, 'binding.gyp'))) report('binding.gyp makes npm run a build on install');
   if (!pkg.scripts?.test) report('package.json has no test script, so Rush would skip its tests');
 
