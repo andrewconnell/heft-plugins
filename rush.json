@@ -17,6 +17,11 @@
       "packageName": "@andrewconnell/heft-stylelint-plugin",
       "projectFolder": "heft-plugins/stylelint-plugin",
       "reviewCategory": "plugins"
+    },
+    {
+      "packageName": "@andrewconnell/heft-webpack-config-dump-plugin",
+      "projectFolder": "heft-plugins/webpack-config-dump-plugin",
+      "reviewCategory": "plugins"
     }
   ]
 }

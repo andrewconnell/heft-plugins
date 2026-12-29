@@ -37,6 +37,7 @@ Packages that are not Heft plugins, in `packages/`, meet the rules that apply to
 
 - Errors name the file or setting, and say how to fix it
 - Development builds, production builds, watch mode and incremental builds each have a defined behavior. In watch mode a plugin runs again only when its inputs change
+- A plugin that reads or changes the webpack config uses the hooks of Microsoft's webpack task. See ADR [0008](../../docs/adrs/0008-webpack-plugins-use-the-heft-accessor-hooks.md)
 - Secrets are never logged, and never written to the build output. A message may show a variable's name, not its value
 
 ## Proof

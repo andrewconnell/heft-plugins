@@ -34,11 +34,12 @@ A test project needs at least one case that passes and one that fails. Every cas
 | `expect.output` | see below | Regular expressions that the output must match |
 | `expect.noOutput` | no | Regular expressions that the output must not match |
 | `expect.files`, `expect.noFiles` | no | Files that must, or must not, exist after the build |
+| `expect.contents`, `expect.noContents` | no | For each file, regular expressions that its text must, or must not, match: `{ "temp/a.json": ["\"mode\""] }` |
 
 Each case must prove that the plugin did its job:
 
 - **A case that fails** names the plugin's message in `expect.output`. Otherwise a mistake in the project would count
-- **A case that passes** names a message in `expect.output` or a file in `expect.files`. Otherwise a plugin that Heft never loaded would pass
+- **A case that passes** names a message in `expect.output`, a file in `expect.files`, or text in `expect.contents`. Otherwise a plugin that Heft never loaded would pass
 
 A case can replace `package.json` in its own folder, but nothing is installed from it. `project/` cannot hold one.
 

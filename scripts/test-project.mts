@@ -30,11 +30,14 @@ export interface TestCase {
     /** Files that must exist after the build. */
     files?: string[];
     noFiles?: string[];
+    /** Regular expressions that a file must match, by its path. */
+    contents?: Record<string, string[]>;
+    noContents?: Record<string, string[]>;
   };
 }
 
 const CASE_FIELDS = ['name', 'files', 'command', 'env', 'expect'];
-const EXPECT_FIELDS = ['build', 'output', 'noOutput', 'files', 'noFiles'];
+const EXPECT_FIELDS = ['build', 'output', 'noOutput', 'files', 'noFiles', 'contents', 'noContents'];
 
 /** What npm installs, which a case can replace only for itself. */
 const INSTALLED = ['package.json', 'package-lock.json'];
@@ -64,6 +67,12 @@ export function readCases(dir: string): TestCase[] {
       const value = item.expect[field];
       if (value !== undefined && !isTextList(value)) throw new Error(`${item.name}: expect.${field} must be a list of text`);
     }
+    for (const field of ['contents', 'noContents'] as const) {
+      const value: unknown = item.expect[field] ?? {};
+      if (typeof value !== 'object' || Array.isArray(value) || !Object.values(value!).every(isTextList)) {
+        throw new Error(`${item.name}: expect.${field} must be an object with a list of text for each file`);
+      }
+    }
     if (item.files && !existsSync(join(dir, item.files))) {
       throw new Error(`${item.name}: there is no folder ${item.files}`);
     }
@@ -72,8 +81,9 @@ export function readCases(dir: string): TestCase[] {
       throw new Error(`${item.name}: a case that fails must name the message in expect.output`);
     }
     // Otherwise a plugin that Heft never loaded would pass.
-    if (item.expect.build === 'passes' && !item.expect.output?.length && !item.expect.files?.length) {
-      throw new Error(`${item.name}: a case that passes must name what the plugin did, in expect.output or expect.files`);
+    const contents = Object.values(item.expect.contents ?? {}).flat();
+    if (item.expect.build === 'passes' && ![item.expect.output, item.expect.files, contents].some((list) => list?.length)) {
+      throw new Error(`${item.name}: a case that passes must name what the plugin did, in expect.output, expect.files or expect.contents`);
     }
   }
   if (!cases.some((item) => item.expect.build === 'passes')) throw new Error('cases.json needs a case that passes');
@@ -106,6 +116,22 @@ export function checkResult(
   }
   for (const file of expect.noFiles ?? []) {
     if (existsSync(join(project, file))) problems.push(`the build should not write ${file}`);
+  }
+  for (const field of ['contents', 'noContents'] as const) {
+    for (const [file, patterns] of Object.entries(expect[field] ?? {})) {
+      const path = join(project, file);
+      if (!existsSync(path)) {
+        problems.push(`the build should write ${file}`);
+        continue;
+      }
+      const text = readFileSync(path, 'utf8');
+      for (const pattern of patterns) {
+        const should = field === 'contents';
+        if (new RegExp(pattern, 'm').test(text) !== should) {
+          problems.push(`${file} should ${should ? '' : 'not '}match /${pattern}/`);
+        }
+      }
+    }
   }
   return problems;
 }
