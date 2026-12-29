@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(*npm publish*)",
+      "Bash(*npm unpublish*)",
+      "Bash(*npm dist-tag*)",
+      "Bash(*npm deprecate*)",
+      "Bash(*rush publish*)"
+    ]
+  },
+  "enabledPlugins": {
+    "superpowers@claude-plugins-official": true
+  }
+}

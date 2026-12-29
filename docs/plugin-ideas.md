@@ -172,7 +172,7 @@ Requested by Andrew: one set of rules that every plugin must meet, so that agent
 - Catalog metadata for the site: category, summary and supported versions
 - Has an agent runbook (see Agent runbooks)
 
-**Tabled by Andrew:** where the rules live and how they are enforced. His first thought is `.claude/rules/PLUGIN.md`.
+**Decided by Andrew:** the rules are in [`.claude/rules/PLUGIN.md`](../.claude/rules/PLUGIN.md), which replaces this list.
 
 ## Agent runbooks
 

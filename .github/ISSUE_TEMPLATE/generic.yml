@@ -1,0 +1,25 @@
+name: Generic issue
+description: Anything that is not a bug report
+
+body:
+- type: textarea
+  attributes:
+    label: Why
+    description: The problem, and who has it. Link to related issues.
+
+- type: textarea
+  attributes:
+    label: Done when
+    description: Conditions that someone can check. For a plugin, include the build that must pass and the build that must fail.
+    value: |
+      - [ ] 
+      - [ ] 
+
+- type: textarea
+  attributes:
+    label: Options and decisions
+    description: For a plugin, every option with its default. Also any constraint or decision that must not change later.
+
+- type: textarea
+  attributes:
+    label: References

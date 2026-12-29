@@ -198,9 +198,7 @@ Launch needs the site, stylelint and waves A and B. It does not wait for waves C
 
 ## Plugin rules
 
-The rules proposed in [plugin-ideas.md](../../plugin-ideas.md#plugin-rules) are what each pull request is reviewed against. Stylelint proves them.
-
-Where they live and how they are enforced is tabled by Andrew. It must be settled before the stylelint work in phase 3 starts. Phases 1 and 2 do not need it.
+**Andrew:** the rules live in [`.claude/rules/PLUGIN.md`](../../../.claude/rules/PLUGIN.md). Pull request checks enforce the ones a script can test, and review covers the rest. Stylelint proves them. See ADR [0001](../../adrs/0001-plugin-rules-in-one-file.md).
 
 ## Unattended work
 
@@ -226,7 +224,7 @@ Where they live and how they are enforced is tabled by Andrew. It must be settle
 
 ## Open
 
-1. **Plugin rules:** location and enforcement. Tabled by Andrew
+Nothing.
 
 ## Left to the builder
 
