@@ -32,7 +32,7 @@ The rollout is meant to run mostly unattended. If Andrew had to merge every pull
 
 Option 1.
 
-- An agent merges only when every required check passes and a second agent, which did not write the code, has reviewed the pull request and its findings are fixed
+- An agent merges only when every check has finished and passed, and a second agent, which did not write the code, has reviewed the pull request and its findings are fixed
 - Agents never bypass a check, weaken a test, or change the rulesets
 - Agents build only issues that Andrew approved
 

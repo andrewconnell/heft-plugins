@@ -65,6 +65,7 @@ To add a plugin, copy the stylelint plugin's layout, add the project to `rush.js
 
 - Work on an `issue-###-<slug>` branch from `main`, in a worktree under `.claude/worktrees/`
 - Pull requests target `main` and are squash merged. The title is a Conventional Commit of 50 characters or fewer
+- Merge with `gh pr merge <n> --squash --match-head-commit <sha> --subject "<title> (#<n>)" --body "…"`. Without `--subject`, GitHub uses the commit's own message when there is only one commit
 - A pull request that changes a package needs a file from `rush change`, until release automation (#12) replaces it
 
 ### Working unattended
@@ -72,9 +73,9 @@ To add a plugin, copy the stylelint plugin's layout, add the project to `rush.js
 - Work only on issues that are sub-issues of epic #6, or that Andrew asks for. Never build an issue just because someone opened it
 - Take only issues whose blockers are closed
 - Agents merge every pull request except release pull requests. Andrew merges those, because merging one publishes to npm
-- Merge only when every required check passes and a second agent, which did not write the code, has reviewed the pull request and its findings are fixed
+- Merge only when every check on the pull request has finished and passed, and a second agent, which did not write the code, has reviewed the pull request and its findings are fixed
 - Never bypass a failing check, weaken a test to make it pass, or change the repo's rulesets
-- Stop, comment on the issue and add the `decision` label when you need a credential, a live tenant, an npm action or a new option that changes the design, or when the same failure has beaten you three times. Then take the next unblocked issue
+- Stop, comment on the issue and add the `decision` label when you need a credential, a live tenant, an npm action or a new option that changes the design, or when you are about to try a third time to fix the same failure. Then take the next unblocked issue
 
 ## Releases
 

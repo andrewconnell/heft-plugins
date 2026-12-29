@@ -51,7 +51,7 @@ issue-###-<slug>
 
 ### Base branch
 
-The `issue-###-` prefix governs the branch **name**, not what it branches **from**. Per `CLAUDE.md` → *Branching Strategy*, branch all work — feature and content — from `main`:
+The `issue-###-` prefix governs the branch **name**, not what it branches **from**. Per `CLAUDE.md` → *Branches and pull requests*, branch all work from `main`:
 
 ```bash
 git worktree add .claude/worktrees/issue-###-<slug> \
