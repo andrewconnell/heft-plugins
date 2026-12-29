@@ -24,6 +24,7 @@ templates/                    the start of a new plugin
 docs/adrs/                    decisions
 docs/releasing.md             how packages reach npm
 scripts/                      repo checks (.mts, no dependencies)
+site/                         the catalog site, its own npm package outside Rush
 docs/superpowers/specs/       designs
 .claude/rules/                rules by topic
 ```
@@ -65,6 +66,8 @@ To test a built plugin in a real SPFx project, run `node scripts/test-project.mt
 
 Use `npm test`, not `heft test` alone. The script turns on Jest's ESM mode, which ESM-only packages such as Stylelint need. The `jest` global does not exist in that mode, so write fakes by hand instead of using `jest.fn()`.
 
+The site has its own commands. See [`docs/site.md`](../docs/site.md).
+
 ## How a plugin works
 
 - `heft-plugin.json` declares the plugin, its entry point and its options schema
@@ -82,7 +85,7 @@ To add a plugin, run `node scripts/new-plugin.mts <name> "<description>"`, then 
 
 ### Checks
 
-- `pull-request.yml` builds and tests on Node.js 22 and 24, builds the SPFx test project of each plugin that the change affects, checks the plugin rules, and lints and audits the workflows. Its `checks` job sums them up
+- `pull-request.yml` builds and tests on Node.js 22 and 24, builds the SPFx test project of each plugin that the change affects, builds and tests the site, checks the plugin rules, and lints and audits the workflows. Its `checks` job sums them up
 - `pull-request-title.yml` checks the title with commitlint. It does not accept GitHub's default `Revert "…"` title: use `revert: …`
 - A commit hook runs the same rules on each commit. Git reads hooks only from the main checkout, so run `rush install` there once. An install in a worktree does not turn the hook on
 - Pin every action to a full commit SHA with its version in a comment: `uses: actions/checkout@<sha> # v7.0.1`

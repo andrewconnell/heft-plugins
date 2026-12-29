@@ -13,5 +13,5 @@ Every file this repo maintains is TypeScript, except where a tool accepts only J
 
 - Scripts are `.mts` files in `scripts/`, run directly with `node scripts/foo.mts`. Node.js strips the types, so there is no build step
 - Use only syntax that Node.js can strip: no `enum`, `namespace` or constructor parameter properties
-- Use Node.js built-ins only. The repo root has no `package.json`, so scripts have no dependencies to install
+- Use Node.js built-ins only in `scripts/`. The repo root has no `package.json`, so scripts have no dependencies to install
 - Tests are `scripts/*.test.mts`, run with `node --test`
