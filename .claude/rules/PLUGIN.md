@@ -43,7 +43,7 @@ Packages that are not Heft plugins, in `packages/`, meet the rules that apply to
 
 - The package has a `test` script, because Rush skips a package without one **(checked)**
 - Unit tests cover what the plugin does with real files, not only that it registers a hook
-- An SPFx project in `test-projects/<name>` installs the packed plugin, and a script checks one build that must pass and one that must fail
+- An SPFx project in `test-projects/<name>-plugin` installs the packed plugin, and its `cases.json` has one build that must pass and one that must fail **(checked)**. See [`test-projects/README.md`](../../test-projects/README.md)
 - Tests pass on every supported Node.js version, and on the oldest and newest supported SPFx versions
 - Code that calls Azure or Microsoft 365 is tested against a local fake. Andrew runs the live check before the first release
 

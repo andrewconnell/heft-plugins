@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { checkTestProject } from './test-project.mts';
 
 // Checks the rules in .claude/rules/PLUGIN.md that a script can test.
 // Run it with `node scripts/plugin-rules.mts`.
@@ -207,7 +208,10 @@ if (import.meta.main) {
   const root = join(import.meta.dirname, '..');
   const problems = [
     ...checkRegistration(root),
-    ...publishedPackages(root).flatMap((folder) => checkPackage(root, folder)),
+    ...publishedPackages(root).flatMap((folder) => [
+      ...checkPackage(root, folder),
+      ...(folder.startsWith('heft-plugins/') ? checkTestProject(root, folder) : []),
+    ]),
   ];
   for (const problem of problems) console.error(problem);
   process.exitCode = problems.length > 0 ? 1 : 0;

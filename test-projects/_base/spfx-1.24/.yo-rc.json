@@ -1,0 +1,21 @@
+{
+  "@microsoft/generator-sharepoint": {
+    "whichFolder": "subdir",
+    "solutionName": "spfx-base",
+    "packageManager": "npm",
+    "skipFeatureDeployment": true,
+    "useGulp": false,
+    "componentType": "webpart",
+    "template": "react",
+    "componentName": "HelloWorld",
+    "plusBeta": false,
+    "isCreatingSolution": true,
+    "nodeVersion": "22.24.0",
+    "sdksVersions": {},
+    "version": "1.24.2",
+    "libraryName": "spfx-base",
+    "libraryId": "d6b07918-4612-489c-b5d8-876d0fe6c0b2",
+    "environment": "spo",
+    "solutionShortDescription": "spfx-base description"
+  }
+}

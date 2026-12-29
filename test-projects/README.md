@@ -1,0 +1,47 @@
+# Test projects
+
+Each plugin is tested in a real SPFx project that installs the packed plugin with npm, as a user would.
+
+```text
+_base/spfx-<version>/     an SPFx project from Microsoft's generator, with a lockfile
+<plugin folder name>/
+  cases.json              the builds to run, and what each one must do
+  project/                files that every case copies over the base project
+  <other folders>/        files that one case adds
+```
+
+Build the plugins first, then run a test project from the repo root:
+
+```bash
+npx -y @microsoft/rush@5.183.0 rebuild
+node scripts/test-project.mts stylelint-plugin
+node scripts/test-project.mts stylelint-plugin --spfx 1.22    # needs Node.js 22
+```
+
+The projects are built in `temp/test-projects/`, and stay there so that you can look at them.
+
+## Write cases.json
+
+A test project needs at least one case that passes and one that fails. Every case starts from a clean project.
+
+| Field | Required | What it does |
+| --- | --- | --- |
+| `name` | yes | Says what the case proves |
+| `command` | yes | Arguments for `heft`, such as `["build", "--clean", "--production"]` |
+| `files` | no | A folder in this test project to copy over the SPFx project |
+| `env` | no | Environment variables to set |
+| `expect.build` | yes | `passes` or `fails` |
+| `expect.output` | see below | Regular expressions that the output must match |
+| `expect.noOutput` | no | Regular expressions that the output must not match |
+| `expect.files`, `expect.noFiles` | no | Files that must, or must not, exist after the build |
+
+Each case must prove that the plugin did its job:
+
+- **A case that fails** names the plugin's message in `expect.output`. Otherwise a mistake in the project would count
+- **A case that passes** names a message in `expect.output` or a file in `expect.files`. Otherwise a plugin that Heft never loaded would pass
+
+A case can replace `package.json` in its own folder, but nothing is installed from it. `project/` cannot hold one.
+
+## Update SPFx
+
+Create a project with the new generator (web part, React, npm), and put it in `_base/spfx-<version>` with its `package-lock.json`. Then change `NEWEST` in `scripts/test-project.mts` and the versions in `.github/workflows/test-projects.yml`.

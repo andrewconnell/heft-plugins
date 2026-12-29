@@ -52,6 +52,68 @@ jobs:
       - name: 📦  Pack
         run: node scripts/pack.mts "$RUNNER_TEMP/packed"
 
+  affected:
+    name: Find affected plugins
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      plugins: ${{ steps.affected.outputs.plugins }}
+    steps:
+      - name: Checkout repo codebase
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 🔧  Setup Node v24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.x'
+          package-manager-cache: false
+
+      - name: 🔎  Compare with the base
+        id: affected
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          plugins="$(node scripts/test-project.mts --affected "$BASE")"
+          echo "$plugins"
+          echo "plugins=$plugins" >> "$GITHUB_OUTPUT"
+
+  # Installs each affected plugin in an SPFx project, as a user would.
+  # test-projects.yml covers the other versions every week.
+  test-projects:
+    name: Test ${{ matrix.plugin }} in SPFx
+    needs: affected
+    if: needs.affected.outputs.plugins != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        plugin: ${{ fromJSON(needs.affected.outputs.plugins) }}
+    steps:
+      - name: Checkout repo codebase
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 🔧  Setup Node v22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.x'
+          package-manager-cache: false
+
+      - name: 🏗️  Install and build
+        run: |
+          node common/scripts/install-run-rush.js install
+          node common/scripts/install-run-rush.js rebuild --verbose
+
+      - name: 🧪  Build the pass and fail cases
+        env:
+          PLUGIN: ${{ matrix.plugin }}
+        run: node scripts/test-project.mts "$PLUGIN"
+
   rules:
     name: Check plugin rules and action pins
     runs-on: ubuntu-latest
@@ -106,13 +168,19 @@ jobs:
   # jobs above never means changing the ruleset.
   checks:
     name: checks
-    needs: [build, rules, workflows]
+    needs: [build, affected, test-projects, rules, workflows]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: ✅  Require every job to pass
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          NEEDS: ${{ toJSON(needs) }}
+        # test-projects may skip only when no plugin is affected
         run: |
-          echo "$RESULTS"
-          for result in $RESULTS; do [ "$result" = success ] || exit 1; done
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e '
+            .affected.outputs.plugins as $plugins
+            | to_entries
+            | all(.value.result == "success"
+                or (.key == "test-projects" and .value.result == "skipped" and $plugins == "[]"))
+          ' <<< "$NEEDS"

@@ -1,0 +1,56 @@
+name: Weekly SPFx tests
+
+# Builds every plugin's test project on each supported SPFx and Node.js
+# version. Pull requests run only the newest SPFx version, and only for
+# the plugins they affect.
+
+defaults:
+  run:
+    shell: bash
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 9 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: SPFx ${{ matrix.spfx }} on Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { spfx: '1.24', node: '22.x' }
+          - { spfx: '1.24', node: '24.x' }
+          # SPFx 1.22 does not support Node.js 24
+          - { spfx: '1.22', node: '22.x' }
+    steps:
+      - name: Checkout repo codebase
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 🔧  Setup Node v${{ matrix.node }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+
+      - name: 🏗️  Install and build
+        run: |
+          node common/scripts/install-run-rush.js install
+          node common/scripts/install-run-rush.js rebuild --verbose
+
+      - name: 🧪  Build the pass and fail cases
+        env:
+          SPFX: ${{ matrix.spfx }}
+        run: node scripts/test-project.mts --spfx "$SPFX"
