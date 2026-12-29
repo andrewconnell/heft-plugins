@@ -6,6 +6,7 @@ import { trackEvent } from "../src/browser/analytics";
 import { CopyButton } from "../src/components/CopyButton";
 import { renderPage } from "../src/generate/page.ts";
 import { mount } from "./dom";
+import { summary } from "./plugins.ts";
 
 const TEMPLATE = "<head><!--app-head--></head><body><!--agent-links--><!--app-html--><!--app-data--></body>";
 const target = window as { AhrefsAnalytics?: unknown };
@@ -19,7 +20,7 @@ describe("the Ahrefs tag", () => {
   it("is on a page only when the build turns analytics on", () => {
     expect(renderPage(TEMPLATE, "", { kind: "not-found" })).not.toContain("ahrefs");
     expect(renderPage(TEMPLATE, "", { kind: "not-found", analytics: true })).toMatch(
-      /<script src="https:\/\/analytics\.ahrefs\.com\/analytics\.js" data-key="[^"]+" async><\/script>/,
+      /<script src="https:\/\/analytics\.ahrefs\.com\/analytics\.js" data-key="[^"]+" data-no-link-click data-no-form-submit async><\/script>/,
     );
   });
 });
@@ -55,6 +56,22 @@ describe("trackEvent", () => {
     };
     expect(() => trackEvent("site/copy_agent_prompt", { plugin: "x" })).not.toThrow();
   });
+});
+
+it("counts both copy buttons of a plugin's page, each as its own event", async () => {
+  const sendEvent = vi.fn();
+  target.AhrefsAnalytics = { sendEvent };
+  Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => {} }, configurable: true });
+  const plugin = { ...summary({ slug: "x" }), install: "npm install x", agentPrompt: "Read x", sourceUrl: "", intro: [], sections: [] };
+  const { container, unmount } = mount(<App page={{ kind: "plugin", plugin }} />);
+  for (const label of ["Copy install command", "Copy agent prompt"]) {
+    await act(async () => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)?.click());
+  }
+  unmount();
+  expect(sendEvent.mock.calls).toEqual([
+    ["site/copy_install_command", { props: { plugin: "x" } }],
+    ["site/copy_agent_prompt", { props: { plugin: "x" } }],
+  ]);
 });
 
 describe("CopyButton", () => {

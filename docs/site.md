@@ -68,22 +68,24 @@ If npm does not answer, a released plugin stays on the site with the version fro
 `.github/workflows/site.yml` builds the site from `main` and publishes it to GitHub Pages:
 
 - when a push to `main` changes the site or a file that it shows
-- after a release, when every package is published
+- after a release
 - every day, for npm's versions and downloads
 - by hand, from the Actions tab
 
 npm can take some minutes to show a new version. The site then shows the old one until the next deployment. A build that finds no plugin on npm fails, so the site stays as it was.
 
-The domain is a setting of the repository, under **Pages**, and a DNS record: a `CNAME` from `heftplugins.andrewconnell.com` to `andrewconnell.github.io`, without the Cloudflare proxy, so that GitHub can renew the certificate.
+The domain is a setting of the repository, under **Pages**, and a DNS record: a `CNAME` from `heftplugins.andrewconnell.com` to `andrewconnell.github.io`, without the Cloudflare proxy, so that GitHub can renew the certificate. Once GitHub has the certificate, turn on **Enforce HTTPS** there.
 
 ## Analytics
 
-The deployed site has [Ahrefs Web Analytics](https://ahrefs.com/web-analytics), which sets no cookie and needs no consent. It counts page views, with the referrer, country, browser and device, and two events:
+The deployed site has [Ahrefs Web Analytics](https://ahrefs.com/web-analytics), which sets no cookie. It counts page views, with the referrer, country, language, browser, device and screen size, and two events:
 
 | Event | When |
 | --- | --- |
 | `site/copy_install_command` | Someone copies an install command. `plugin` says which one |
 | `site/copy_agent_prompt` | Someone copies an agent prompt. `plugin` says which one |
+
+Ahrefs would also report every click on a link and every form. The script tag turns both off.
 
 Only a build with `SITE_ANALYTICS=on` has it, and only `site.yml` sets that. The key in `src/generate/page.ts` is the one for every site under `andrewconnell.com`. It is public. If you deploy a copy of this site, remove it.
 

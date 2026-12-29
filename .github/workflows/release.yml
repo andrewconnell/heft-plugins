@@ -220,10 +220,13 @@ jobs:
           fi
           npm publish "$tarball" --provenance --access public --tag latest --loglevel verbose
 
-  # So that the site shows the new version now, and not a day later.
+  # The site shows npm's version. When npm is slow to show a new one, the
+  # daily deployment catches up.
   site:
     name: Update the site
     needs: publish
+    # one package that failed must not hold back the others
+    if: ${{ !cancelled() && needs.publish.result != 'skipped' }}
     permissions:
       contents: read
       pages: write

@@ -47,7 +47,7 @@ function renderHead(page: Page): string {
           `<meta name="twitter:card" content="summary" />`,
         ]
       : [`<meta name="robots" content="noindex" />`]),
-    ...(page.analytics ? [`<script src="https://analytics.ahrefs.com/analytics.js" data-key="${e(AHREFS_KEY)}" async></script>`] : []),
+    ...(page.analytics ? [`<script src="https://analytics.ahrefs.com/analytics.js" data-key="${e(AHREFS_KEY)}" data-no-link-click data-no-form-submit async></script>`] : []),
   ].join("\n    ");
 }
 

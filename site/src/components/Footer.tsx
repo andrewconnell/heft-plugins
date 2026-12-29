@@ -16,8 +16,8 @@ export function Footer({ analytics }: { analytics?: true }) {
           </p>
           {analytics && (
             <p className="max-w-md">
-              This site counts visits without cookies: the page, the referrer, the country, the browser, and copies of an install command or agent
-              prompt.{" "}
+              This site counts visits without cookies: the page, the referrer, the country, the browser, the device, and copies of an install
+              command or agent prompt.{" "}
               <a href={`${SITE.repoUrl}/blob/main/docs/site.md#analytics`} className={textLink}>
                 What it counts and why
               </a>
