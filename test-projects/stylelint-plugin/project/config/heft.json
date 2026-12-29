@@ -5,7 +5,6 @@
     "build": {
       "tasksByName": {
         "stylelint": {
-          "taskDependencies": ["sass"],
           "taskPlugin": {
             "pluginPackage": "@andrewconnell/heft-stylelint-plugin"
           }

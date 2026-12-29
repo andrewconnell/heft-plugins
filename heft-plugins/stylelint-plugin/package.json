@@ -1,6 +1,6 @@
 {
   "name": "@andrewconnell/heft-stylelint-plugin",
-  "description": "A Heft plugin for using Stylelint.",
+  "description": "Checks the stylesheets of a SharePoint Framework project with Stylelint, in every build.",
   "version": "0.1.0",
   "repository": {
     "type": "git",
@@ -18,12 +18,17 @@
   "files": [
     "lib/",
     "!lib/**/*.spec.*",
-    "heft-plugin.json"
+    "heft-plugin.json",
+    "RUNBOOK.md"
   ],
   "exports": {
     ".": {
-      "import": "./lib/index.js",
-      "types": "./lib/index.d.ts"
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js"
+    },
+    "./config": {
+      "types": "./lib/bundledConfig.d.ts",
+      "import": "./lib/bundledConfig.js"
     },
     "./package.json": "./package.json"
   },
@@ -34,9 +39,7 @@
   },
   "dependencies": {
     "stylelint": "18.3.0",
-    "stylelint-config-standard": "41.1.0",
-    "stylelint-config-standard-scss": "18.0.0",
-    "stylelint-scss": "7.6.1"
+    "stylelint-config-standard-scss": "18.0.0"
   },
   "devDependencies": {
     "@rushstack/heft": "1.4.3",
@@ -44,6 +47,7 @@
     "@rushstack/heft-typescript-plugin": "1.3.31",
     "@types/jest": "30.0.0",
     "@types/node": "22.20.8",
+    "fast-glob": "3.3.3",
     "jest": "~30.3.0",
     "jest-environment-node": "~30.3.0",
     "ts-jest": "29.4.16",
@@ -53,12 +57,11 @@
     "@rushstack/heft": ">=1.0.0 <2.0.0"
   },
   "keywords": [
-    "rush",
-    "rushstack",
     "heft",
-    "heft plugin",
-    "style",
-    "style sheet",
+    "heft-plugin",
+    "rushstack",
+    "sharepoint-framework",
+    "spfx",
     "stylelint",
     "scss",
     "sass",

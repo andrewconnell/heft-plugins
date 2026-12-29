@@ -1,180 +1,22 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Notes for work on `@andrewconnell/heft-stylelint-plugin`. The rules for every plugin are in [`PLUGIN.md`](../../.claude/rules/PLUGIN.md), and the options are in [`README.md`](README.md).
 
-## Plugin Overview
+## Files
 
-**Package:** `@andrewconnell/heft-stylelint-plugin`
-**Purpose:** A Heft plugin that integrates Stylelint into the Heft build system for linting CSS, SCSS, and Sass files.
+- `src/StylelintPlugin.ts`: finds the config, runs Stylelint through its Node.js API, and sorts the results into errors and warnings
+- `src/bundledConfig.ts`: the config for a project that has none. Projects can extend it as `@andrewconnell/heft-stylelint-plugin/config`
+- `src/schemas/`: the options, which Heft checks before the plugin runs
 
-This plugin runs Stylelint during the Heft build process, reporting style violations as warnings in the build output.
+## Decisions
 
-## Plugin Architecture
+- **The bundled config leaves out six rules.** Every file that the SPFx generator writes must pass. When a new SPFx version comes out, check its generator's stylesheets against the config
+- **The plugin looks for a config only in the project folder.** Stylelint itself also looks in the folders above, which would make a build depend on the machine. `configFile` can point outside the project
+- **Do not set `configBasedir` for a project's config.** It would let a project extend the plugin's dependencies without installing them, but it also moves the base of `ignoreFiles` and `overrides`, and rules then stop applying. Projects extend `@andrewconnell/heft-stylelint-plugin/config` instead, which works with pnpm too
+- **Stylelint reports problems in three places:** `warnings`, `parseErrors` and `invalidOptionWarnings`. Read all three, or a build passes when it should fail
+- **The invalid color in the test project is in a partial** (`_invalid-hex.scss`). Sass does not compile it, so only this plugin can fail the build
+- **TypeScript stays on 5.9.** `ts-jest` needs a version below 7
 
-### Core Components
+## Tests
 
-1. **StylelintPlugin.ts** - Main plugin implementation
-   - Implements `IHeftTaskPlugin<IStylelintPluginOptions>`
-   - Registers with Heft's run hook at earliest stage (`Number.MIN_SAFE_INTEGER`)
-   - Runs Stylelint via Node.js API
-   - Formats and outputs violations as warnings
-
-2. **index.ts** - Plugin entry point
-   - Exports plugin class as default export (required by Heft)
-   - Exports `PLUGIN_NAME` constant and `IStylelintPluginOptions` interface
-
-3. **heft-plugin.json** - Plugin manifest
-   - Declares plugin name, entry point, and options schema
-   - Located at package root (required by Heft)
-
-4. **schemas/heft-stylelint-plugin.schema.json** - Options schema
-   - JSON Schema for plugin configuration
-   - Currently accepts no options (empty schema)
-   - Copied to `lib/schemas/` during build
-
-### Plugin Execution Flow
-
-```
-Heft Build → Run Hook (MIN_SAFE_INTEGER stage) → StylelintPlugin
-  ↓
-  1. Read Stylelint version from node_modules
-  2. Output version to terminal
-  3. Run stylelint.lint() on src/**/*.scss
-  4. Parse results for warnings/errors
-  5. Format and output each violation to terminal
-```
-
-### Key Implementation Details
-
-**Stylelint Configuration:**
-- Looks for `.stylelintrc` in `heftConfiguration.buildFolderPath`
-- Currently hardcoded to lint `src/**/*.scss` files
-- Uses Stylelint's Node.js API (not CLI)
-
-**Output Formatting:**
-- Violations formatted as: `path:line:column - (rule) message`
-- All violations are output as warnings (not errors)
-- Uses `taskSession.logger.terminal.writeWarningLine()`
-
-**Hook Priority:**
-- Uses `Number.MIN_SAFE_INTEGER` stage priority
-- Ensures Stylelint runs before other plugins (like TypeScript compilation)
-
-## Project Structure
-
-```
-stylelint-plugin/
-├── src/
-│   ├── index.ts                    # Plugin entry point
-│   ├── StylelintPlugin.ts          # Main implementation
-│   ├── StylelintPlugin.spec.ts     # Unit tests
-│   └── schemas/
-│       └── heft-stylelint-plugin.schema.json  # Options schema
-├── lib/                            # Compiled output (git-ignored)
-│   ├── index.js
-│   ├── index.d.ts
-│   ├── StylelintPlugin.js
-│   ├── StylelintPlugin.d.ts
-│   └── schemas/                    # Schema copied during build
-├── config/
-│   ├── heft.json                   # Heft configuration
-│   └── jest.config.json            # Jest configuration
-├── heft-plugin.json                # Plugin manifest
-├── package.json
-└── tsconfig.json
-```
-
-## Build Configuration
-
-### Heft Build Phases
-
-**Build Phase:**
-1. **typescript** task - Compiles TypeScript to ESM
-2. **copy-json-schema** task - Copies schema files to `lib/schemas/`
-
-**Test Phase:**
-1. **jest** task - Runs tests with Jest
-
-### TypeScript Configuration
-
-- **Module:** ESNext (ESM)
-- **Target:** ES2020
-- **Output:** `lib/` directory
-- **Strict mode:** Enabled
-- **Declaration maps:** Generated for debugging
-
-### Jest Configuration
-
-- **Test Pattern:** `src/**/*.spec.ts`
-- **Transform:** ts-jest with ESM support
-- **Module Mapping:** Maps `.js` imports to `.ts` files for testing
-- **Coverage Threshold:** 50% (branches, functions, lines, statements)
-
-## Common Commands
-
-```console
-# Build plugin
-heft build --clean
-
-# Build (incremental)
-heft build
-
-# Run tests
-npm test
-
-# Watch mode for development
-heft build-watch
-```
-
-## Development Guidelines
-
-### Adding New Configuration Options
-
-1. Update `IStylelintPluginOptions` interface in [StylelintPlugin.ts](src/StylelintPlugin.ts:14)
-2. Update JSON schema in [src/schemas/heft-stylelint-plugin.schema.json](src/schemas/heft-stylelint-plugin.schema.json)
-3. Use options in `apply()` method via the `options` parameter
-4. Update tests to cover new options
-
-### Modifying Stylelint Behavior
-
-Current hardcoded values that may need to be configurable:
-- File pattern: `src/**/*.scss` ([StylelintPlugin.ts:32](src/StylelintPlugin.ts:32))
-- Config file location: `.stylelintrc` ([StylelintPlugin.ts:33](src/StylelintPlugin.ts:33))
-- Working directory: `heftConfiguration.buildFolderPath`
-
-To make these configurable:
-1. Add properties to `IStylelintPluginOptions`
-2. Update schema with default values
-3. Use option values in `stylelint.lint()` call
-
-### Testing Approach
-
-- Tests run real Stylelint on files in a temporary folder, with a hand-written fake for the Heft session
-- Jest runs in ESM mode, because Stylelint is ESM only. The `jest` global does not exist, so do not use `jest.fn()`
-- Run the tests with the package's `test` script, or `rush test` from the repo root. `heft test` alone does not turn on ESM mode
-
-## Dependencies
-
-Versions are in [package.json](package.json).
-
-- **Runtime:** `stylelint`, and the standard CSS and SCSS configs that a project can extend without installing them
-- **Peer:** `@rushstack/heft`, supplied by the project that uses the plugin
-- **TypeScript stays on 5.9:** `ts-jest` needs a version below 7
-
-## Known Limitations
-
-1. File pattern is hardcoded to `src/**/*.scss`
-2. Config file location is hardcoded to `.stylelintrc`
-3. All violations are reported as warnings (not errors)
-4. No option to fail build on violations
-5. No support for auto-fixing violations
-
-## Future Enhancements
-
-Potential improvements to consider:
-- Make file patterns configurable
-- Add support for multiple config file formats (.stylelintrc.json, .js, etc.)
-- Add option to fail build on violations
-- Add support for Stylelint auto-fix
-- Make violation severity configurable (warning vs error)
-- Support for custom Stylelint formatters
+`npm test` runs real Stylelint on files in a temporary folder. Use it, not `heft test` alone: Stylelint is ESM only, and the script turns on Jest's ESM mode.

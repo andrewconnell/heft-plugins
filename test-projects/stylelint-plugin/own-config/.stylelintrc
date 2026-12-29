@@ -1,0 +1,6 @@
+{
+  "extends": "@andrewconnell/heft-stylelint-plugin/config",
+  "rules": {
+    "max-nesting-depth": 3
+  }
+}

@@ -63,22 +63,19 @@ export default class {{Name}}Plugin implements IHeftTaskPlugin<I{{Name}}PluginOp
     let checked: string | undefined;
     let last: string[] = [];
     hooks.runIncremental.tapPromise(PLUGIN_NAME, async ({ watchGlobAsync }) => {
-      try {
-        const states = await watchGlobAsync(files, globOptions);
-        const found = [...states.keys()].sort();
-        const list = found.join('\n');
-        if (list !== checked || [...states.values()].some((state) => state.changed)) {
-          // Forget the last result first, so that a run that fails is not
-          // followed by one that passes.
-          checked = undefined;
-          last = await check(found, forbidden, buildFolderPath);
-          checked = list;
-        }
-        report(last);
-      } catch (error) {
-        // Never throw here. Heft would stop watching this plugin's files.
-        logger.emitError(error instanceof Error ? error : new Error(String(error)));
+      // Heft says only once that a file changed. Forget the last result
+      // until this run is done, so that the next run checks again if this
+      // one throws.
+      const before = checked;
+      checked = undefined;
+      const states = await watchGlobAsync(files, globOptions);
+      const found = [...states.keys()].sort();
+      const list = found.join('\n');
+      if (list !== before || [...states.values()].some((state) => state.changed)) {
+        last = await check(found, forbidden, buildFolderPath);
       }
+      checked = list;
+      report(last);
     });
   }
 }
