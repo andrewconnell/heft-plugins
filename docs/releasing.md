@@ -38,8 +38,8 @@ npm needs a person once for each new package. Do several at a time.
 
    For each new package, this publishes a release candidate such as `0.1.0-rc.0` from the file that the workflow built. It then tells npm to trust `release.yml`.
 
-1. Within 2 days, select **Re-run failed jobs** on the Release workflow. It publishes the real version. npm drops a trusted publisher that has not published within 2 days.
-1. On npmjs.com, under each package's **Publishing access**, select **Require two-factor authentication and disallow tokens**.
+1. Within 2 days, open the workflow run of each release you merged, and select **Re-run failed jobs**. It publishes the real version. npm drops a trusted publisher that has not published within 2 days.
+1. On npmjs.com, under each package's **Publishing access**, select **Require two-factor authentication and disallow tokens**. The `next` tag stays on the release candidate. To remove it, run `npm dist-tag rm <package> next`.
 
 ## Try it without publishing
 
@@ -48,7 +48,7 @@ Run the **Release** workflow by hand and leave the tag empty, or run `node scrip
 ## When it fails
 
 - **Use "Re-run failed jobs", not "Re-run all jobs".** On a full run, release-please finds the tags already there and reports nothing to publish. The run is green and npm has nothing.
-- **A release is tagged but not on npm, and there is no failed job to run again.** Run the **Release** workflow by hand from `main`, with the tag, such as `heft-stylelint-plugin-v0.1.0`. It does nothing if npm already has that version.
+- **A release is tagged but not on npm, and there is no failed publish job to run again.** This includes a failed **Tag merged releases** job: running that one again finds the tag and publishes nothing. Run the **Release** workflow by hand from `main`, with the tag, such as `heft-stylelint-plugin-v0.1.0`. It does nothing if npm already has that version, and fails if npm has a newer one.
 - **The App token step fails.** The release-please GitHub App needs **Contents** and **Pull requests** read and write on this repo. Its client ID is the variable `CI_RELEASE_PLEASE_APP_CLIENT_ID`, and its key is the secret `CI_RELEASE_PLEASE_APP_PRIVATE_KEY`.
 - **The publish step reports a 404 or cannot authenticate.** The trusted publisher is missing or expired, does not allow publishing, or names another repository, workflow or environment. `npm trust list <package>` shows it. It cannot be edited: remove it with `npm trust revoke <package> --id <id>`, add it again, and run the job again within 2 days:
 

@@ -34,7 +34,7 @@ jobs:
     outputs:
       packages: ${{ steps.packages.outputs.packages }}
     concurrency:
-      group: ${{ github.workflow }}-releases-${{ github.ref }}
+      group: ${{ github.workflow }}-releases-${{ github.ref }}-${{ inputs.tag }}
       cancel-in-progress: false
     steps:
       - name: Checkout repo codebase
@@ -211,6 +211,12 @@ jobs:
           if jq -e --arg v "$VERSION" '.versions[$v]' found.json > /dev/null; then
             echo "$NAME@$VERSION is already on npm"
             exit 0
+          fi
+          # npm would let an older version take the latest tag
+          newest="$( (jq -r '.versions | keys[] | select(contains("-") | not)' found.json; echo "$VERSION") | sort -V | tail -1)"
+          if [ "$newest" != "$VERSION" ]; then
+            echo "::error::npm already has $NAME@$newest, which is newer than $VERSION"
+            exit 1
           fi
           npm publish "$tarball" --provenance --access public --tag latest --loglevel verbose
 

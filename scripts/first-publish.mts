@@ -25,6 +25,31 @@ export function releasedTags(manifest: Record<string, string>, config: Record<st
     .map(([folder, version]) => `${config[folder]!.component}-v${version}`);
 }
 
+export interface Artifact {
+  expired: boolean;
+  workflow_run: { id: number; head_branch: string; head_repository_id: number; repository_id: number };
+}
+
+export interface WorkflowRun {
+  path: string;
+  event: string;
+}
+
+/**
+ * Whether the release workflow on this repo's main made an artifact. A
+ * fork's pull request can upload one with the same name, from a branch
+ * that is also called main.
+ */
+export function isTrusted({ expired, workflow_run: from }: Artifact, run: WorkflowRun): boolean {
+  return (
+    !expired &&
+    from.head_branch === 'main' &&
+    from.head_repository_id === from.repository_id &&
+    run.path === '.github/workflows/release.yml' &&
+    (run.event === 'push' || run.event === 'workflow_dispatch')
+  );
+}
+
 /** Changes an unpacked package into the release candidate of its version. */
 export function makeCandidate(dir: string, release: Release): string {
   const path = join(dir, 'package.json');
@@ -59,9 +84,12 @@ async function isOnNpm(name: string): Promise<boolean> {
 /** Downloads the file that the release workflow built, and unpacks it. */
 function download({ tag }: Release): string {
   const { artifacts } = JSON.parse(run('gh', ['api', `repos/${REPO}/actions/artifacts?name=${tag}`])) as {
-    artifacts: { expired: boolean; workflow_run: { id: number; head_branch: string } }[];
+    artifacts: Artifact[];
   };
-  const found = artifacts.find((artifact) => !artifact.expired && artifact.workflow_run.head_branch === 'main');
+  const found = artifacts.find((artifact) => {
+    const path = `repos/${REPO}/actions/runs/${artifact.workflow_run.id}`;
+    return isTrusted(artifact, JSON.parse(run('gh', ['api', path])) as WorkflowRun);
+  });
   if (!found) throw new Error(`No packed file for ${tag}. Run the Release workflow by hand with this tag first.`);
 
   const dir = mkdtempSync(join(tmpdir(), 'first-publish-'));
@@ -101,11 +129,18 @@ async function main(): Promise<void> {
     console.log(`${release.name}@${candidate}: ${dir}`);
     if (!yes) continue;
     npm(['publish', dir, '--ignore-scripts', '--access', 'public', '--tag', 'next']);
-    npm(['trust', 'github', release.name, '--repo', REPO, '--file', 'release.yml', '--env', 'npm-publish', '--allow-publish', '--yes']);
+    const trust = ['trust', 'github', release.name, '--repo', REPO, '--file', 'release.yml', '--env', 'npm-publish', '--allow-publish'];
+    try {
+      npm([...trust, '--yes']);
+    } catch (error) {
+      // The next run would skip this package, because npm has it now.
+      console.error(`${release.name} is on npm without a trusted publisher. Add it by hand:\n  npm ${trust.join(' ')}`);
+      throw error;
+    }
   }
   console.log(
     yes
-      ? 'Now run the failed publish jobs again, within 2 days: "Re-run failed jobs" on the Release workflow.'
+      ? 'Now run the failed publish jobs again, within 2 days: "Re-run failed jobs" on each release\'s workflow run.'
       : 'Nothing was published. Run this again with --yes to do it.'
   );
 }

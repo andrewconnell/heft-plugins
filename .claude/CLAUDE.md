@@ -98,6 +98,6 @@ To add a plugin, copy the stylelint plugin's layout, add the package to `rush.js
 release-please opens one release pull request per package. Merging it publishes that package to npm. See [`docs/releasing.md`](../docs/releasing.md).
 
 - Never merge a release pull request. Its author is the release-please app, and its branch starts with `release-please--`
-- Never publish to npm, change its dist-tags or trusted publishers, or run `scripts/first-publish.mts --yes`. Andrew does. `.claude/settings.json` denies the npm commands
+- Never publish to npm, change its dist-tags or trusted publishers, or run `scripts/first-publish.mts --yes`. Andrew does. `.claude/settings.json` denies the usual npm commands, and this rule covers the rest
 - Never edit a package's `version`, its `CHANGELOG.md` or `.release-please-manifest.json` by hand, except to add a new package at `0.0.0`
 - Never create or push a release tag
