@@ -1,7 +1,7 @@
 import { SITE } from "../content/site";
 import { Container, textLink } from "./primitives";
 
-export function Footer() {
+export function Footer({ analytics }: { analytics?: true }) {
   return (
     <footer className="mt-20 border-t border-border-subtle bg-surface">
       <Container className="flex flex-col gap-6 py-12 text-sm text-muted sm:flex-row sm:justify-between">
@@ -14,6 +14,15 @@ export function Footer() {
             </a>
             . The plugins collect no data.
           </p>
+          {analytics && (
+            <p className="max-w-md">
+              This site counts visits without cookies: the page, the referrer, the country, the browser, and copies of an install command or agent
+              prompt.{" "}
+              <a href={`${SITE.repoUrl}/blob/main/docs/site.md#analytics`} className={textLink}>
+                What it counts and why
+              </a>
+            </p>
+          )}
         </div>
         <nav aria-label="Project links">
           <ul className="space-y-2">

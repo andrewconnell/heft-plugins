@@ -50,7 +50,11 @@ export interface PluginPage extends PluginSummary {
   sections: Section[];
 }
 
-export type Page =
+export type Page = (
   | { kind: "home"; plugins: PluginSummary[] }
   | { kind: "plugin"; plugin: PluginPage }
-  | { kind: "not-found" };
+  | { kind: "not-found" }
+) & {
+  /** Set in the build that is deployed, and in no other. */
+  analytics?: true;
+};
