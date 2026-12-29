@@ -13,6 +13,7 @@ Only Andrew merges release pull requests.
 | --- | --- | --- |
 | `fix: …` | patch | patch |
 | `feat: …` | minor | minor |
+| `perf: …`, `revert: …` | patch | patch |
 | `feat!: …`, or a `BREAKING CHANGE:` footer | minor | major |
 | `docs:`, `chore:`, `ci:`, `build:`, `test:`, `refactor:` | no release | no release |
 
