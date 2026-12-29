@@ -17,6 +17,7 @@
   "typings": "lib/index.d.ts",
   "files": [
     "lib/",
+    "!lib/**/*.spec.*",
     "heft-plugin.json"
   ],
   "exports": {

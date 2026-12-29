@@ -1,0 +1,197 @@
+name: Release
+
+# On each push to main, release-please updates one release pull request
+# per package. Merging one tags that package, and the jobs below publish
+# it. Run by hand, this packs every package and publishes nothing.
+# Steps for people: docs/releasing.md
+
+defaults:
+  run:
+    shell: bash
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  release-please:
+    name: Update release pull requests
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      packages: ${{ steps.packages.outputs.packages }}
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      # A pull request opened with GITHUB_TOKEN does not start the
+      # checks that main requires, so the App opens them.
+      - name: 🔑  Create the release-please App token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.CI_RELEASE_PLEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CI_RELEASE_PLEASE_APP_PRIVATE_KEY }}
+          # only what the App is granted; asking for more fails
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: 🔖  Run release-please
+        id: release
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      - name: 🪏  List the released packages
+        id: packages
+        env:
+          OUTPUTS: ${{ toJSON(steps.release.outputs) }}
+        run: |
+          packages="$(jq -c '. as $o | [($o.paths_released // "[]" | fromjson)[] | {
+            folder: .,
+            sha: $o[. + "--sha"],
+            version: $o[. + "--version"]
+          }]' <<< "$OUTPUTS")"
+          echo "$packages"
+          echo "packages=$packages" >> "$GITHUB_OUTPUT"
+
+  # Builds without the right to publish. A dependency that runs code here
+  # cannot reach npm.
+  pack:
+    name: Pack ${{ matrix.package.folder }}
+    needs: release-please
+    if: needs.release-please.outputs.packages != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.release-please.outputs.packages) }}
+    steps:
+      - name: Checkout the release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.package.sha }}
+          persist-credentials: false
+
+      - name: 🔧  Setup Node v24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.x'
+          package-manager-cache: false
+
+      - name: 🏗️  Install, build and test
+        run: |
+          node common/scripts/install-run-rush.js install
+          node common/scripts/install-run-rush.js rebuild --verbose
+          node common/scripts/install-run-rush.js test --verbose
+
+      - name: 📦  Pack
+        env:
+          FOLDER: ${{ matrix.package.folder }}
+          VERSION: ${{ matrix.package.version }}
+        run: |
+          actual="$(node -p 'require(`./${process.env.FOLDER}/package.json`).version')"
+          if [ "$actual" != "$VERSION" ]; then
+            echo "::error::$FOLDER/package.json says $actual, and the release is $VERSION"
+            exit 1
+          fi
+          node scripts/pack.mts "$RUNNER_TEMP/packed" "$FOLDER"
+          echo "ARTIFACT=package-$(basename "$FOLDER")" >> "$GITHUB_ENV"
+
+      - name: ⬆️  Upload the package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: ${{ runner.temp }}/packed/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  # npm trusts this workflow, in this environment, through a short-lived
+  # token. No npm token is stored.
+  publish:
+    name: Publish ${{ matrix.package.folder }}
+    needs: [release-please, pack]
+    # A package that failed to pack must not stop the others. Its own
+    # publish job then fails, because it finds no package to download.
+    if: ${{ !cancelled() && needs.release-please.result == 'success' && needs.release-please.outputs.packages != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.release-please.outputs.packages) }}
+    steps:
+      - name: 🔧  Setup Node v24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.x'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: 🪏  Name the artifact
+        env:
+          FOLDER: ${{ matrix.package.folder }}
+        run: echo "ARTIFACT=package-$(basename "$FOLDER")" >> "$GITHUB_ENV"
+
+      - name: ⬇️  Download the package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: packed
+
+      - name: 🚀  Publish
+        run: |
+          tarball="$(ls "$PWD"/packed/*.tgz)"
+          manifest="$(tar -xzOf "$tarball" package/package.json)"
+          name="$(jq -r .name <<< "$manifest")"
+          version="$(jq -r .version <<< "$manifest")"
+
+          status="$(curl -s -o found.json -w '%{http_code}' "https://registry.npmjs.org/${name/\//%2f}")"
+          if [ "$status" = 404 ]; then
+            echo "::error::$name is not on npm yet. A person publishes the first version: see docs/releasing.md. Then run this job again."
+            exit 1
+          elif [ "$status" != 200 ]; then
+            echo "::error::npm answered $status for $name"
+            exit 1
+          fi
+          # a second run after a publish has nothing to do
+          if jq -e --arg v "$version" '.versions[$v]' found.json > /dev/null; then
+            echo "$name@$version is already on npm"
+            exit 0
+          fi
+          npm publish "$tarball" --provenance --access public --tag latest --loglevel verbose
+
+  dry-run:
+    name: Pack every package without publishing
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repo codebase
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 🔧  Setup Node v24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.x'
+          package-manager-cache: false
+
+      - name: 🏗️  Install, build and pack
+        run: |
+          node common/scripts/install-run-rush.js install
+          node common/scripts/install-run-rush.js rebuild --verbose
+          node scripts/pack.mts "$RUNNER_TEMP/packed"
