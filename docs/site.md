@@ -37,7 +37,7 @@ The build fails, and names the file, when:
 - "Supported versions" has no item such as "SPFx 1.22 to 1.24"
 - the README has Markdown that the site cannot show: HTML other than comments, images, footnotes, task lists, strikethrough, `---`, or an entity such as `&mdash;`
 
-This also covers a plugin that is not released yet, so a problem fails the pull request that brings it.
+This also covers a plugin that is not released yet, so a problem fails the pull request that brings it. Pull requests test the site only when a file in `site/` or a file that the site shows changes, as `scripts/affected.mts` lists.
 
 ## When a plugin appears
 

@@ -85,7 +85,9 @@ To add a plugin, run `node scripts/new-plugin.mts <name> "<description>"`, then 
 
 ### Checks
 
-- `pull-request.yml` builds and tests on Node.js 22 and 24, builds the SPFx test project of each plugin that the change affects, builds and tests the site, checks the plugin rules, and lints and audits the workflows. Its `checks` job sums them up
+- `pull-request.yml` tests only what a change affects. A plugin's unit tests (Node.js 22 and 24) and its SPFx test project run when that plugin's code or tests change, or when something it shares with other plugins changes. A change to its docs alone does not run them. The template and the site also run only when they are affected
+- `scripts/affected.mts` decides. Rush reads the lockfile for each plugin, so a new dependency of one plugin does not test the others. When you add a file that every plugin is built or tested with, add it to `SHARED` there
+- The plugin rules, the tests of `scripts/`, and the workflow lint and audit run on every pull request. The `checks` job sums everything up, and accepts a skipped job only when the change does not affect it
 - `pull-request-title.yml` checks the title with commitlint. It does not accept GitHub's default `Revert "…"` title: use `revert: …`
 - A commit hook runs the same rules on each commit. Git reads hooks only from the main checkout, so run `rush install` there once. An install in a worktree does not turn the hook on
 - Pin every action to a full commit SHA with its version in a comment: `uses: actions/checkout@<sha> # v7.0.1`

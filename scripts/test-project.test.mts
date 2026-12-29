@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, w
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { publishedPackages } from './plugin-rules.mts';
-import { affectedPlugins, checkResult, checkTestProject, isStale, readCases, resetProject } from './test-project.mts';
+import { checkResult, checkTestProject, isStale, readCases, resetProject } from './test-project.mts';
 
 function withFiles<T>(files: Record<string, string>, use: (root: string) => T): T {
   const root = mkdtempSync(join(tmpdir(), 'test-project-'));
@@ -138,19 +138,6 @@ test('checks files', () => {
 });
 
 const plugins = ['heft-plugins/a-plugin', 'heft-plugins/b-plugin'];
-
-test('finds the plugins that a change affects', () => {
-  assert.deepEqual(affectedPlugins(['heft-plugins/a-plugin/src/x.ts'], plugins), ['a-plugin']);
-  assert.deepEqual(affectedPlugins(['test-projects/b-plugin/cases.json'], plugins), ['b-plugin']);
-  assert.deepEqual(affectedPlugins(['docs/x.md', 'heft-plugins/a-plugin/README.md'], plugins), ['a-plugin']);
-  assert.deepEqual(affectedPlugins(['docs/x.md', '.claude/CLAUDE.md'], plugins), []);
-});
-
-test('a change to shared files affects every plugin', () => {
-  for (const file of ['test-projects/_base/spfx-1.24/package.json', 'scripts/test-project.mts', 'scripts/pack.mts', 'common/config/rush/pnpm-lock.yaml', 'common/scripts/install-run-rush.js', 'packages/shared/src/x.ts', '.github/workflows/pull-request.yml', 'rush.json']) {
-    assert.deepEqual(affectedPlugins([file], plugins), ['a-plugin', 'b-plugin'], file);
-  }
-});
 
 test('every plugin has a test project with a pass case and a fail case', () => {
   const root = join(import.meta.dirname, '..');

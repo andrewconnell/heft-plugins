@@ -39,7 +39,7 @@ Option 1.
 
 **Trade-offs**
 
-- The site job runs on every pull request
+- The site job runs on a pull request that changes the site or a file that it shows
 - The site can describe a change on `main` before it is released
 
 ## References
