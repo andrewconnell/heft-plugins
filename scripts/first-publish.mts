@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { readReleaseConfig, releaseFromTag, type Release } from './released.mts';
 
 // Sets up npm for each released package that npm does not have yet.
@@ -17,6 +18,7 @@ import { readReleaseConfig, releaseFromTag, type Release } from './released.mts'
 // Only Andrew runs it with --yes. Steps: docs/releasing.md
 
 const REPO = 'andrewconnell/heft-plugins';
+const WAIT = 15 * 60 * 1000;
 
 /** Tags of the released packages, which are past release-please's 0.0.0. */
 export function releasedTags(manifest: Record<string, string>, config: Record<string, { component: string }>): string[] {
@@ -81,6 +83,17 @@ async function isOnNpm(name: string): Promise<boolean> {
   return response.status === 200;
 }
 
+/** Repeats a check until it is true. Returns false when time runs out. */
+export async function waitUntil(check: () => Promise<boolean>, timeout: number, interval: number): Promise<boolean> {
+  const end = Date.now() + timeout;
+  for (;;) {
+    // an error from npm is no answer, so ask again
+    if (await check().catch(() => false)) return true;
+    if (Date.now() + interval > end) return false;
+    await sleep(interval);
+  }
+}
+
 /** Downloads the file that the release workflow built, and unpacks it. */
 function download({ tag }: Release): string {
   const { artifacts } = JSON.parse(run('gh', ['api', `repos/${REPO}/actions/artifacts?name=${tag}`])) as {
@@ -138,11 +151,25 @@ async function main(): Promise<void> {
       throw error;
     }
   }
-  console.log(
-    yes
-      ? 'Now run the failed publish jobs again, within 2 days: "Re-run failed jobs" on each release\'s workflow run.'
-      : 'Nothing was published. Run this again with --yes to do it.'
+  if (!yes) {
+    console.log('Nothing was published. Run this again with --yes to do it.');
+    return;
+  }
+
+  // npm shows a new package only after some minutes. Until then the
+  // publish job fails, because it does not find the package.
+  console.log('Waiting until npm shows each package. This can take some minutes. Nothing is lost if you stop here.');
+  const hidden: string[] = [];
+  await Promise.all(
+    pending.map(async ({ name }) => {
+      if (await waitUntil(() => isOnNpm(name), WAIT, 10_000)) console.log(`npm shows ${name}`);
+      else hidden.push(name);
+    })
   );
+  if (hidden.length > 0) {
+    console.log(`npm does not show ${hidden.join(', ')} yet. Wait until \`npm view <package> version\` answers.`);
+  }
+  console.log(`${hidden.length > 0 ? 'Then' : 'Now'} run the failed publish jobs again, within 2 days: "Re-run failed jobs" on each release's workflow run.`);
 }
 
 if (import.meta.main) await main();

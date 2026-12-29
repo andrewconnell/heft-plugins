@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { isTrusted, makeCandidate, releasedTags } from './first-publish.mts';
+import { isTrusted, makeCandidate, releasedTags, waitUntil } from './first-publish.mts';
 import { releaseFromTag, releasesFromOutputs } from './released.mts';
 
 const config = {
@@ -66,4 +66,19 @@ test('makes a release candidate, and only from the right package', () => {
   } finally {
     rmSync(dir, { recursive: true });
   }
+});
+
+test('waits until npm shows a package, also when npm fails in between', async () => {
+  const answers = [false, new Error('npm answered 503'), true];
+  const check = async (): Promise<boolean> => {
+    const answer = answers.shift();
+    if (answer instanceof Error) throw answer;
+    return answer ?? false;
+  };
+  assert.equal(await waitUntil(check, 1000, 1), true);
+  assert.deepEqual(answers, []);
+});
+
+test('stops waiting for a package that npm never shows', async () => {
+  assert.equal(await waitUntil(async () => false, 20, 1), false);
 });
