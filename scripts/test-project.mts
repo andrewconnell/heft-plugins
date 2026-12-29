@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { constants, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { packPackage } from './pack.mts';
@@ -9,15 +9,11 @@ import { publishedPackages } from './plugin-rules.mts';
 // first, then run:
 //
 //   node scripts/test-project.mts [plugin folder name...] [--spfx 1.24]
-//   node scripts/test-project.mts --affected <base commit>
 //
-// The second form prints the plugins that a change affects, as JSON.
 // How to write a test project: test-projects/README.md
 
 const NEWEST = '1.24';
 const TIMEOUT = 5 * 60 * 1000;
-/** A change to one of these can break any plugin. */
-const SHARED = /^(test-projects\/_base\/|packages\/|scripts\/(test-project|pack|plugin-rules)\.mts$|common\/(config|scripts)\/|\.github\/workflows\/pull-request\.yml$|rush\.json$)/;
 
 export interface TestCase {
   name: string;
@@ -114,17 +110,6 @@ export function checkResult(
   return problems;
 }
 
-/** Names of the plugins that a list of changed files can affect. */
-export function affectedPlugins(changed: string[], plugins: string[]): string[] {
-  const all = changed.some((file) => SHARED.test(file));
-  return plugins
-    .map((folder) => basename(folder))
-    .filter(
-      (name) =>
-        all || changed.some((file) => file.startsWith(`heft-plugins/${name}/`) || file.startsWith(`test-projects/${name}/`))
-    );
-}
-
 /** Returns a message when a plugin has no usable test project. */
 export function checkTestProject(root: string, folder: string): string[] {
   const path = `test-projects/${basename(folder)}/cases.json`;
@@ -215,14 +200,6 @@ function main(): void {
   const root = join(import.meta.dirname, '..');
   const args = process.argv.slice(2);
   const plugins = publishedPackages(root).filter((folder) => folder.startsWith('heft-plugins/'));
-
-  if (args[0] === '--affected') {
-    const base = args[1];
-    if (!base) throw new Error('--affected needs a commit');
-    const changed = execFileSync('git', ['diff', '-z', '--name-only', '--no-renames', `${base}...HEAD`], { cwd: root, encoding: 'utf8' });
-    console.log(JSON.stringify(affectedPlugins(changed.split('\0'), plugins)));
-    return;
-  }
 
   let spfx = NEWEST;
   const at = args.indexOf('--spfx');

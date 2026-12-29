@@ -13,13 +13,48 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request replaces the run before it. On main every
+# run finishes, because each one tests only what its own push affects.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 jobs:
+  # A plugin is tested only when its code, its tests or something it
+  # shares with others changes. scripts/affected.mts has the rules.
+  affected:
+    name: Find what the change affects
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      folders: ${{ steps.affected.outputs.folders }}
+      packages: ${{ steps.affected.outputs.packages }}
+      plugins: ${{ steps.affected.outputs.plugins }}
+      template: ${{ steps.affected.outputs.template }}
+      site: ${{ steps.affected.outputs.site }}
+    steps:
+      - name: Checkout repo codebase
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 🔧  Setup Node v24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.x'
+          package-manager-cache: false
+
+      - name: 🔎  Compare with the base
+        id: affected
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/affected.mts "$BASE" | tee -a "$GITHUB_OUTPUT"
+
   build:
     name: Build and test on Node ${{ matrix.node }}
+    needs: affected
+    if: needs.affected.outputs.packages != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -43,42 +78,26 @@ jobs:
         run: node common/scripts/install-run-rush.js install
 
       - name: 🏗️  Build
-        run: node common/scripts/install-run-rush.js rebuild --verbose
+        env:
+          PACKAGES: ${{ needs.affected.outputs.packages }}
+        run: |
+          mapfile -t args < <(jq -r '.[] | "--to", .' <<< "$PACKAGES")
+          node common/scripts/install-run-rush.js rebuild --verbose "${args[@]}"
 
       - name: 🧪  Test
-        run: node common/scripts/install-run-rush.js test --verbose
-
-      # a dry run of the release: packs every package, publishes nothing
-      - name: 📦  Pack
-        run: node scripts/pack.mts "$RUNNER_TEMP/packed"
-
-  affected:
-    name: Find affected plugins
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      plugins: ${{ steps.affected.outputs.plugins }}
-    steps:
-      - name: Checkout repo codebase
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: 🔧  Setup Node v24
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24.x'
-          package-manager-cache: false
-
-      - name: 🔎  Compare with the base
-        id: affected
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PACKAGES: ${{ needs.affected.outputs.packages }}
         run: |
-          plugins="$(node scripts/test-project.mts --affected "$BASE")"
-          echo "$plugins"
-          echo "plugins=$plugins" >> "$GITHUB_OUTPUT"
+          mapfile -t args < <(jq -r '.[] | "--only", .' <<< "$PACKAGES")
+          node common/scripts/install-run-rush.js test --verbose "${args[@]}"
+
+      # a dry run of the release: packs, and publishes nothing
+      - name: 📦  Pack
+        env:
+          FOLDERS: ${{ needs.affected.outputs.folders }}
+        run: |
+          mapfile -t folders < <(jq -r '.[]' <<< "$FOLDERS")
+          node scripts/pack.mts "$RUNNER_TEMP/packed" "${folders[@]}"
 
   # Installs each affected plugin in an SPFx project, as a user would.
   # test-projects.yml covers the other versions every week.
@@ -105,9 +124,11 @@ jobs:
           package-manager-cache: false
 
       - name: 🏗️  Install and build
+        env:
+          PLUGIN: ${{ matrix.plugin }}
         run: |
           node common/scripts/install-run-rush.js install
-          node common/scripts/install-run-rush.js rebuild --verbose
+          node common/scripts/install-run-rush.js rebuild --verbose --to "@andrewconnell/heft-$PLUGIN"
 
       - name: 🧪  Build the pass and fail cases
         env:
@@ -117,6 +138,8 @@ jobs:
   # Creates a plugin from templates/ and takes it all the way to SPFx.
   template:
     name: Build a plugin from the template
+    needs: affected
+    if: needs.affected.outputs.template == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -135,11 +158,11 @@ jobs:
         run: |
           node scripts/new-plugin.mts template-check 'Checks the template.'
           node common/scripts/install-run-rush.js update
-          node common/scripts/install-run-rush.js rebuild --verbose
+          node common/scripts/install-run-rush.js rebuild --verbose --to @andrewconnell/heft-template-check-plugin
 
       - name: 🧪  Test
         run: |
-          node common/scripts/install-run-rush.js test --verbose
+          node common/scripts/install-run-rush.js test --verbose --only @andrewconnell/heft-template-check-plugin
           node scripts/test-project.mts template-check-plugin
 
   rules:
@@ -161,10 +184,12 @@ jobs:
       - name: 🧪  Run scripts/ tests
         run: node --test scripts/*.test.mts
 
-  # Every plugin's README becomes a page, so a change to a plugin can
+  # Every plugin's README becomes a page, so a change to a README can
   # break the site too.
   site:
     name: Build and test the site
+    needs: affected
+    if: needs.affected.outputs.site == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -236,19 +261,24 @@ jobs:
   # jobs above never means changing the ruleset.
   checks:
     name: checks
-    needs: [build, affected, test-projects, template, rules, site, workflows]
+    needs: [affected, build, test-projects, template, rules, site, workflows]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: ✅  Require every job to pass
         env:
           NEEDS: ${{ toJSON(needs) }}
-        # test-projects may skip only when no plugin is affected
+        # a job may skip only when the change does not affect what it tests
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
           jq -e '
-            .affected.outputs.plugins as $plugins
+            .affected.outputs as $affected
+            | {
+                build: ($affected.packages == "[]"),
+                "test-projects": ($affected.plugins == "[]"),
+                template: ($affected.template == "false"),
+                site: ($affected.site == "false")
+              } as $maySkip
             | to_entries
-            | all(.value.result == "success"
-                or (.key == "test-projects" and .value.result == "skipped" and $plugins == "[]"))
+            | all(.value.result == "success" or (.value.result == "skipped" and $maySkip[.key] == true))
           ' <<< "$NEEDS"
