@@ -1,7 +1,5 @@
 # Rush files
 common/temp/
-common/scripts/install-run.js
-common/scripts/install-run-rush.js
 rush-logs/
 
 # Logs
@@ -22,3 +20,7 @@ temp/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Agent worktrees and scratch
+.claude/worktrees/
+.superpowers/

@@ -14,8 +14,7 @@
   },
   "extensionsToTreatAsEsm": [".ts"],
   "moduleNameMapper": {
-    "^(\\.{1,2}/.*)\\.js$": "$1",
-    "^@voitanos/heft-plugins-telemetry-core$": "<rootDir>/../../packages/telemetry-core/src/index.ts"
+    "^(\\.{1,2}/.*)\\.js$": "$1"
   },
   "testMatch": ["<rootDir>/src/**/*.spec.ts"],
   "transform": {

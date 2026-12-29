@@ -8,7 +8,7 @@
       "description": "Runs the 'test' script in each project's package.json",
       "safeForSimultaneousRushProcesses": true,
       "enableParallelism": true,
-      "ignoreMissingScript": false,
+      "ignoreMissingScript": true,
       "ignoreDependencyOrder": false,
       "allowWarningsInSuccessfulBuild": false
     }

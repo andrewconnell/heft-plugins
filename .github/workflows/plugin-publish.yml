@@ -8,13 +8,10 @@ on:
   push:
     tags:
       - 'heft-*-plugin@v*.*.*'
-      - 'telemetry-core@v*.*.*'
 
 env:
   VERSION_NODE: '22'
   VERSION_RUSH: '5.162.0'
-  # Azure AppInsights connection string for all plugins
-  #   HEFT_PLUGINS_APP_INSIGHTS_CONNECTION_STRING: <repo.variable>
 
 permissions:
   contents: write
@@ -126,7 +123,7 @@ jobs:
       - name: 🪏  Extract package name, version, and determine dist-tag
         id: version
         run: |
-          # Extract from tag format: heft-stylelint-plugin@v0.1.0 or telemetry-core@v0.1.0
+          # Extract from tag format: heft-stylelint-plugin@v0.1.0
           FULL_TAG=${GITHUB_REF#refs/tags/}
           PACKAGE_SHORT_NAME=${FULL_TAG%@v*}
           VERSION=${FULL_TAG#*@v}
@@ -135,13 +132,10 @@ jobs:
           echo "version=$VERSION" >> $GITHUB_OUTPUT
 
           # Map package short name to folder path
-          # Plugins live in heft-plugins/, libraries live in packages/
+          # Plugins live in heft-plugins/
           case $PACKAGE_SHORT_NAME in
             heft-*-plugin)
               PACKAGE_PATH="heft-plugins/${PACKAGE_SHORT_NAME}"
-              ;;
-            telemetry-core)
-              PACKAGE_PATH="packages/${PACKAGE_SHORT_NAME}"
               ;;
             *)
               echo "Error: Unknown package '${PACKAGE_SHORT_NAME}'"
@@ -178,45 +172,6 @@ jobs:
           PACKAGE_NAME=$(node -p "require('./package.json').name")
           echo "name=$PACKAGE_NAME" >> $GITHUB_OUTPUT
           echo "Full package name: $PACKAGE_NAME"
-
-      ######################################################################
-      # inject Azure Application Insights connection string into
-      #   @voitanos/heft-plugins-telemetry-core package with utility script
-      ######################################################################
-      - name: 💉  Inject AppInsights connection string into @voitanos/heft-plugins-telemetry-core
-        run: node packages/telemetry-core/scripts/inject-connection-string.js
-        env:
-          HEFT_PLUGINS_APP_INSIGHTS_CONNECTION_STRING: ${{ vars.HEFT_PLUGINS_APP_INSIGHTS_CONNECTION_STRING }}
-
-      ######################################################################
-      # gating function check - ensure AppInsights connection string injected
-      #   - if not, fail the job... must be valid
-      ######################################################################
-      - name: 🧪  Verify Az AppInsights connection string injected
-        run: |
-          # Check that the placeholder was replaced in the built telemetry-core package
-          TELEMETRY_FILE="packages/telemetry-core/lib/TelemetryClient.js"
-
-          if [ ! -f "$TELEMETRY_FILE" ]; then
-            echo "Error: Built file $TELEMETRY_FILE not found"
-            exit 1
-          fi
-
-          # Check if placeholder still exists (it shouldn't after injection)
-          if grep -q '__HEFT_PLUGINS_APP_INSIGHTS_CONNECTION_STRING__' "$TELEMETRY_FILE"; then
-            echo "Error: Connection string placeholder was not replaced!"
-            echo "The HEFT_PLUGINS_APP_INSIGHTS_CONNECTION_STRING variable may not be set in GitHub repository variables."
-            exit 1
-          fi
-
-          # Verify the connection string looks valid (contains InstrumentationKey or IngestionEndpoint)
-          if ! grep -qE '(InstrumentationKey=|IngestionEndpoint=)' "$TELEMETRY_FILE"; then
-            echo "Error: Injected connection string does not appear to be a valid App Insights connection string"
-            echo "Expected to find 'InstrumentationKey=' or 'IngestionEndpoint=' in the built file"
-            exit 1
-          fi
-
-          echo "Connection string successfully injected and validated"
 
       ######################################################################
       # configure npm for OIDC authentication
