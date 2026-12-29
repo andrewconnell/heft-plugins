@@ -47,6 +47,7 @@ function renderHead(page: Page): string {
           `<meta name="twitter:card" content="summary" />`,
         ]
       : [`<meta name="robots" content="noindex" />`]),
+    ...(page.analytics ? [`<script src="https://analytics.ahrefs.com/analytics.js" data-key="${e(AHREFS_KEY)}" data-no-link-click data-no-form-submit async></script>`] : []),
   ].join("\n    ");
 }
 
@@ -61,6 +62,12 @@ function renderAgentLinks(page: Page): string {
   const link = (url: string, text: string): string => `<a href="${escapeHtml(url)}" tabindex="-1">${text}</a>`;
   return `<div aria-hidden="true" style="${style}">${link(agents.markdown, "This page as Markdown")} ${link(agents.runbook, "llms.txt for AI agents")}</div>`;
 }
+
+/**
+ * Andrew's Ahrefs key for every site under andrewconnell.com. It is
+ * public: it is in the page.
+ */
+const AHREFS_KEY = "aDWE4nl0R5UehB//S89OJA";
 
 function replaceOnce(html: string, marker: string, value: string): string {
   if (html.split(marker).length !== 2) throw new Error(`index.html must contain ${marker} exactly once`);

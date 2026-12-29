@@ -27,7 +27,7 @@ export function App({ page }: { page: Page }) {
         {page.kind === "plugin" && <PluginPage plugin={page.plugin} />}
         {page.kind === "not-found" && <NotFound />}
       </main>
-      <Footer />
+      <Footer analytics={page.analytics} />
     </>
   );
 }

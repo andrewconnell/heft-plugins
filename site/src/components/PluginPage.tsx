@@ -24,8 +24,20 @@ export function PluginPage({ plugin }: { plugin: Plugin }) {
         <CommandChip
           className="mt-8"
           tabs={[
-            { label: "Terminal", value: plugin.install, kind: "command", copyLabel: "Copy install command" },
-            { label: "Agent", value: plugin.agentPrompt, kind: "prompt", copyLabel: "Copy agent prompt" },
+            {
+              label: "Terminal",
+              value: plugin.install,
+              kind: "command",
+              copyLabel: "Copy install command",
+              event: { name: "site/copy_install_command", plugin: plugin.slug },
+            },
+            {
+              label: "Agent",
+              value: plugin.agentPrompt,
+              kind: "prompt",
+              copyLabel: "Copy agent prompt",
+              event: { name: "site/copy_agent_prompt", plugin: plugin.slug },
+            },
           ]}
         />
         <p className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">

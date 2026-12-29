@@ -63,6 +63,34 @@ A plugin is on the site when people can install it. The build leaves it out when
 
 If npm does not answer, a released plugin stays on the site with the version from `package.json` and no downloads. Between the release and the first publish to npm, that can list a plugin that nobody can install yet.
 
+## Deploy
+
+`.github/workflows/site.yml` builds the site from `main` and publishes it to GitHub Pages:
+
+- when a push to `main` changes the site or a file that it shows
+- after a release, when every package is published
+- every day, for npm's versions and downloads
+- by hand, from the Actions tab
+
+npm can take some minutes to show a new version. The site then shows the old one until the next deployment. A build that finds no plugin on npm fails, so the site stays as it was.
+
+The domain is a setting of the repository, under **Pages**, and a DNS record: a `CNAME` from `heftplugins.andrewconnell.com` to `andrewconnell.github.io`, without the Cloudflare proxy, so that GitHub can renew the certificate. Once GitHub has the certificate, turn on **Enforce HTTPS** there.
+
+## Analytics
+
+The deployed site has [Ahrefs Web Analytics](https://ahrefs.com/web-analytics), which sets no cookie. It counts page views, with the referrer, country, language, browser, device and screen size, and two events:
+
+| Event | When |
+| --- | --- |
+| `site/copy_install_command` | Someone copies an install command. `plugin` says which one |
+| `site/copy_agent_prompt` | Someone copies an agent prompt. `plugin` says which one |
+
+Ahrefs would also report every click on a link and every form. The script tag turns both off.
+
+Only a build with `SITE_ANALYTICS=on` has it, and only `site.yml` sets that. The key in `src/generate/page.ts` is the one for every site under `andrewconnell.com`. It is public. If you deploy a copy of this site, remove it.
+
+This is about the site only. The plugins collect nothing: ADR [0002](adrs/0002-no-telemetry-or-install-scripts.md).
+
 ## How it works
 
 1. `src/content/` turns the package files into typed data. `marked` parses the README at build time, so the browser gets no parser and no HTML from a README

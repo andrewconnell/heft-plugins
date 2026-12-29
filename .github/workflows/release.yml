@@ -220,6 +220,19 @@ jobs:
           fi
           npm publish "$tarball" --provenance --access public --tag latest --loglevel verbose
 
+  # The site shows npm's version. When npm is slow to show a new one, the
+  # daily deployment catches up, and also when one of the packages failed.
+  # Do not run this job then: a second attempt would upload the site
+  # twice, and the deployment refuses that.
+  site:
+    name: Update the site
+    needs: publish
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/site.yml
+
   dry-run:
     name: Pack every package without publishing
     if: github.event_name == 'workflow_dispatch' && inputs.tag == ''
