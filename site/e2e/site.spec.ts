@@ -55,8 +55,22 @@ test("copies the install command and the agent prompt", async ({ page, context }
   await page.getByRole("button", { name: "Copy install command" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("npm install --save-dev @andrewconnell/heft-stylelint-plugin");
   await page.getByRole("tab", { name: "Agent" }).click();
-  await page.getByRole("button", { name: "Copy agent prompt" }).click();
+  await page.getByRole("tabpanel").getByRole("button", { name: "Copy agent prompt" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`${PLUGIN}llms.txt`);
+});
+
+test("shows the runbook, and copies it and the agent prompt", async ({ page, context, request }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto(PLUGIN);
+  await page.getByRole("navigation", { name: "On this page" }).getByRole("link", { name: "Agent runbook" }).click();
+  const runbook = page.getByRole("region", { name: "Agent runbook" });
+  await expect(runbook.getByRole("heading", { name: "Agent runbook" })).toBeInViewport();
+  await runbook.getByRole("button", { name: "Copy agent prompt" }).click();
+  await expect(runbook.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`${PLUGIN}llms.txt and follow it`);
+  await runbook.getByRole("button", { name: "Copy runbook" }).click();
+  const file = await (await request.get(`${PLUGIN}llms.txt`)).text();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(file);
 });
 
 test("the runbook is where the agent prompt says", async ({ request }) => {
@@ -100,6 +114,9 @@ test("reads fully without JavaScript", async ({ browser }) => {
   await expect(page.getByRole("cell", { name: "failOn" })).toBeVisible();
   await expect(page.getByText("npm install --save-dev").first()).toBeVisible();
   await expect(page.getByText(`${PLUGIN}llms.txt and follow it`)).toBeVisible();
+  const runbook = page.getByRole("region", { name: "Agent runbook" });
+  await expect(runbook.getByRole("heading", { name: "Check first" })).toBeVisible();
+  await expect(runbook.getByRole("heading", { name: "Hand back" })).toBeVisible();
   await expect(page.getByRole("button")).toHaveCount(0);
   await context.close();
 });
