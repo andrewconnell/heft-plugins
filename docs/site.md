@@ -76,6 +76,15 @@ npm can take some minutes to show a new version. The site then shows the old one
 
 The domain is a setting of the repository, under **Pages**, and a DNS record: a `CNAME` from `heftplugins.andrewconnell.com` to `andrewconnell.github.io`, without the Cloudflare proxy, so that GitHub can renew the certificate. Once GitHub has the certificate, turn on **Enforce HTTPS** there.
 
+## Checks of the live site
+
+`.github/workflows/site-checks.yml` runs on a schedule, and by hand:
+
+- **Every day**, `site/tools/monitor.mts` checks that every page and its files for agents answer, that `http://` goes to `https://`, and that the certificate is good for more than 14 days. A failure opens the issue "The site check failed", and the next good run closes it. To check now, run `node site/tools/monitor.mts`
+- **Every Monday**, [afdocs](https://afdocs.dev/) and [isitagentready.com](https://isitagentready.com/) report how well agents can read the site, in the job summary. Findings do not fail the run
+
+GitHub Pages cannot answer with Markdown when a client asks for it with an `Accept` header, or send its own headers. Findings about those stay.
+
 ## Analytics
 
 The deployed site has [Ahrefs Web Analytics](https://ahrefs.com/web-analytics), which sets no cookie. It counts page views, with the referrer, country, language, browser, device and screen size, and two events:

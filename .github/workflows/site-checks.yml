@@ -1,0 +1,89 @@
+name: Check the live site
+
+# Every day: do all pages answer, and is the certificate good? A failure
+# opens an issue, and the next good run closes it.
+#
+# Every Monday: how well can AI agents read the site? Two outside
+# scanners write their findings to the job summary. Findings do not fail
+# the run. See docs/site.md.
+
+defaults:
+  run:
+    # with pipefail, which a run without this line does not have
+    shell: bash
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 13 * * *'
+    - cron: '47 13 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.schedule }}
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    name: Check pages and certificate
+    if: github.event.schedule != '47 13 * * 1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout repo codebase
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 🔧  Setup Node v24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.x'
+          package-manager-cache: false
+
+      - name: 🩺  Check the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node site/tools/monitor.mts --issue | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Has no permission at all, because afdocs comes from npm at run time.
+  agent-readiness:
+    name: Scan for AI agents
+    if: github.event.schedule != '17 13 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: {}
+    env:
+      SITE: https://heftplugins.andrewconnell.com/
+      AFDOCS_VERSION: 0.21.0
+    steps:
+      - name: 🔧  Setup Node v24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.x'
+          package-manager-cache: false
+
+      # afdocs exits with an error when a check fails, which is a finding.
+      # Without a scorecard the scan itself failed
+      - name: 🤖  Run afdocs on every page
+        run: |
+          urls="$(curl -fsS --retry 3 "${SITE}sitemap.xml" | grep -o '<loc>[^<]*' | cut -c6- | paste -sd, -)"
+          npx --yes "afdocs@$AFDOCS_VERSION" check "$SITE" --urls "$urls" --format scorecard --fixes > afdocs.txt || true
+          { echo '## afdocs'; echo '```text'; cat afdocs.txt; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -q 'Overall Score' afdocs.txt
+
+      - name: 🤖  Run isitagentready.com
+        if: ${{ !cancelled() }}
+        run: |
+          curl -fsS --retry 3 -X POST https://isitagentready.com/api/scan -H 'Content-Type: application/json' -d "{\"url\":\"$SITE\"}" > scan.json
+          jq -er '
+            "## isitagentready.com: level \(.level), \(.levelName)",
+            "| Check | Result | Detail |", "| --- | --- | --- |",
+            (.checks[] | to_entries[] | "| \(.key) | \(.value.status) | \((.value.message // "") | gsub("\\s+"; " ") | gsub("\\|"; "\\|")) |")
+          ' scan.json | tee -a "$GITHUB_STEP_SUMMARY"
