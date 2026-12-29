@@ -23,6 +23,7 @@ A commit counts for a package when it changes a file in that package's folder. T
 
 npm needs a person once for each new package. Do several at a time.
 
+1. Add each new plugin to the tables in the root [`README.md`](../README.md), in a pull request to `main`. Until then, a check on the plugin's release pull request fails.
 1. Merge the release pull requests of the new packages. Each publish job fails, and says that the package is not on npm yet.
 1. In an up-to-date `main`, on Node.js 22 or 24, see what will happen:
 
