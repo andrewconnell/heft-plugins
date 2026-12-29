@@ -19,7 +19,6 @@ This repo uses pnpm workspaces (`useWorkspaces: true` in `common/config/rush/pnp
 
 When you run `rush update`, pnpm creates direct symlinks to local packages:
 - `@voitanos/heft-stylelint-plugin` symlinks to `../../heft-plugins/heft-stylelint-plugin`
-- `@voitanos/heft-plugins-telemetry-core` symlinks to `../../packages/telemetry-core`
 
 The `package.json` uses `"workspace:*"` for local plugins, which forces pnpm to use the local workspace version (never fetching from npm).
 

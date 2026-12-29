@@ -1,74 +1,60 @@
-import type { IHeftTaskSession, HeftConfiguration } from '@rushstack/heft';
-import StylelintPlugin, { PLUGIN_NAME, IStylelintPluginOptions } from './StylelintPlugin.js';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import * as path from 'node:path';
+import type { HeftConfiguration, IHeftTaskSession } from '@rushstack/heft';
+import StylelintPlugin from './StylelintPlugin.js';
 
-describe('StylelintPlugin', () => {
-  let plugin: StylelintPlugin;
-  let mockTaskSession: jest.Mocked<IHeftTaskSession>;
-  let mockHeftConfiguration: jest.Mocked<HeftConfiguration>;
+/**
+ * Runs the plugin on a temporary project that holds one stylesheet, and
+ * returns the warnings it prints. The session is a hand-written fake: the
+ * `jest` global does not exist when Jest runs in ESM mode.
+ */
+async function lint(scss: string, stylelintrc: object): Promise<string[]> {
+  const buildFolderPath = mkdtempSync(path.join(tmpdir(), 'heft-stylelint-'));
+  try {
+    mkdirSync(path.join(buildFolderPath, 'src'));
+    writeFileSync(path.join(buildFolderPath, 'src', 'a.scss'), scss);
+    writeFileSync(path.join(buildFolderPath, '.stylelintrc'), JSON.stringify(stylelintrc));
 
-  beforeEach(() => {
-    plugin = new StylelintPlugin();
-
-    // Create mock objects
-    mockTaskSession = {
+    const warnings: string[] = [];
+    let run: (() => Promise<void>) | undefined;
+    const session = {
+      parameters: { verbose: false },
       hooks: {
         run: {
-          tap: jest.fn(),
-          tapPromise: jest.fn()
+          tapPromise: (_options: unknown, callback: () => Promise<void>) => {
+            run = callback;
+          }
         }
       },
       logger: {
         terminal: {
-          writeLine: jest.fn(),
-          writeWarningLine: jest.fn(),
-          writeErrorLine: jest.fn()
+          writeLine: () => {},
+          writeVerboseLine: () => {},
+          writeWarningLine: (line: string) => warnings.push(line)
         }
       }
-    } as any;
+    } as unknown as IHeftTaskSession;
 
-    mockHeftConfiguration = {
-      buildFolderPath: '/fake/project/path'
-    } as any;
+    new StylelintPlugin().apply(session, { buildFolderPath } as HeftConfiguration, {});
+    await run!();
+    return warnings;
+  } finally {
+    rmSync(buildFolderPath, { recursive: true });
+  }
+}
+
+describe('StylelintPlugin', () => {
+  const config = { rules: { 'color-no-invalid-hex': true } };
+
+  it('prints a violation as a warning', async () => {
+    const warnings = await lint('a { color: #ggg; }\n', config);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/^src\/a\.scss:1:\d+ - \(color-no-invalid-hex\)/);
   });
 
-  describe('Plugin initialization', () => {
-    it('should have the correct plugin name', () => {
-      expect(PLUGIN_NAME).toBe('stylelint-plugin');
-    });
-
-    it('should be instantiable', () => {
-      expect(plugin).toBeInstanceOf(StylelintPlugin);
-    });
-  });
-
-  describe('apply method', () => {
-    it('should register a run hook', () => {
-      const options: IStylelintPluginOptions = {};
-
-      plugin.apply(mockTaskSession, mockHeftConfiguration, options);
-
-      expect(mockTaskSession.hooks.run.tapPromise).toHaveBeenCalledWith(
-        expect.objectContaining({
-          name: PLUGIN_NAME,
-          stage: Number.MIN_SAFE_INTEGER
-        }),
-        expect.any(Function)
-      );
-    });
-
-    it('should register hook with correct stage priority', () => {
-      const options: IStylelintPluginOptions = {};
-
-      plugin.apply(mockTaskSession, mockHeftConfiguration, options);
-
-      const tapCall = (mockTaskSession.hooks.run.tapPromise as jest.Mock).mock.calls[0];
-      expect(tapCall[0].stage).toBe(Number.MIN_SAFE_INTEGER);
-    });
-  });
-
-  describe('Plugin metadata', () => {
-    it('should implement IHeftTaskPlugin interface', () => {
-      expect(typeof plugin.apply).toBe('function');
-    });
+  it('prints no warning for a clean file', async () => {
+    const warnings = await lint('a { color: #fff; }\n', config);
+    expect(warnings).toHaveLength(0);
   });
 });

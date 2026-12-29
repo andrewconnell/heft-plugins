@@ -1,0 +1,11 @@
+{
+  "changes": [
+    {
+      "comment": "Remove telemetry and the install script",
+      "type": "patch",
+      "packageName": "@voitanos/heft-stylelint-plugin"
+    }
+  ],
+  "packageName": "@voitanos/heft-stylelint-plugin",
+  "email": "me@andrewconnell.com"
+}

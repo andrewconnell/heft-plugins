@@ -121,19 +121,10 @@ heft build --clean
 heft build
 
 # Run tests
-heft test --clean
-
-# Run tests in watch mode
-heft test --watch
+npm test
 
 # Watch mode for development
 heft build-watch
-
-# Run specific test
-npx jest src/StylelintPlugin.spec.ts
-
-# Run tests with coverage
-heft test --clean --coverage
 ```
 
 ## Development Guidelines
@@ -159,14 +150,9 @@ To make these configurable:
 
 ### Testing Approach
 
-**Unit Tests:**
-- Mock `IHeftTaskSession` and `HeftConfiguration`
-- Test hook registration (name, stage priority)
-- Test plugin instantiation
-
-**Integration Testing:**
-- Currently no integration tests
-- Consider adding tests that run actual Stylelint on sample files
+- Tests run real Stylelint on files in a temporary folder, with a hand-written fake for the Heft session
+- Jest runs in ESM mode, because Stylelint is ESM only. The `jest` global does not exist, so do not use `jest.fn()`
+- Run the tests with the package's `test` script, or `rush test` from the repo root. `heft test` alone does not turn on ESM mode
 
 ## Dependencies
 
@@ -212,7 +198,6 @@ See [AUTOMATION.md](../../../AUTOMATION.md) for complete publishing documentatio
 3. All violations are reported as warnings (not errors)
 4. No option to fail build on violations
 5. No support for auto-fixing violations
-6. Limited test coverage (only unit tests, no integration tests)
 
 ## Future Enhancements
 
@@ -222,5 +207,4 @@ Potential improvements to consider:
 - Add option to fail build on violations
 - Add support for Stylelint auto-fix
 - Make violation severity configurable (warning vs error)
-- Add integration tests with real Stylelint execution
 - Support for custom Stylelint formatters
