@@ -1,54 +1,115 @@
-# Heft Stylelint Plugin
+# @andrewconnell/heft-stylelint-plugin
 
-Plugin package for linting stylesheets with [Stylelint](https://stylelint.io/) with [Heft](https://heft.rushstack.io).
+Checks the stylesheets of a SharePoint Framework project with Stylelint, in every build.
 
-> [!IMPORTANT]
-> This package replaces `@voitanos/heft-stylelint-plugin`, which stops at `0.1.0-beta.11` under the `@next` tag.
+SharePoint Framework (SPFx) projects lint TypeScript, but not SCSS. This plugin runs [Stylelint](https://stylelint.io/) as a Heft task, and fails the build when it finds an error. It works without any options and collects no data.
 
-## Installation
+## Install
 
-1. Install the plugin package in your project as a dev dependency:
+```bash
+npm install --save-dev @andrewconnell/heft-stylelint-plugin
+```
 
-    ```console
-    npm install @andrewconnell/heft-stylelint-plugin --save-dev
-    ```
+Stylelint comes with the plugin.
 
-1. Add the plugin to an existing and/or new Heft phrase. For example, the following **./config/heft.json** will add it to an existing **build** phase and create a new **stylelint** phase.
+## Configure
 
-    ```json
-    {
-      "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
-      "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
-      "phasesByName": {
-        "build": {
-          "tasksByName": {
-            "stylelint-plugin": {
-              "taskDependencies": [ "sass" ],
-              "taskPlugin": {
-                "pluginPackage": "@andrewconnell/heft-stylelint-plugin"
-              }
-            }
-          }
-        },
-        "stylelint-phase": {
-          "tasksByName": {
-            "stylelint-plugin": {
-              "taskPlugin": {
-                "pluginPackage": "@andrewconnell/heft-stylelint-plugin",
-                "pluginName": "stylelint-plugin"
-              }
-            }
+Add the task to `config/heft.json`. A new SPFx project does not have this file, so create it:
+
+```json
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+  "phasesByName": {
+    "build": {
+      "tasksByName": {
+        "stylelint": {
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-stylelint-plugin"
           }
         }
       }
     }
-    ```
+  }
+}
+```
 
-1. Add a stylelint configuration file to the root of the project: **./.stylelintrc**
+If the file exists, add only the `stylelint` task to `phasesByName.build.tasksByName`.
 
-    ```json
-    {
-      "extends": "stylelint-config-standard-scss",
-      "rules": {}
-    }
-    ```
+The task runs in `heft build`, `heft test` and `heft start`. While `heft start` runs, it checks again when a stylesheet or the Stylelint config changes.
+
+## Options
+
+Options go in `options`, next to `pluginPackage`.
+
+| Option | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `files` | `string[]` | `["src/**/*.scss"]` | Globs of the stylesheets to check, relative to the project folder. Start a glob with `!` to leave files out |
+| `configFile` | `string` | `.stylelintrc` | Path to the Stylelint config, relative to the project folder |
+| `failOn` | `"error"`, `"warning"` or `"never"` | `"error"` | What fails the build. `"warning"` fails on errors and warnings. `"never"` reports what Stylelint finds as warnings. A config that Stylelint cannot use always fails the build |
+
+An option with the wrong name or type fails the build.
+
+### Which rules apply
+
+- **The project has a Stylelint config:** the plugin uses it. Without `configFile`, it looks in the project folder for `.stylelintrc`, and for the other names that Stylelint knows, such as `stylelint.config.mjs`
+- **The project has none:** the plugin uses the config it bundles, and says so. This is [`stylelint-config-standard-scss`](https://github.com/stylelint-scss/stylelint-config-standard-scss) without the six rules that a new SPFx project breaks, such as the one that rejects `.welcomeImage`
+
+## Examples
+
+Change a rule and keep the rest of the bundled config, in `.stylelintrc`:
+
+```json
+{
+  "extends": "@andrewconnell/heft-stylelint-plugin/config",
+  "rules": {
+    "max-nesting-depth": 3
+  }
+}
+```
+
+Use the full standard config. Install it first, with `npm install --save-dev stylelint-config-standard-scss`:
+
+```json
+{
+  "extends": "stylelint-config-standard-scss"
+}
+```
+
+Add the plugin to a project with many problems, without breaking its build. In `config/heft.json`:
+
+```json
+"taskPlugin": {
+  "pluginPackage": "@andrewconnell/heft-stylelint-plugin",
+  "options": {
+    "files": ["src/**/*.scss", "!src/legacy/**"],
+    "failOn": "never"
+  }
+}
+```
+
+## Troubleshooting
+
+- **`No files match "src/**/*.scss". Nothing to check.`** The build passes. Set `files` if your stylesheets are somewhere else.
+- **`The "configFile" option is "…", and … is not a file.`** The path starts at the project folder, not at `config/`.
+- **`Could not find "…". Do you need to install the package…`** Your Stylelint config extends or uses a package that is not installed in the project. Install it, or extend `@andrewconnell/heft-stylelint-plugin/config`.
+- **`Unknown word … (CssSyntaxError)`** Your Stylelint config does not know SCSS, so it stops at a `//` comment. Extend `@andrewconnell/heft-stylelint-plugin/config`, or another config for SCSS.
+- **`Stylelint config: Invalid option …`** A rule in your Stylelint config has a value that the rule does not accept.
+- **`checked 0 files`** `.stylelintignore`, or `ignoreFiles` in your Stylelint config, leaves out every file.
+- **To skip a file or a line,** use a `.stylelintignore` file, or a `stylelint-disable` comment.
+- **`heft start` does not notice a change** to a file that your Stylelint config extends, or to a config written in JavaScript. Start it again.
+
+## Move from @voitanos/heft-stylelint-plugin
+
+This package replaces it. The old package stops at `0.1.0-beta.11`.
+
+1. Uninstall `@voitanos/heft-stylelint-plugin`, and install this package.
+1. Change `pluginPackage` in `config/heft.json`.
+1. If your Stylelint config extends `stylelint-config-standard-scss`, install that package too, or extend `@andrewconnell/heft-stylelint-plugin/config`.
+
+**Errors now fail the build.** The old plugin reported everything as a warning. To keep that, set `failOn` to `"never"`.
+
+## Supported versions
+
+- SPFx 1.22 to 1.24
+- Node.js 22.22.2 or later, and 24.15.0 or later. SPFx 1.22 supports Node.js 22 only

@@ -52,7 +52,7 @@ describe('{{Name}}Plugin', () => {
     });
   });
 
-  it('in watch mode, reports a failure without throwing, and recovers', async () => {
+  it('in watch mode, reports a failure, and recovers', async () => {
     await withFakeHeft(new {{Name}}Plugin(), { forbidden: 'FIXME' }, { 'src/a.ts': 'ok' }, async (heft) => {
       heft.afterGlob = () => heft.remove('src/a.ts');
       await heft.runIncremental();
@@ -61,6 +61,22 @@ describe('{{Name}}Plugin', () => {
       heft.write('src/a.ts', 'ok, again');
       await heft.runIncremental();
       expect(heft.errors).toEqual([]);
+    });
+  });
+
+  it('in watch mode, still finds a problem after a round that failed', async () => {
+    await withFakeHeft(new {{Name}}Plugin(), { forbidden: 'FIXME' }, { 'src/a.ts': 'ok' }, async (heft) => {
+      await heft.runIncremental();
+      expect(heft.errors).toEqual([]);
+      heft.write('src/a.ts', 'FIXME');
+      heft.afterGlob = () => {
+        throw new Error('no access');
+      };
+      await heft.runIncremental();
+      expect(heft.errors).toEqual(['no access']);
+      heft.afterGlob = undefined;
+      await heft.runIncremental();
+      expect(heft.errors).toEqual([expect.stringMatching(/^src\/a\.ts:1:?/)]);
     });
   });
 });

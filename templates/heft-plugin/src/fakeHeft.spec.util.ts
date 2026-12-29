@@ -67,9 +67,9 @@ export async function withFakeHeft<TOptions extends object>(
     runIncremental: async () => {
       try {
         await call('runIncremental', { globAsync: find, watchGlobAsync: watch });
-      } catch (cause) {
-        // Heft then stops watching the files that this plugin asked for.
-        throw new Error('runIncremental threw. Catch the error, and pass it to logger.emitError', { cause });
+      } catch (error) {
+        // Heft reports the error, and keeps watching.
+        heft.errors.push(error instanceof Error ? error.message : String(error));
       }
     }
   };

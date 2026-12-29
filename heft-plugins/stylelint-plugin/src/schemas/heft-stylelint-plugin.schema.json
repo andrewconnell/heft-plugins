@@ -1,8 +1,24 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Stylelint Plugin Options",
-  "description": "Configuration options for the Heft Stylelint plugin",
+  "title": "Options for heft-stylelint-plugin",
   "type": "object",
-  "properties": {},
+  "properties": {
+    "files": {
+      "description": "Globs of the stylesheets to check, relative to the project folder. Start a glob with ! to leave files out. The default is [\"src/**/*.scss\"].",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 1
+    },
+    "configFile": {
+      "description": "Path to the Stylelint config, relative to the project folder. The default is the .stylelintrc in the project folder, or another file name that Stylelint knows. Without one, the plugin uses the config it bundles.",
+      "type": "string",
+      "minLength": 1
+    },
+    "failOn": {
+      "description": "What fails the build: \"error\" (the default) for errors only, \"warning\" for errors and warnings, or \"never\" to report what Stylelint finds as warnings. A config that Stylelint cannot use always fails the build.",
+      "type": "string",
+      "enum": ["error", "warning", "never"]
+    }
+  },
   "additionalProperties": false
 }

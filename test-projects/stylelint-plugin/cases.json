@@ -1,15 +1,81 @@
 {
   "cases": [
     {
-      "name": "clean files pass",
-      "command": ["build", "--clean"],
-      "expect": { "build": "passes", "output": ["Using Stylelint version 18\\."] }
+      "name": "a new project passes with no options",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "Stylelint 18\\.\\d+\\.\\d+: checked 1 file with the bundled config"
+        ],
+        "noOutput": [
+          "\\.scss:\\d+:\\d+ - "
+        ]
+      }
     },
     {
-      "name": "a broken Stylelint config fails the build",
-      "files": "broken-config",
-      "command": ["build", "--clean"],
-      "expect": { "build": "fails", "output": ["\\.stylelintrc"] }
+      "name": "an invalid hex color fails the build",
+      "files": "invalid-hex",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "src/_invalid-hex\\.scss:2:\\d+ - .*color-no-invalid-hex"
+        ]
+      }
+    },
+    {
+      "name": "with failOn \"never\", a production build passes and still reports it",
+      "files": "never",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "src/_invalid-hex\\.scss:2:\\d+ - .*color-no-invalid-hex"
+        ]
+      }
+    },
+    {
+      "name": "a project config can extend the bundled one",
+      "files": "own-config",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "checked 2 files with \\.stylelintrc",
+          "src/_nested\\.scss:5:\\d+ - .*max-nesting-depth"
+        ],
+        "noOutput": [
+          "selector-class-pattern"
+        ]
+      }
+    },
+    {
+      "name": "a configFile that does not exist fails the build and names the option",
+      "files": "missing-config",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "The \\\"configFile\\\" option is \\\"nope\\.json\\\""
+        ]
+      }
     }
   ]
 }
