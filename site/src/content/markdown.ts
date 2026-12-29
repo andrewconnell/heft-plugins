@@ -1,6 +1,6 @@
 // Turns a README into plain data at build time. The browser then needs no
 // Markdown parser, and no HTML from a README ever reaches the page.
-import { Lexer, type Token, type Tokens } from "marked";
+import { Lexer, type Token, type Tokens, walkTokens } from "marked";
 import type { Block, Inline } from "./types.ts";
 
 const ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": "\u00a0" };
@@ -67,6 +67,28 @@ function inline(tokens: Token[], base: string): Inline[] {
     else joined.push(part);
     return joined;
   }, []);
+}
+
+const isRelative = (href: string): boolean => !/^(#|[a-z][a-z\d+.-]*:)/i.test(href);
+
+/** Code of any kind, or what comes before a link's address and the address. */
+const CODE_OR_LINK = /(?<code>(?<ticks>`+)(?!`)[\s\S]*?(?<!`)\k<ticks>(?!`))|(?<before>\]\(|^ *\[[^\]]+\]: *)(?<href>[^\s()<>\\]+)/gm;
+
+/**
+ * The same Markdown, with links that work away from its folder. Links
+ * within the document stay. Throws when a relative link is left.
+ */
+export function absoluteLinks(markdown: string, base: string): string {
+  const text = markdown.replace(CODE_OR_LINK, (match: string, ...rest) => {
+    const { before, href } = rest.at(-1) as { before?: string; href?: string };
+    return before && href && isRelative(href) ? before + resolveLink(href, base) : match;
+  });
+  walkTokens(new Lexer().lex(text), (token) => {
+    if (token.type !== "link" && token.type !== "def" && token.type !== "image") return;
+    const { raw, href } = token as Tokens.Link | Tokens.Def | Tokens.Image;
+    if (isRelative(href)) throw new Error(`the site cannot make this link absolute: ${raw}. Write it as [text](address)`);
+  });
+  return text;
 }
 
 const ALERT = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i;

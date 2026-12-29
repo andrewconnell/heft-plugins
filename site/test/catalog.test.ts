@@ -56,6 +56,13 @@ describe("loadCatalog", () => {
     expect(JSON.stringify(plugin?.intro)).not.toContain(plugin?.description);
   });
 
+  it("keeps the README as Markdown, with links that work away from the repo", async () => {
+    const root = repoWith(`${FOLDER}/README.md`, (text) => `${text}\n[Rules](../../docs/a.md)\n`);
+    const [plugin] = await loadCatalog(root, unknown);
+    expect(plugin?.readme).toMatch(/^# @andrewconnell\/heft-stylelint-plugin\n/);
+    expect(plugin?.readme).toContain("[Rules](https://github.com/andrewconnell/heft-plugins/blob/main/docs/a.md)");
+  });
+
   it("shows npm's version and downloads, or its own version without them", async () => {
     const [online] = await loadCatalog(repoWith(), answer({ state: "published", version: "0.0.9", downloads: 1200 }));
     expect(online).toMatchObject({ version: "0.0.9", downloads: 1200 });
@@ -86,6 +93,8 @@ describe("loadCatalog", () => {
     ["README.md", (text: string) => text.replace("- SPFx 1.22 to 1.24", "- All of them"), /README\.md.*SPFx/],
     ["README.md", (text: string) => text.replace("| `failOn` |", "| `failsOn` |"), /README\.md.*failOn/],
     ["README.md", (text: string) => `${text}\n<br>\n`, /README\.md.*HTML/],
+    ["RUNBOOK.md", (text: string) => `${text}\n<a href="b.md">b</a>\n`, /RUNBOOK\.md.*HTML/],
+    ["README.md", (text: string) => `${text}\n[a](<b c.md>)\n`, /README\.md.*link/],
     ["package.json", (text: string) => text.replace('"quality"', '"other"'), /package\.json.*category/],
     ["heft-plugin.json", (text: string) => text.replace("stylelint-plugin.schema", "gone.schema"), /heft-plugin\.json/],
   ])("names the file when %s is wrong", async (file, change, message) => {

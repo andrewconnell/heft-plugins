@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseMarkdown } from "../src/content/markdown.ts";
+import { absoluteLinks, parseMarkdown } from "../src/content/markdown.ts";
 
 const BASE = "https://github.com/o/r/blob/main/heft-plugins/x-plugin/";
 const parse = (text: string) => parseMarkdown(text, BASE);
@@ -103,5 +103,35 @@ describe("parseMarkdown", () => {
     expect(() => parse("a[^1]\n\n[^1]: note")).toThrow(/footnote/);
     expect(() => parse("![a](b.png)")).toThrow(/image/);
     expect(() => parse("[a](javascript:alert)")).toThrow(/javascript/);
+  });
+});
+
+describe("absoluteLinks", () => {
+  const base = "https://github.com/o/r/blob/main/heft-plugins/x/";
+  it.each([
+    ["[a](../y/README.md)", "[a](https://github.com/o/r/blob/main/heft-plugins/y/README.md)"],
+    ['[`a`](LICENSE "The license")', '[`a`](https://github.com/o/r/blob/main/heft-plugins/x/LICENSE "The license")'],
+    ["[LICENSE](LICENSE)", "[LICENSE](https://github.com/o/r/blob/main/heft-plugins/x/LICENSE)"],
+    ["- **x**: [a](/docs/a.md)", "- **x**: [a](https://github.com/o/r/blob/main/docs/a.md)"],
+    ["| a |\n| --- |\n| [a](a.md) |", "| a |\n| --- |\n| [a](https://github.com/o/r/blob/main/heft-plugins/x/a.md) |"],
+    ["[a][b]\n\n[b]: b.md", "[a][b]\n\n[b]: https://github.com/o/r/blob/main/heft-plugins/x/b.md"],
+    ['[a](LICENSE "LICENSE")', '[a](https://github.com/o/r/blob/main/heft-plugins/x/LICENSE "LICENSE")'],
+    ['[a](b.md "x [y]")', '[a](https://github.com/o/r/blob/main/heft-plugins/x/b.md "x [y]")'],
+    ["| a |\n| --- |\n| [a\\|b](c.md) |", "| a |\n| --- |\n| [a\\|b](https://github.com/o/r/blob/main/heft-plugins/x/c.md) |"],
+    ["> [a\n> b](c.md)", "> [a\n> b](https://github.com/o/r/blob/main/heft-plugins/x/c.md)"],
+    ["[a](foo\\_bar(1).md)", "[a](https://github.com/o/r/blob/main/heft-plugins/x/foo\\_bar(1).md)"],
+    ["`[a](b.md)` and [a](b.md)", "`[a](b.md)` and [a](https://github.com/o/r/blob/main/heft-plugins/x/b.md)"],
+    ["````md\n```\n[a](b.md)\n```\n````\n\n[a](b.md)", "````md\n```\n[a](b.md)\n```\n````\n\n[a](https://github.com/o/r/blob/main/heft-plugins/x/b.md)"],
+  ])("makes %j absolute", (before, after) => {
+    expect(absoluteLinks(before, base)).toBe(after);
+  });
+
+  it.each(["[a](#options)", "[a](https://stylelint.io)", "<https://stylelint.io>", "`[a](b.md)`", "```md\n[a](b.md)\n```", "a.md"])("leaves %j alone", (text) => {
+    expect(absoluteLinks(text, base)).toBe(text);
+  });
+
+  // rather than an index.md with a link that goes nowhere
+  it.each(["[a]()", "[a](<b c.md>)"])("fails on %j, which it cannot rewrite", (text) => {
+    expect(() => absoluteLinks(text, base)).toThrow(/link/);
   });
 });

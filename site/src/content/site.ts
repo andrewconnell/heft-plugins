@@ -11,3 +11,23 @@ export const SITE = {
 export function pluginPath(slug: string): string {
   return `/plugins/${slug}/`;
 }
+
+/** The address of a plugin's page, or of the home page. */
+export function pageUrl(slug?: string): string {
+  return new URL(slug === undefined ? "/" : pluginPath(slug), SITE.url).href;
+}
+
+/** Where agents find a page as Markdown, and what to follow from there. */
+export function agentUrls(slug?: string): { markdown: string; runbook: string } {
+  const page = pageUrl(slug);
+  return { markdown: `${page}index.md`, runbook: `${page}llms.txt` };
+}
+
+export function npmUrl(name: string): string {
+  return `https://www.npmjs.com/package/${name}`;
+}
+
+/** The name without its scope. */
+export function shortName(name: string): string {
+  return name.replace(/^@[^/]+\//, "");
+}

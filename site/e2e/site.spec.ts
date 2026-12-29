@@ -65,6 +65,17 @@ test("the runbook is where the agent prompt says", async ({ request }) => {
   expect(await response.text()).toContain("@andrewconnell/heft-stylelint-plugin");
 });
 
+test("every file that llms.txt and the catalog name exists", async ({ request }) => {
+  const index = await (await request.get("/llms.txt")).text();
+  const { plugins } = (await (await request.get("/catalog.json")).json()) as { plugins: Record<string, string>[] };
+  expect(plugins.length).toBeGreaterThan(0);
+  const own = /https:\/\/heftplugins\.andrewconnell\.com[^\s)"<>`]*(?<![.,:;])/g;
+  const pages = await Promise.all(["/index.md", ...plugins.flatMap(({ slug }) => ["index.md", "llms.txt"].map((file) => `/plugins/${slug}/${file}`))].map(async (path) => (await request.get(path)).text()));
+  const urls = new Set([index, JSON.stringify(plugins), ...pages].flatMap((text) => text.match(own) ?? []));
+  expect(urls.size).toBeGreaterThan(plugins.length * 3);
+  for (const url of urls) expect((await request.get(new URL(url).pathname)).status(), url).toBe(200);
+});
+
 test("remembers a theme that someone picks", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");

@@ -29,15 +29,31 @@ A new plugin needs no change in `site/`.
 | Supported SPFx versions | The `SPFx … to …` item under "Supported versions" in `README.md` |
 | Version and downloads | npm, when the site builds |
 | `llms.txt`, which the agent prompt points to | `RUNBOOK.md` |
+| `index.md` | `README.md`, with the version and the links that the page adds |
 
 The build fails, and names the file, when:
 
 - the README has no "Install", "Configure", "Options" or "Supported versions" section
 - an option in the JSON schema has no row in the options table
+- the README does not start with a `# ` title
 - "Supported versions" has no item such as "SPFx 1.22 to 1.24"
-- the README has Markdown that the site cannot show: HTML other than comments, images, footnotes, task lists, strikethrough, `---`, or an entity such as `&mdash;`
+- the README or the runbook has Markdown that the site cannot show: HTML other than comments, images, footnotes, task lists, strikethrough, `---`, an entity such as `&mdash;`, or a relative link that is not written as `[text](address)`
 
 This also covers a plugin that is not released yet, so a problem fails the pull request that brings it. Pull requests test the site only when a file in `site/` or a file that the site shows or imports changes, as `scripts/affected.mts` lists.
+
+## Files for agents
+
+The build writes these from the same data as the pages, so a new plugin needs no change here either.
+
+| File | What it is |
+| --- | --- |
+| `/llms.txt` and `/index.md` | Every plugin by category: what it does, its page and its runbook |
+| `/catalog.json` | The same plugins as data |
+| `/plugins/<name>/index.md` | The plugin's page as Markdown |
+| `/plugins/<name>/llms.txt` | The runbook, with a link to the README at the end |
+| `/robots.txt` | Allows every crawler. `Content-Signal` allows search and answers, and not training |
+
+Every page points to its Markdown and its runbook, in the head and in links that only agents see. Relative links in a README or a runbook become links to GitHub.
 
 ## When a plugin appears
 
