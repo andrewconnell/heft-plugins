@@ -17,6 +17,7 @@ Packages that are not Heft plugins, in `packages/`, meet the rules that apply to
 - The package is `@andrewconnell/heft-<name>-plugin`, in `heft-plugins/<name>-plugin` **(checked)**
 - `package.json` has the same fields, in the same order, as the stylelint plugin's. Repository **(checked)**, homepage and issue links point to this repo
 - npm gets `lib/`, `heft-plugin.json`, `package.json`, `README.md`, `RUNBOOK.md` and `LICENSE`, and nothing else. **(checked)**
+- `LICENSE` is MIT, and names Andrew Connell as the copyright holder **(checked: the holder)**
 - No telemetry, and no install scripts (`preinstall`, `install`, `postinstall`, `prepare`) **(checked)**. The check knows common telemetry packages by name, so review still looks for others
 - No network calls, unless that is the plugin's purpose and its README says so
 - `@rushstack/heft` is a peer dependency. **(checked)** SPFx supplies Heft and webpack, so a plugin never brings its own
