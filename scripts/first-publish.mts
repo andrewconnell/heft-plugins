@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { readReleaseConfig, releaseFromTag, type Release } from './released.mts';
 
 // Sets up npm for each released package that npm does not have yet.
@@ -17,6 +18,7 @@ import { readReleaseConfig, releaseFromTag, type Release } from './released.mts'
 // Only Andrew runs it with --yes. Steps: docs/releasing.md
 
 const REPO = 'andrewconnell/heft-plugins';
+const WAIT = 15 * 60 * 1000;
 
 /** Tags of the released packages, which are past release-please's 0.0.0. */
 export function releasedTags(manifest: Record<string, string>, config: Record<string, { component: string }>): string[] {
@@ -74,11 +76,21 @@ function npm(args: string[]): void {
 }
 
 async function isOnNpm(name: string): Promise<boolean> {
-  const response = await fetch(`https://registry.npmjs.org/${name.replace('/', '%2f')}`);
+  const response = await fetch(`https://registry.npmjs.org/${name.replace('/', '%2f')}`, { signal: AbortSignal.timeout(10_000) });
   if (response.status !== 200 && response.status !== 404) {
     throw new Error(`npm answered ${response.status} for ${name}`);
   }
   return response.status === 200;
+}
+
+/** Repeats a check until it is true. Returns false when time runs out. */
+export async function waitUntil(check: () => Promise<boolean>, timeout: number, interval: number): Promise<boolean> {
+  const end = Date.now() + timeout;
+  for (;;) {
+    if (await check()) return true;
+    if (Date.now() + interval > end) return false;
+    await sleep(interval);
+  }
 }
 
 /** Downloads the file that the release workflow built, and unpacks it. */
@@ -123,26 +135,70 @@ async function main(): Promise<void> {
     throw new Error('This needs npm 11.15.0 or later: npm install -g npm@latest');
   }
 
+  const published: string[] = [];
+  const problems: string[] = [];
+  // at once, because someone may stop the script while it waits
+  const report = (problem: string): void => {
+    problems.push(problem);
+    console.error(`\n${problem}\n`);
+  };
   for (const release of pending) {
-    const dir = download(release);
-    const candidate = makeCandidate(dir, release);
-    console.log(`${release.name}@${candidate}: ${dir}`);
-    if (!yes) continue;
-    npm(['publish', dir, '--ignore-scripts', '--access', 'public', '--tag', 'next']);
+    // one package that fails must not stop the others
+    try {
+      const dir = download(release);
+      const candidate = makeCandidate(dir, release);
+      console.log(`${release.name}@${candidate}: ${dir}`);
+      if (!yes) continue;
+      npm(['publish', dir, '--ignore-scripts', '--access', 'public', '--tag', 'next']);
+    } catch (error) {
+      report(`${release.name} is not published: ${(error as Error).message}\nFix this, and run this script again.`);
+      continue;
+    }
+    published.push(release.name);
     const trust = ['trust', 'github', release.name, '--repo', REPO, '--file', 'release.yml', '--env', 'npm-publish', '--allow-publish'];
     try {
       npm([...trust, '--yes']);
-    } catch (error) {
-      // The next run would skip this package, because npm has it now.
-      console.error(`${release.name} is on npm without a trusted publisher. Add it by hand:\n  npm ${trust.join(' ')}`);
-      throw error;
+    } catch {
+      // this script skips the package once npm shows it
+      report(`${release.name} has no trusted publisher. Add it before you run its publish job again:\n  npm ${trust.join(' ')}`);
     }
   }
-  console.log(
-    yes
-      ? 'Now run the failed publish jobs again, within 2 days: "Re-run failed jobs" on each release\'s workflow run.'
-      : 'Nothing was published. Run this again with --yes to do it.'
-  );
+
+  if (published.length > 0) {
+    // npm shows a new package only after some minutes. Until then the
+    // publish job fails, because it does not find the package.
+    console.log(
+      'Waiting until npm shows each package, which can take some minutes. If you stop here, wait until ' +
+        '`npm view <package> version` answers before you run the publish jobs again.'
+    );
+    await Promise.all(
+      published.map(async (name) => {
+        let last = '';
+        const check = async (): Promise<boolean> => {
+          last = '';
+          return isOnNpm(name).catch((error: Error) => {
+            last = ` (${error.message})`;
+            return false;
+          });
+        };
+        if (await waitUntil(check, WAIT, 10_000)) console.log(`npm shows ${name}`);
+        else report(`npm does not show ${name} yet${last}. Wait until \`npm view ${name} version\` answers.`);
+      })
+    );
+  }
+
+  if (problems.length > 0) {
+    process.exitCode = 1;
+    console.error(`\nFix first:\n\n${problems.join('\n\n')}`);
+  }
+  if (published.length > 0) {
+    console.log(
+      `\n${problems.length > 0 ? 'After that' : 'Now'}, run the failed publish jobs again, within 2 days: ` +
+        '"Re-run failed jobs" on each release\'s workflow run.'
+    );
+  } else if (!yes && problems.length === 0) {
+    console.log('Nothing was published. Run this again with --yes to do it.');
+  }
 }
 
 if (import.meta.main) await main();
