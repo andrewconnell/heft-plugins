@@ -1,0 +1,14 @@
+# ADR index
+
+Architecture decisions for this repo. Use the [template](0000-adr-template.md) for new records. Name files `####-description.md`, all lowercase, dashes between words. The next number is the highest existing plus one.
+
+| ADR | Title | Status |
+| --- | --- | --- |
+| [0001](0001-plugin-rules-in-one-file.md) | Plugin rules live in one rules file, enforced by checks and review | Accepted |
+| [0002](0002-no-telemetry-or-install-scripts.md) | Plugins have no telemetry and no install scripts | Accepted |
+| [0003](0003-superpowers-plans-never-reach-main.md) | Superpowers plans never reach `main` | Accepted |
+| [0004](0004-one-package-and-version-per-plugin.md) | One npm package and one version per plugin | Accepted |
+| [0005](0005-agents-merge-everything-except-releases.md) | Agents merge every pull request except releases | Accepted |
+
+- Design: [`issue-006-20261228-plugin-rollout-design.md`](../superpowers/specs/issue-006-20261228-plugin-rollout-design.md)
+- ADR rules: [`.claude/rules/ADR.md`](../../.claude/rules/ADR.md)

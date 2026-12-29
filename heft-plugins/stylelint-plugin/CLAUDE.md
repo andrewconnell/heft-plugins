@@ -161,26 +161,6 @@ Versions are in [package.json](package.json).
 - **Peer:** `@rushstack/heft`, supplied by the project that uses the plugin
 - **TypeScript stays on 5.9:** `ts-jest` needs a version below 7
 
-## Package Publishing
-
-This plugin uses independent versioning and is published via GitHub Actions.
-
-**Publishing a new version:**
-1. Update version in [package.json](package.json:4)
-2. Commit: `git commit -m "chore: bump version to X.Y.Z"`
-3. Tag: `git tag heft-stylelint-plugin@vX.Y.Z`
-4. Push: `git push origin main && git push origin heft-stylelint-plugin@vX.Y.Z`
-
-**Pre-release versions:**
-- Use format: `X.Y.Z-beta.N`, `X.Y.Z-rc.N`, or `X.Y.Z-alpha.N`
-- Automatically published to `@next` NPM tag
-
-**Stable versions:**
-- Use format: `X.Y.Z`
-- Automatically published to `@latest` NPM tag
-
-See [AUTOMATION.md](../../../AUTOMATION.md) for complete publishing documentation.
-
 ## Known Limitations
 
 1. File pattern is hardcoded to `src/**/*.scss`
