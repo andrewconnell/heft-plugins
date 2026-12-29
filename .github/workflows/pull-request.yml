@@ -48,6 +48,10 @@ jobs:
       - name: 🧪  Test
         run: node common/scripts/install-run-rush.js test --verbose
 
+      # a dry run of the release: packs every package, publishes nothing
+      - name: 📦  Pack
+        run: node scripts/pack.mts "$RUNNER_TEMP/packed"
+
   rules:
     name: Check plugin rules and action pins
     runs-on: ubuntu-latest

@@ -109,24 +109,39 @@ for (const years of ['', '2026 ', '2025-2026 ']) {
   });
 }
 
-test('reports a package folder that Rush would not publish', () => {
+test('reports a package folder that would not be built or released', () => {
   const root = mkdtempSync(join(tmpdir(), 'plugin-rules-'));
   try {
-    for (const name of ['good', 'no-policy', 'unregistered']) {
+    for (const name of ['good', 'no-release', 'unregistered', 'wrong-component']) {
       mkdirSync(join(root, 'heft-plugins', name), { recursive: true });
       writeFileSync(join(root, 'heft-plugins', name, 'package.json'), '{}');
     }
     writeFileSync(join(root, 'rush.json'), JSON.stringify({
       projects: [
-        { projectFolder: 'heft-plugins/good', versionPolicyName: 'good' },
-        { projectFolder: 'heft-plugins/no-policy' },
+        { projectFolder: 'heft-plugins/good' },
+        { projectFolder: 'heft-plugins/no-release' },
+        { projectFolder: 'heft-plugins/wrong-component' },
       ],
     }));
+    writeFileSync(join(root, 'release-please-config.json'), JSON.stringify({
+      packages: {
+        'heft-plugins/good': { component: 'heft-good' },
+        'heft-plugins/unregistered': { component: 'heft-unregistered' },
+        'heft-plugins/wrong-component': { component: 'wrong-component' },
+      },
+    }));
+    writeFileSync(join(root, '.release-please-manifest.json'), JSON.stringify({
+      'heft-plugins/good': '0.0.0',
+      'heft-plugins/unregistered': '0.0.0',
+      'heft-plugins/wrong-component': '0.0.0',
+    }));
     const problems = checkRegistration(root);
-    assert.equal(problems.length, 2, problems.join('\n'));
-    assert.match(problems[0]!, /no-policy.*versionPolicyName/);
-    assert.match(problems[1]!, /unregistered.*rush\.json/);
-    assert.equal(publishedPackages(root).length, 3);
+    assert.equal(problems.length, 4, problems.join('\n'));
+    assert.match(problems[0]!, /no-release.*release-please-config\.json/);
+    assert.match(problems[1]!, /no-release.*release-please-manifest\.json/);
+    assert.match(problems[2]!, /unregistered.*rush\.json/);
+    assert.match(problems[3]!, /wrong-component.*heft-wrong-component/);
+    assert.equal(publishedPackages(root).length, 4);
   } finally {
     rmSync(root, { recursive: true });
   }

@@ -3,7 +3,7 @@
 Plugin package for linting stylesheets with [Stylelint](https://stylelint.io/) with [Heft](https://heft.rushstack.io).
 
 > [!IMPORTANT]
-> This package is not on npm yet. It replaces `@voitanos/heft-stylelint-plugin`, which stops at `0.1.0-beta.11` under the `@next` tag.
+> This package replaces `@voitanos/heft-stylelint-plugin`, which stops at `0.1.0-beta.11` under the `@next` tag.
 
 ## Installation
 

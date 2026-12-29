@@ -42,12 +42,21 @@ interface Manifest {
 }
 
 interface RushJson {
-  projects: { projectFolder: string; shouldPublish?: boolean; versionPolicyName?: string }[];
+  projects: { projectFolder: string }[];
+}
+
+interface ReleaseConfig {
+  packages: Record<string, { component?: string }>;
 }
 
 function readJson<T>(path: string): T {
   // Rush allows comment lines in its files.
   return JSON.parse(readFileSync(path, 'utf8').replace(/^\s*\/\/.*$/gm, '')) as T;
+}
+
+/** The package name without its scope, which release tags start with. */
+function componentName(folder: string): string {
+  return `${folder.startsWith('heft-plugins/') ? 'heft-' : ''}${basename(folder)}`;
 }
 
 /** Drops `./` and a trailing slash, so that `./lib/` equals `lib`. */
@@ -68,13 +77,26 @@ export function publishedPackages(root: string): string[] {
   );
 }
 
-/** Returns one message for each package that Rush does not know how to publish. */
+/** Returns one message for each file that should list a package and does not. */
 export function checkRegistration(root: string): string[] {
   const { projects } = readJson<RushJson>(join(root, 'rush.json'));
+  const config = readJson<ReleaseConfig>(join(root, 'release-please-config.json'));
+  const versions = readJson<Record<string, string>>(join(root, '.release-please-manifest.json'));
   return publishedPackages(root).flatMap((folder) => {
-    const project = projects.find((p) => p.projectFolder === folder);
-    if (!project) return [`${folder}: is not a project in rush.json`];
-    return project.versionPolicyName ? [] : [`${folder}: has no versionPolicyName in rush.json`];
+    const problems: string[] = [];
+    if (!projects.some((p) => p.projectFolder === folder)) {
+      problems.push(`${folder}: is not a project in rush.json`);
+    }
+    const release = config.packages[folder];
+    if (!release) {
+      problems.push(`${folder}: is not in release-please-config.json`);
+    } else if (release.component !== componentName(folder)) {
+      problems.push(`${folder}: its component in release-please-config.json must be ${componentName(folder)}`);
+    }
+    if (!versions[folder]) {
+      problems.push(`${folder}: is not in .release-please-manifest.json. A new package starts at 0.0.0`);
+    }
+    return problems;
   });
 }
 
@@ -103,7 +125,7 @@ export function checkPackage(root: string, folder: string): string[] {
   const report = (message: string): void => void problems.push(`${folder}: ${message}`);
 
   const isPlugin = folder.startsWith('heft-plugins/');
-  const name = `@andrewconnell/${isPlugin ? 'heft-' : ''}${basename(folder)}`;
+  const name = `@andrewconnell/${componentName(folder)}`;
   if (pkg.name !== name) report(`package.json name must be ${name}, not ${pkg.name}`);
   if (pkg.repository?.url !== `git+https://github.com/${REPO}.git`) {
     report(`package.json repository.url must point to ${REPO}`);
