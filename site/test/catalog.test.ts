@@ -69,12 +69,20 @@ describe("loadCatalog", () => {
     expect(await loadCatalog(repoWith(".release-please-manifest.json", (text) => text.replace("0.1.0", "0.0.0")), unknown)).toEqual([]);
   });
 
+  it("checks a plugin before its first release, so that its own pull request fails", async () => {
+    const root = repoWith(".release-please-manifest.json", (text) => text.replace("0.1.0", "0.0.0"));
+    const readme = join(root, FOLDER, "README.md");
+    writeFileSync(readme, readFileSync(readme, "utf8").replace("## Options", "## Settings"));
+    await expect(loadCatalog(root, unknown)).rejects.toThrow(/README\.md.*Options/);
+  });
+
   it.each([
     ["README.md", (text: string) => text.replace("## Options", "## Settings"), /README\.md.*Options/],
     ["README.md", (text: string) => text.replace("- SPFx 1.22 to 1.24", "- All of them"), /README\.md.*SPFx/],
     ["README.md", (text: string) => text.replace("| `failOn` |", "| `failsOn` |"), /README\.md.*failOn/],
     ["README.md", (text: string) => `${text}\n<br>\n`, /README\.md.*HTML/],
     ["package.json", (text: string) => text.replace('"quality"', '"other"'), /package\.json.*category/],
+    ["heft-plugin.json", (text: string) => text.replace("stylelint-plugin.schema", "gone.schema"), /heft-plugin\.json/],
   ])("names the file when %s is wrong", async (file, change, message) => {
     await expect(loadCatalog(repoWith(`${FOLDER}/${file}`, change), unknown)).rejects.toThrow(message);
   });

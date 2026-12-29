@@ -2,7 +2,7 @@
 // written in site/: a new plugin gets its page without a change here.
 import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { CATEGORIES } from "../../../scripts/plugin-rules.mts";
+import { CATEGORIES, publishedPackages, readJson } from "../../../scripts/plugin-rules.mts";
 import { parseMarkdown, plainText } from "./markdown.ts";
 import type { NpmLookup } from "./npm.ts";
 import { pluginPath, SITE } from "./site.ts";
@@ -35,11 +35,11 @@ function readCategory(id: string | undefined): Category {
 
 /** The names of the options in every schema that heft-plugin.json lists. */
 function optionNames(dir: string): string[] {
-  const { taskPlugins = [], lifecyclePlugins = [] } = JSON.parse(readFileSync(join(dir, "heft-plugin.json"), "utf8")) as Manifest;
+  const { taskPlugins = [], lifecyclePlugins = [] } = readJson<Manifest>(join(dir, "heft-plugin.json"));
   return [...taskPlugins, ...lifecyclePlugins].flatMap(({ optionsSchema }) => {
     // the build copies the schemas from src to lib
     const file = optionsSchema.replace(/^(\.\/)?lib\//, "src/");
-    const schema = JSON.parse(readFileSync(join(dir, file), "utf8")) as { properties?: Record<string, unknown> };
+    const schema = readJson<{ properties?: Record<string, unknown> }>(join(dir, file));
     return Object.keys(schema.properties ?? {});
   });
 }
@@ -76,23 +76,30 @@ function readReadme(text: string, base: string, description: string, options: st
   return { intro, sections, spfx };
 }
 
-async function loadPlugin(root: string, folder: string, npm: NpmLookup): Promise<CatalogPlugin[]> {
-  const dir = join(root, folder);
-  const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as PackageJson;
-  const published = await npm(pkg.name);
-  if (published.state === "missing") return [];
+/** Runs `read`, and names the file when it fails. */
+function inFile<T>(file: string, read: () => T): T {
+  try {
+    return read();
+  } catch (error) {
+    throw new Error(`${file}: ${(error as Error).message}`);
+  }
+}
 
+async function loadPlugin(root: string, folder: string, released: boolean, npm: NpmLookup): Promise<CatalogPlugin[]> {
+  const dir = join(root, folder);
+  const pkg = readJson<PackageJson>(join(dir, "package.json"));
+  const published = released ? await npm(pkg.name) : ({ state: "missing" } as const);
   const slug = basename(folder).replace(/-plugin$/, "");
   const sourceUrl = `${SITE.repoUrl}/tree/main/${folder}`;
   try {
     const category = readCategory(pkg.category);
-    let readme: ReturnType<typeof readReadme>;
-    try {
+    const options = inFile("heft-plugin.json", () => optionNames(dir));
+    const readme = inFile("README.md", () => {
       const base = `${SITE.repoUrl}/blob/main/${folder}/`;
-      readme = readReadme(readFileSync(join(dir, "README.md"), "utf8"), base, pkg.description, optionNames(dir));
-    } catch (error) {
-      throw new Error(`README.md: ${(error as Error).message}`);
-    }
+      return readReadme(readFileSync(join(dir, "README.md"), "utf8"), base, pkg.description, options);
+    });
+    // after the checks, so that a new plugin fails on its own pull request
+    if (published.state === "missing") return [];
     return [
       {
         slug,
@@ -116,9 +123,10 @@ async function loadPlugin(root: string, folder: string, npm: NpmLookup): Promise
 
 /** Every plugin that people can install, sorted by name. */
 export async function loadCatalog(root: string, npm: NpmLookup): Promise<CatalogPlugin[]> {
-  const versions = JSON.parse(readFileSync(join(root, ".release-please-manifest.json"), "utf8")) as Record<string, string>;
+  const versions = readJson<Record<string, string>>(join(root, ".release-please-manifest.json"));
+  const folders = publishedPackages(root).filter((folder) => folder.startsWith("heft-plugins/"));
   // a new package waits at 0.0.0 until its first release
-  const released = Object.keys(versions).filter((folder) => folder.startsWith("heft-plugins/") && versions[folder] !== "0.0.0");
-  const plugins = await Promise.all(released.map((folder) => loadPlugin(root, folder, npm)));
+  const isReleased = (folder: string): boolean => (versions[folder] ?? "0.0.0") !== "0.0.0";
+  const plugins = await Promise.all(folders.map((folder) => loadPlugin(root, folder, isReleased(folder), npm)));
   return plugins.flat().sort((a, b) => a.slug.localeCompare(b.slug));
 }

@@ -22,7 +22,7 @@ export function App({ page }: { page: Page }) {
   return (
     <>
       <Header />
-      <main id="main">
+      <main id="page:main">
         {page.kind === "home" && <Home plugins={page.plugins} />}
         {page.kind === "plugin" && <PluginPage plugin={page.plugin} />}
         {page.kind === "not-found" && <NotFound />}

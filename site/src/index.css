@@ -59,8 +59,9 @@
     @apply bg-page font-sans text-content antialiased;
     overflow-x: clip;
   }
-  /* The search needs JavaScript. index.html adds the class. */
-  html:not(.js) .needs-js { display: none; }
+  /* index.html adds the js class, before first paint. */
+  .js .inactive-panel { display: none; }
+  html:not(.js) .inactive-panel { margin-top: 0.5rem; }
   /* One focus style everywhere: a 2px accent ring with a gap. */
   :focus-visible {
     outline: 2px solid var(--accent);
@@ -73,4 +74,9 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
+}
+
+/* after the utilities, because the elements also have a display utility */
+@layer utilities {
+  html:not(.js) .needs-js { display: none; }
 }

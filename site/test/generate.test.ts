@@ -18,7 +18,7 @@ describe("renderPage", () => {
     expect(html).toContain("<p>$& app</p>");
     expect(html).not.toContain("<script>alert");
     expect(html).toContain('content="Checks &quot;a&quot; &lt; b &amp;');
-    const data = /<script id="page-data" type="application\/json">(.*?)<\/script>/.exec(html)?.[1] ?? "";
+    const data = /<script id="page:data" type="application\/json">(.*?)<\/script>/.exec(html)?.[1] ?? "";
     expect(JSON.parse(data)).toEqual({ kind: "plugin", plugin });
   });
 

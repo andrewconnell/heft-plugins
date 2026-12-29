@@ -9,7 +9,7 @@ export function Header() {
     <header className="sticky top-0 z-50 px-3 pt-3 sm:px-4">
       {/* Inside the banner landmark, so all content sits in a landmark. */}
       <a
-        href="#main"
+        href="#page:main"
         className="sr-only z-[60] rounded-lg bg-card px-4 py-2 font-medium focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
         Skip to content

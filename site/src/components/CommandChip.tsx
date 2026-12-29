@@ -59,7 +59,7 @@ export function CommandChip({ tabs, className = "" }: { tabs: CommandTab[]; clas
 
   return (
     <div className={className}>
-      <div role="tablist" aria-label="Ways to start" className="mb-2 inline-flex rounded-lg border border-border-subtle bg-surface p-0.5">
+      <div role="tablist" aria-label="Ways to start" className="needs-js mb-2 inline-flex rounded-lg border border-border-subtle bg-surface p-0.5">
         {tabs.map((tab, i) => (
           <button
             key={tab.label}
@@ -70,7 +70,7 @@ export function CommandChip({ tabs, className = "" }: { tabs: CommandTab[]; clas
             role="tab"
             id={`${id}-tab-${i}`}
             aria-selected={i === active}
-            aria-controls={`${id}-panel`}
+            aria-controls={`${id}-panel-${i}`}
             tabIndex={i === active ? 0 : -1}
             onClick={() => setActive(i)}
             onKeyDown={onKeyDown}
@@ -82,9 +82,18 @@ export function CommandChip({ tabs, className = "" }: { tabs: CommandTab[]; clas
           </button>
         ))}
       </div>
-      <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${active}`}>
-        <Chip tab={tabs[active]} />
-      </div>
+      {/* every panel is in the HTML, and shows when there is no JavaScript */}
+      {tabs.map((tab, i) => (
+        <div
+          key={tab.label}
+          role="tabpanel"
+          id={`${id}-panel-${i}`}
+          aria-labelledby={`${id}-tab-${i}`}
+          className={i === active ? "" : "inactive-panel"}
+        >
+          <Chip tab={tab} />
+        </div>
+      ))}
     </div>
   );
 }

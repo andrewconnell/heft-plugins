@@ -1,8 +1,12 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 const PLUGIN = "/plugins/stylelint/";
-const PAGES = ["/", PLUGIN, "/does-not-exist/"];
+// every plugin's page, because each README can break its own
+const sitemap = readFileSync(join(import.meta.dirname, "../dist/sitemap.xml"), "utf8");
+const PAGES = [...[...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => new URL(match[1] ?? "").pathname), "/does-not-exist/"];
 
 for (const path of PAGES) {
   for (const colorScheme of ["light", "dark"] as const) {
@@ -19,6 +23,8 @@ for (const path of PAGES) {
 
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow, "nothing is wider than the screen").toBeLessThanOrEqual(0);
+      const ids = await page.evaluate(() => [...document.querySelectorAll("[id]")].map((element) => element.id));
+      expect(ids.filter((id, i) => ids.indexOf(id) !== i), "no id is used twice").toEqual([]);
       const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"]).analyze();
       expect(violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.target.join(" ")).join(", ")}`)).toEqual([]);
       expect(errors).toEqual([]);
@@ -85,5 +91,8 @@ test("reads fully without JavaScript", async ({ browser }) => {
   await expect(page.getByRole("searchbox")).toBeHidden();
   await page.goto(PLUGIN);
   await expect(page.getByRole("cell", { name: "failOn" })).toBeVisible();
+  await expect(page.getByText("npm install --save-dev").first()).toBeVisible();
+  await expect(page.getByText(`${PLUGIN}llms.txt and follow it`)).toBeVisible();
+  await expect(page.getByRole("button")).toHaveCount(0);
   await context.close();
 });

@@ -59,7 +59,7 @@ function BlockContent({ block }: { block: Block }) {
     case "list": {
       const Tag = block.ordered ? "ol" : "ul";
       return (
-        <Tag className={`space-y-2 pl-5 marker:text-faint ${block.ordered ? "list-decimal" : "list-disc"}`}>
+        <Tag {...(block.ordered ? { start: block.start } : {})} className={`space-y-2 pl-5 marker:text-faint ${block.ordered ? "list-decimal" : "list-disc"}`}>
           {block.items.map((item, i) => (
             <li key={i} className="space-y-2 pl-1">
               <Markdown blocks={item} />
@@ -72,7 +72,7 @@ function BlockContent({ block }: { block: Block }) {
       return (
         // scrolls by itself on a phone, so keyboard users must be able to reach it
         <div tabIndex={0} role="region" aria-label="Table" className="overflow-x-auto rounded-xl border border-border-subtle bg-card">
-          <table className="w-full min-w-xl text-left text-sm [&_code]:wrap-normal">
+          <table className="w-full min-w-xl text-left text-sm wrap-normal [&_code]:wrap-normal">
             <thead className="border-b border-border-subtle text-content">
               <tr>
                 {block.header.map((cell, i) => (

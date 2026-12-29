@@ -15,7 +15,7 @@ export function CopyButton({ value, label, className = "" }: CopyButtonProps) {
     <button
       type="button"
       onClick={() => copy(value)}
-      className={`inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-chip hover:text-content ${className}`}
+      className={`needs-js inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-chip hover:text-content ${className}`}
       aria-label={label}
       title={label}
     >

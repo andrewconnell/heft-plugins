@@ -53,7 +53,7 @@ export function renderPage(template: string, appHtml: string, page: Page): strin
   // `<` cannot then end the script element
   const data = JSON.stringify(page).replace(/</g, "\\u003c");
   let html = replaceOnce(template, "<!--app-head-->", renderHead(page));
-  html = replaceOnce(html, "<!--app-data-->", `<script id="page-data" type="application/json">${data}</script>`);
+  html = replaceOnce(html, "<!--app-data-->", `<script id="page:data" type="application/json">${data}</script>`);
   return replaceOnce(html, "<!--app-html-->", appHtml);
 }
 

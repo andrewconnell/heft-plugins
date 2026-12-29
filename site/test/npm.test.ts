@@ -8,7 +8,7 @@ function fakeFetch(registry: Reply, downloads: Reply = { status: 404 }): typeof 
   return (async (url: string) => {
     const reply = url.startsWith("https://registry.npmjs.org/") ? registry : downloads;
     if (reply instanceof Error) throw reply;
-    return new Response(JSON.stringify(reply.body ?? {}), { status: reply.status });
+    return new Response(JSON.stringify(reply.body === undefined ? {} : reply.body), { status: reply.status });
   }) as unknown as typeof fetch;
 }
 
@@ -33,7 +33,7 @@ describe("lookUp", () => {
   });
 
   it("does not mistake a failure for a missing package", async () => {
-    for (const reply of [{ status: 503 }, new Error("down"), { status: 200, body: {} }]) {
+    for (const reply of [{ status: 503 }, new Error("down"), { status: 200, body: {} }, { status: 200, body: null }, { status: 200, body: { version: "" } }]) {
       expect(await lookUp(NAME, fakeFetch(reply))).toEqual({ state: "unknown" });
     }
   });

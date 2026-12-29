@@ -51,7 +51,7 @@ export function PluginPage({ plugin }: { plugin: Plugin }) {
             ))}
           </ul>
         </nav>
-        <article className="max-w-3xl min-w-0 space-y-4 leading-relaxed text-muted">
+        <article className="max-w-3xl min-w-0 wrap-anywhere space-y-4 leading-relaxed text-muted">
           <Markdown blocks={plugin.intro} />
           {plugin.sections.map((section) => (
             <section key={section.id} aria-labelledby={section.id} className="space-y-4 pt-8">

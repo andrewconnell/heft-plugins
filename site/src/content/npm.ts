@@ -12,7 +12,7 @@ const TIMEOUT = 10_000;
 async function getJson(url: string, fetcher: typeof fetch): Promise<{ status: number; body: Record<string, unknown> }> {
   try {
     const response = await fetcher(url, { signal: AbortSignal.timeout(TIMEOUT) });
-    return { status: response.status, body: response.ok ? ((await response.json()) as Record<string, unknown>) : {} };
+    return { status: response.status, body: ((response.ok && (await response.json())) || {}) as Record<string, unknown> };
   } catch {
     return { status: 0, body: {} };
   }
@@ -26,7 +26,7 @@ export async function lookUp(name: string, fetcher: typeof fetch = fetch): Promi
   ]);
   if (latest.status === 404) return { state: "missing" };
   const { version } = latest.body;
-  if (typeof version !== "string") return { state: "unknown" };
+  if (typeof version !== "string" || !version) return { state: "unknown" };
   // the first publish of a package is a release candidate: docs/releasing.md
   if (version.includes("-")) return { state: "missing" };
   const { downloads } = month.body;

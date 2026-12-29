@@ -11,7 +11,7 @@ export type Block =
   | { type: "heading"; depth: number; id: string; content: Inline[] }
   | { type: "paragraph"; content: Inline[] }
   | { type: "code"; language: string; value: string }
-  | { type: "list"; ordered: boolean; items: Block[][] }
+  | { type: "list"; ordered: boolean; start?: number; items: Block[][] }
   | { type: "table"; header: Inline[][]; rows: Inline[][][] }
   | { type: "quote"; label?: string; blocks: Block[] };
 

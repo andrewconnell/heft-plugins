@@ -24,7 +24,7 @@ describe("CommandChip", () => {
   it("switches tabs by click and by arrow, Home and End keys", () => {
     const { container, unmount } = mount(<CommandChip tabs={tabs} />);
     const tabEls = () => [...container.querySelectorAll('[role="tab"]')];
-    const panel = () => container.querySelector('[role="tabpanel"]')?.textContent;
+    const panel = () => container.querySelector('[role="tabpanel"]:not(.inactive-panel)')?.textContent;
     expect(panel()).toContain("npx tool init");
     act(() => (tabEls()[1] as HTMLElement).click());
     expect(panel()).toContain("Read the runbook");

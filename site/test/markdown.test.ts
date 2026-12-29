@@ -42,6 +42,7 @@ describe("parseMarkdown", () => {
       {
         type: "list",
         ordered: true,
+        start: 1,
         items: [
           [{ type: "paragraph", content: [text("One")] }],
           [
@@ -59,6 +60,30 @@ describe("parseMarkdown", () => {
     ]);
   });
 
+  it("gives the ids that GitHub gives, and never one twice", () => {
+    const ids = parse("## Foo\n\n## Foo\n\n## Foo 1\n\n## 🚀 Start").map((block) => block.type === "heading" && block.id);
+    expect(ids).toEqual(["foo", "foo-1", "foo-1-1", "-start"]);
+  });
+
+  it("keeps the number that a list starts at", () => {
+    expect(parse("3. Three")).toMatchObject([{ type: "list", start: 3 }]);
+  });
+
+  it("resolves reference links in an alert, in any case", () => {
+    expect(parse("> [!note]\n> See [docs][d].\n\n[d]: https://x.dev/")).toEqual([
+      {
+        type: "quote",
+        label: "Note",
+        blocks: [{ type: "paragraph", content: [text("See "), { type: "link", href: "https://x.dev/", content: [text("docs")] }, text(".")] }],
+      },
+    ]);
+  });
+
+  it("points a link from the root at the repo, and decodes its address", () => {
+    const [block] = parse("[a](/docs/site.md?a=1&amp;b=2)");
+    expect(block).toMatchObject({ content: [{ href: "https://github.com/o/r/blob/main/docs/site.md?a=1&b=2" }] });
+  });
+
   it("points a relative link at GitHub, and leaves the others", () => {
     const hrefs = parse("[a](RUNBOOK.md) [b](../other/) [c](#options) [d](https://x.dev/)").flatMap((block) =>
       block.type === "paragraph" ? block.content.flatMap((part) => (part.type === "link" ? [part.href] : [])) : [],
@@ -67,12 +92,15 @@ describe("parseMarkdown", () => {
   });
 
   it("decodes entities, and drops comments", () => {
-    expect(parse("a &lt;b&gt; &amp; c\n\n<!-- hidden -->")).toEqual([{ type: "paragraph", content: [text("a <b> & c")] }]);
+    expect(parse("a &lt;b&gt; &amp; c<!-- x -->\n\n<!-- hidden -->")).toEqual([{ type: "paragraph", content: [text("a <b> & c")] }]);
   });
 
   it("refuses what the site cannot show", () => {
     expect(() => parse("<details>x</details>")).toThrow(/HTML/);
     expect(() => parse("a <b>c</b>")).toThrow(/HTML/);
+    expect(() => parse("<!-- a --><b>lost</b><!-- b -->")).toThrow(/HTML/);
+    expect(() => parse("a &mdash; b")).toThrow(/&mdash;/);
+    expect(() => parse("a[^1]\n\n[^1]: note")).toThrow(/footnote/);
     expect(() => parse("![a](b.png)")).toThrow(/image/);
     expect(() => parse("[a](javascript:alert)")).toThrow(/javascript/);
   });

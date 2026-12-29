@@ -34,18 +34,21 @@ The build fails, and names the file, when:
 
 - the README has no "Install", "Configure", "Options" or "Supported versions" section
 - an option in the JSON schema has no row in the options table
-- the README has HTML or an image. The site shows neither. Comments are fine
+- "Supported versions" has no item such as "SPFx 1.22 to 1.24"
+- the README has Markdown that the site cannot show: HTML other than comments, images, footnotes, task lists, strikethrough, `---`, or an entity such as `&mdash;`
+
+This also covers a plugin that is not released yet, so a problem fails the pull request that brings it.
 
 ## When a plugin appears
 
 A plugin is on the site when people can install it. The build leaves it out when its version in `.release-please-manifest.json` is `0.0.0`, or when npm does not have it or has only a prerelease.
 
-If npm does not answer, the page shows the version from `package.json` and no downloads.
+If npm does not answer, a released plugin stays on the site with the version from `package.json` and no downloads. Between the release and the first publish to npm, that can list a plugin that nobody can install yet.
 
 ## How it works
 
 1. `src/content/` turns the package files into typed data. `marked` parses the README at build time, so the browser gets no parser and no HTML from a README
 1. `vite build` builds the client, and `vite build --ssr` the renderer
-1. `tools/prerender.mts` writes each page as static HTML with its data beside it. React then takes over in the browser. Without JavaScript, everything but the search and the theme button works
+1. `tools/prerender.mts` writes each page as static HTML with its data beside it. React then takes over in the browser. Without JavaScript the pages read fully. The search, the theme button, the tabs and the copy buttons need it
 
 The look and several components come from Zonekeeper's site. There are no screenshot tests, because each new plugin would change them.
