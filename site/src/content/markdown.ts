@@ -107,7 +107,7 @@ export function parseMarkdown(markdown: string, base: string): Block[] {
           return [{ type: "code", language: (token.lang as string | undefined) ?? "", value: token.text as string }];
         case "list": {
           const list = token as Tokens.List;
-          return [{ type: "list", ordered: list.ordered, ...(list.ordered ? { start: list.start || 1 } : {}), items: list.items.map((item) => blocks(item.tokens)) }];
+          return [{ type: "list", ordered: list.ordered, ...(list.ordered ? { start: Number(list.start) } : {}), items: list.items.map((item) => blocks(item.tokens)) }];
         }
         case "table": {
           const table = token as Tokens.Table;

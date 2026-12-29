@@ -3,7 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 4318;
 
-// Runs against dist/. Build it first, with SITE_NPM=off.
+// Runs against dist/. Build it first, with SITE_TEST=on.
 export default defineConfig({
   testDir: ".",
   outputDir: join(import.meta.dirname, "../.build/playwright"),

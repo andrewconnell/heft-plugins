@@ -192,10 +192,10 @@ jobs:
           npm run typecheck
           npm test
 
-      # without npm, so that its downtime cannot fail a pull request
+      # does not ask npm, and includes plugins that are not released yet
       - name: 🏗️  Build
         env:
-          SITE_NPM: 'off'
+          SITE_TEST: 'on'
         run: npm run build
 
       - name: 🧪  Test in a browser

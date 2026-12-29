@@ -10,7 +10,7 @@ In `site/`, on Node.js 22.22.2+ or 24.15.0+:
 npm ci
 npm run typecheck
 npm test                           # unit tests
-SITE_NPM=off npm run build         # build into dist/ without asking npm
+SITE_TEST=on npm run build         # the build that the browser tests need
 npm run test:browser               # Playwright, against dist/
 npm run preview                    # serve dist/ at http://127.0.0.1:4173
 ```
@@ -40,6 +40,8 @@ The build fails, and names the file, when:
 This also covers a plugin that is not released yet, so a problem fails the pull request that brings it.
 
 ## When a plugin appears
+
+This is the normal build. With `SITE_TEST=on`, the build does not ask npm and has a page for every plugin, so that the browser tests cover a new plugin before its release. Never deploy that build.
 
 A plugin is on the site when people can install it. The build leaves it out when its version in `.release-please-manifest.json` is `0.0.0`, or when npm does not have it or has only a prerelease.
 

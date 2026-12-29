@@ -25,6 +25,10 @@ for (const path of PAGES) {
       expect(overflow, "nothing is wider than the screen").toBeLessThanOrEqual(0);
       const ids = await page.evaluate(() => [...document.querySelectorAll("[id]")].map((element) => element.id));
       expect(ids.filter((id, i) => ids.indexOf(id) !== i), "no id is used twice").toEqual([]);
+      const dead = await page.evaluate(() =>
+        [...document.querySelectorAll('a[href^="#"]')].map((link) => link.getAttribute("href") ?? "").filter((href) => !document.getElementById(href.slice(1))),
+      );
+      expect(dead, "every link within the page has a target").toEqual([]);
       const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"]).analyze();
       expect(violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.target.join(" ")).join(", ")}`)).toEqual([]);
       expect(errors).toEqual([]);
@@ -67,14 +71,6 @@ test("remembers a theme that someone picks", async ({ page }) => {
   await page.getByRole("button", { name: "Switch to dark theme" }).click();
   await page.goto(PLUGIN);
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-});
-
-test("every link within a page has a target", async ({ page }) => {
-  await page.goto(PLUGIN);
-  const missing = await page.evaluate(() =>
-    [...document.querySelectorAll('a[href^="#"]')].map((link) => link.getAttribute("href") ?? "").filter((href) => !document.getElementById(href.slice(1))),
-  );
-  expect(missing).toEqual([]);
 });
 
 test("option names stay on one line", async ({ page }) => {

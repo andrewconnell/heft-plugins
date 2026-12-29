@@ -1,13 +1,13 @@
 // The last build step (npm run build): renders every page to static HTML
 // in dist/, with the runbooks, robots.txt and the sitemap.
 //
-// SITE_NPM=off builds without asking npm. Every released plugin is then on
-// the site, without downloads. Tests use it.
+// SITE_TEST=on makes the build that the tests use. It does not ask npm,
+// and has a page for every plugin, released or not.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadCatalog } from "../src/content/catalog.ts";
-import { lookUp } from "../src/content/npm.ts";
+import { lookUp, type NpmLookup } from "../src/content/npm.ts";
 import { pluginPath, SITE } from "../src/content/site.ts";
 import type { Page, PluginSummary } from "../src/content/types.ts";
 import { renderPage, renderSitemap } from "../src/generate/page.ts";
@@ -26,12 +26,14 @@ const { render } = (await import(entry)) as { render: (page: Page) => string };
 const template = readFileSync(join(dist, "index.html"), "utf8");
 const writePage = (path: string, page: Page): void => write(path, renderPage(template, render(page), page));
 
-const offline = process.env.SITE_NPM === "off";
-const plugins = await loadCatalog(join(root, ".."), async (name) => {
-  const result = offline ? ({ state: "unknown" } as const) : await lookUp(name);
-  if (!offline && result.state !== "published") console.warn(`${name}: ${result.state === "missing" ? "not on npm, so not on the site" : "npm did not answer"}`);
+const forTests = process.env.SITE_TEST === "on";
+const lookUpAndReport: NpmLookup = async (name) => {
+  if (forTests) return { state: "unknown" };
+  const result = await lookUp(name);
+  if (result.state !== "published") console.warn(`${name}: ${result.state === "missing" ? "not on npm, so not on the site" : "npm did not answer"}`);
   return result;
-});
+};
+const plugins = await loadCatalog(join(root, ".."), lookUpAndReport, { unreleased: forTests });
 
 const summaries = plugins.map(
   ({ slug, name, description, category, keywords, version, downloads, spfx }): PluginSummary => ({

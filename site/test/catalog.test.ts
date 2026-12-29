@@ -69,6 +69,11 @@ describe("loadCatalog", () => {
     expect(await loadCatalog(repoWith(".release-please-manifest.json", (text) => text.replace("0.1.0", "0.0.0")), unknown)).toEqual([]);
   });
 
+  it("includes a plugin that is not released yet when a test build asks for it", async () => {
+    const root = repoWith(".release-please-manifest.json", (text) => text.replace("0.1.0", "0.0.0"));
+    expect(await loadCatalog(root, unknown, { unreleased: true })).toHaveLength(1);
+  });
+
   it("checks a plugin before its first release, so that its own pull request fails", async () => {
     const root = repoWith(".release-please-manifest.json", (text) => text.replace("0.1.0", "0.0.0"));
     const readme = join(root, FOLDER, "README.md");

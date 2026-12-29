@@ -121,12 +121,15 @@ async function loadPlugin(root: string, folder: string, released: boolean, npm: 
   }
 }
 
-/** Every plugin that people can install, sorted by name. */
-export async function loadCatalog(root: string, npm: NpmLookup): Promise<CatalogPlugin[]> {
+/**
+ * Every plugin that people can install, sorted by name. `unreleased` adds
+ * the ones that wait for their first release.
+ */
+export async function loadCatalog(root: string, npm: NpmLookup, { unreleased = false } = {}): Promise<CatalogPlugin[]> {
   const versions = readJson<Record<string, string>>(join(root, ".release-please-manifest.json"));
   const folders = publishedPackages(root).filter((folder) => folder.startsWith("heft-plugins/"));
   // a new package waits at 0.0.0 until its first release
-  const isReleased = (folder: string): boolean => (versions[folder] ?? "0.0.0") !== "0.0.0";
+  const isReleased = (folder: string): boolean => unreleased || (versions[folder] ?? "0.0.0") !== "0.0.0";
   const plugins = await Promise.all(folders.map((folder) => loadPlugin(root, folder, isReleased(folder), npm)));
   return plugins.flat().sort((a, b) => a.slug.localeCompare(b.slug));
 }
