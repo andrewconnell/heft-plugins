@@ -1,13 +1,17 @@
 #!/bin/sh
-# Rush-managed Git hook for commit message validation
-# This hook is automatically installed by "rush install"
+# Checks the commit message with commitlint. "rush install" copies a
+# hook to .git/hooks that runs this file.
 
-# Get the repo root directory (2 levels up from common/git-hooks)
-REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-AUTOINSTALLER_DIR="$REPO_ROOT/common/autoinstallers/rush-commitlint"
+ROOT="$(git rev-parse --show-toplevel)"
+COMMITLINT="$ROOT/common/autoinstallers/rush-commitlint"
 
-# Change to autoinstaller directory so commitlint can find config and dependencies
-cd "$AUTOINSTALLER_DIR"
+# Git passes a path that is relative to the folder it runs the hook in.
+MESSAGE="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 
-# Run commitlint using the rush-commitlint autoinstaller
-"$AUTOINSTALLER_DIR/node_modules/.bin/commitlint" --edit "$1"
+if [ ! -x "$COMMITLINT/node_modules/.bin/commitlint" ]; then
+  echo "Installing commitlint, once for each clone or worktree..."
+  node "$ROOT/common/scripts/install-run-rush.js" \
+    install-autoinstaller --name rush-commitlint >/dev/null || exit 1
+fi
+
+cd "$COMMITLINT" && node_modules/.bin/commitlint --edit "$MESSAGE"

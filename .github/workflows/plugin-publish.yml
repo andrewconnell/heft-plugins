@@ -14,11 +14,7 @@ env:
   VERSION_RUSH: '5.183.0'
 
 permissions:
-  contents: write
-  # used for npmjs.org trusted publishers
-  #   - https://docs.npmjs.com/trusted-publishers
-  #   - https://docs.github.com/en/actions/concepts/security/openid-connect
-  id-token: write
+  contents: read
 
 jobs:
   ######################################################################
@@ -35,15 +31,18 @@ jobs:
       # checkout codebase
       ######################################################################
       - name: Checkout repo codebase
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       ######################################################################
       # configure to use Node.js version
       ######################################################################
       - name: 🔧  Setup Node v${{ matrix.node }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
+          package-manager-cache: false
 
       ######################################################################
       # install Rush
@@ -74,6 +73,11 @@ jobs:
   ######################################################################
   publish:
     name: Publish to npmjs.org
+    permissions:
+      # create the GitHub release
+      contents: write
+      # npm trusted publishing: https://docs.npmjs.com/trusted-publishers
+      id-token: write
     needs: [validate]
     runs-on: ubuntu-latest
     # environment: production  # Temporarily disabled for testing
@@ -82,15 +86,18 @@ jobs:
       # checkout codebase
       ######################################################################
       - name: Checkout repo codebase
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       ######################################################################
       # configure to use Node.js version
       ######################################################################
       - name: 🔧  Setup Node v${{ env.VERSION_NODE }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.VERSION_NODE }}
+          package-manager-cache: false
           registry-url: 'https://registry.npmjs.org'
 
       ######################################################################
@@ -198,7 +205,7 @@ jobs:
       # publish package to npmjs.org based on tag that triggered workflow
       ######################################################################
       - name: 📦  Create GitHub release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1
         with:
           name: ${{ steps.package.outputs.name }}@${{ steps.version.outputs.version }}
           generate_release_notes: true

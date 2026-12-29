@@ -1,0 +1,46 @@
+name: Pull request title
+
+# The title becomes the commit title on main: agents pass it to the squash
+# merge (see .claude/CLAUDE.md). This is its own workflow, so that editing a title does
+# not run every other check again.
+
+defaults:
+  run:
+    shell: bash
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    name: title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repo codebase
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 🔧  Setup Node v24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.x'
+          package-manager-cache: false
+
+      - name: ⬇️  Install commitlint
+        run: node common/scripts/install-run-rush.js install-autoinstaller --name rush-commitlint
+
+      - name: 🔎  Check the title
+        working-directory: common/autoinstallers/rush-commitlint
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$TITLE" | node_modules/.bin/commitlint --config title.config.js
