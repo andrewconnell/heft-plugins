@@ -17,11 +17,6 @@
       "packageName": "@andrewconnell/heft-stylelint-plugin",
       "projectFolder": "heft-plugins/stylelint-plugin",
       "reviewCategory": "plugins"
-    },
-    {
-      "packageName": "spfx-react-webpart",
-      "projectFolder": "test-projects/spfx-react-webpart",
-      "shouldPublish": false
     }
   ]
 }

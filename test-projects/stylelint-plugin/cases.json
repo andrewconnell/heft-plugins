@@ -1,0 +1,15 @@
+{
+  "cases": [
+    {
+      "name": "clean files pass",
+      "command": ["build", "--clean"],
+      "expect": { "build": "passes", "output": ["Using Stylelint version 18\\."] }
+    },
+    {
+      "name": "a broken Stylelint config fails the build",
+      "files": "broken-config",
+      "command": ["build", "--clean"],
+      "expect": { "build": "fails", "output": ["\\.stylelintrc"] }
+    }
+  ]
+}

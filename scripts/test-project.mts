@@ -1,0 +1,247 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { constants, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { packPackage } from './pack.mts';
+import { publishedPackages } from './plugin-rules.mts';
+
+// Builds each plugin's test project the way a user would: a real SPFx
+// project that installs the packed plugin with npm. Build the plugins
+// first, then run:
+//
+//   node scripts/test-project.mts [plugin folder name...] [--spfx 1.24]
+//   node scripts/test-project.mts --affected <base commit>
+//
+// The second form prints the plugins that a change affects, as JSON.
+// How to write a test project: test-projects/README.md
+
+const NEWEST = '1.24';
+const TIMEOUT = 5 * 60 * 1000;
+/** A change to one of these can break any plugin. */
+const SHARED = /^(test-projects\/_base\/|packages\/|scripts\/(test-project|pack|plugin-rules)\.mts$|common\/(config|scripts)\/|\.github\/workflows\/pull-request\.yml$|rush\.json$)/;
+
+export interface TestCase {
+  name: string;
+  /** A folder in the test project to copy over the SPFx project. */
+  files?: string;
+  /** Arguments for `heft`. */
+  command: string[];
+  env?: Record<string, string>;
+  expect: {
+    build: 'passes' | 'fails';
+    /** Regular expressions that the build's output must match. */
+    output?: string[];
+    noOutput?: string[];
+    /** Files that must exist after the build. */
+    files?: string[];
+    noFiles?: string[];
+  };
+}
+
+const CASE_FIELDS = ['name', 'files', 'command', 'env', 'expect'];
+const EXPECT_FIELDS = ['build', 'output', 'noOutput', 'files', 'noFiles'];
+
+/** What npm installs, which a case can replace only for itself. */
+const INSTALLED = ['package.json', 'package-lock.json'];
+
+function isTextList(value: unknown): boolean {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string' && item !== '');
+}
+
+/** Reads and checks `cases.json` in a plugin's test project. */
+export function readCases(dir: string): TestCase[] {
+  const { cases } = JSON.parse(readFileSync(join(dir, 'cases.json'), 'utf8')) as { cases: TestCase[] };
+  for (const file of INSTALLED) {
+    // The project is installed by then, so npm would never read it.
+    if (existsSync(join(dir, 'project', file))) throw new Error(`project/${file} is not supported. Put it in one case's folder`);
+  }
+  for (const item of cases) {
+    const unknown = [
+      ...Object.keys(item).filter((key) => !CASE_FIELDS.includes(key)),
+      ...Object.keys(item.expect).filter((key) => !EXPECT_FIELDS.includes(key)),
+    ];
+    if (unknown.length > 0) throw new Error(`${item.name}: unknown field ${unknown.join(', ')}`);
+    if (item.expect.build !== 'passes' && item.expect.build !== 'fails') {
+      throw new Error(`${item.name}: expect.build must be "passes" or "fails"`);
+    }
+    if (!isTextList(item.command) || item.command.length === 0) throw new Error(`${item.name}: command must be a list of text`);
+    for (const field of ['output', 'noOutput', 'files', 'noFiles'] as const) {
+      const value = item.expect[field];
+      if (value !== undefined && !isTextList(value)) throw new Error(`${item.name}: expect.${field} must be a list of text`);
+    }
+    if (item.files && !existsSync(join(dir, item.files))) {
+      throw new Error(`${item.name}: there is no folder ${item.files}`);
+    }
+    // Otherwise a typo in the project would count as the plugin's failure.
+    if (item.expect.build === 'fails' && !item.expect.output?.length) {
+      throw new Error(`${item.name}: a case that fails must name the message in expect.output`);
+    }
+    // Otherwise a plugin that Heft never loaded would pass.
+    if (item.expect.build === 'passes' && !item.expect.output?.length && !item.expect.files?.length) {
+      throw new Error(`${item.name}: a case that passes must name what the plugin did, in expect.output or expect.files`);
+    }
+  }
+  if (!cases.some((item) => item.expect.build === 'passes')) throw new Error('cases.json needs a case that passes');
+  if (!cases.some((item) => item.expect.build === 'fails')) throw new Error('cases.json needs a case that fails');
+  return cases;
+}
+
+/** Returns one message for each expectation that a build did not meet. */
+export function checkResult(
+  { expect }: TestCase,
+  result: { status: number | null; output: string },
+  project: string
+): string[] {
+  const problems: string[] = [];
+  const output = result.output.replace(/\u001b\[[0-9;]*m/g, '');
+  if (result.status === null) problems.push('the build did not finish');
+  else if (expect.build === 'passes' && result.status !== 0) {
+    problems.push(`the build should pass, and it exited with ${result.status}`);
+  } else if (expect.build === 'fails' && result.status === 0) {
+    problems.push('the build should fail, and it passed');
+  }
+  for (const pattern of expect.output ?? []) {
+    if (!new RegExp(pattern, 'm').test(output)) problems.push(`the output should match /${pattern}/`);
+  }
+  for (const pattern of expect.noOutput ?? []) {
+    if (new RegExp(pattern, 'm').test(output)) problems.push(`the output should not match /${pattern}/`);
+  }
+  for (const file of expect.files ?? []) {
+    if (!existsSync(join(project, file))) problems.push(`the build should write ${file}`);
+  }
+  for (const file of expect.noFiles ?? []) {
+    if (existsSync(join(project, file))) problems.push(`the build should not write ${file}`);
+  }
+  return problems;
+}
+
+/** Names of the plugins that a list of changed files can affect. */
+export function affectedPlugins(changed: string[], plugins: string[]): string[] {
+  const all = changed.some((file) => SHARED.test(file));
+  return plugins
+    .map((folder) => basename(folder))
+    .filter(
+      (name) =>
+        all || changed.some((file) => file.startsWith(`heft-plugins/${name}/`) || file.startsWith(`test-projects/${name}/`))
+    );
+}
+
+/** Returns a message when a plugin has no usable test project. */
+export function checkTestProject(root: string, folder: string): string[] {
+  const path = `test-projects/${basename(folder)}/cases.json`;
+  if (!existsSync(join(root, path))) return [`${folder}: ${path} is missing`];
+  try {
+    readCases(join(root, 'test-projects', basename(folder)));
+    return [];
+  } catch (error) {
+    return [`${path}: ${(error as Error).message}`];
+  }
+}
+
+function npm(cwd: string, ...args: string[]): void {
+  const result = spawnSync('npm', [...args, '--no-audit', '--no-fund'], { cwd, encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(`npm ${args.join(' ')} failed\n${result.stdout}\n${result.stderr}`);
+}
+
+/** Copies a folder. File systems that can share the data do so. */
+function copy(from: string, to: string): void {
+  cpSync(from, to, { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE });
+}
+
+/** Puts a project back to how npm left it, then copies `overlays` over it. */
+export function resetProject(project: string, base: string, installed: string, overlays: string[]): void {
+  for (const entry of readdirSync(project)) {
+    if (entry !== 'node_modules') rmSync(join(project, entry), { recursive: true });
+  }
+  for (const entry of readdirSync(base)) {
+    if (!INSTALLED.includes(entry)) copy(join(base, entry), join(project, entry));
+  }
+  for (const file of INSTALLED) copy(join(installed, file), join(project, file));
+  for (const overlay of overlays) copy(overlay, project);
+}
+
+function newest(dir: string): number {
+  return Math.max(
+    0,
+    ...readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && !entry.name.includes('.spec.'))
+      .map((entry) => statSync(join(entry.parentPath, entry.name)).mtimeMs)
+  );
+}
+
+/** Whether a package changed after its last build. `npm test` does not build. */
+export function isStale(dir: string): boolean {
+  return !existsSync(join(dir, 'lib')) || newest(join(dir, 'src')) > newest(join(dir, 'lib'));
+}
+
+/** Runs every case of one plugin, and returns the number that failed. */
+function testPlugin(root: string, work: string, base: string, installed: string, name: string): number {
+  const source = join(root, 'test-projects', name);
+  const cases = readCases(source);
+  if (isStale(join(root, 'heft-plugins', name))) throw new Error(`${name} changed after its last build. Run rush rebuild first`);
+  const tarball = packPackage(root, `heft-plugins/${name}`, join(work, 'packed'));
+  const project = join(work, name);
+  rmSync(project, { recursive: true, force: true });
+  copy(installed, project);
+  npm(project, 'install', '--save-dev', tarball);
+  const saved = join(work, `${name}-installed`);
+  mkdirSync(saved, { recursive: true });
+  for (const file of INSTALLED) copy(join(project, file), join(saved, file));
+
+  let failed = 0;
+  for (const item of cases) {
+    const overlays = [join(source, 'project'), ...(item.files ? [join(source, item.files)] : [])];
+    resetProject(project, base, saved, overlays.filter((folder) => existsSync(folder)));
+
+    const result = spawnSync(join(project, 'node_modules/.bin/heft'), item.command, {
+      cwd: project,
+      encoding: 'utf8',
+      env: { ...process.env, ...item.env },
+      timeout: TIMEOUT,
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    const output = `${result.stdout}${result.stderr}`;
+    const problems = checkResult(item, { status: result.status, output }, project);
+    console.log(`${problems.length === 0 ? 'ok  ' : 'FAIL'} ${name}: ${item.name}`);
+    if (problems.length > 0) {
+      failed += 1;
+      for (const problem of problems) console.log(`     ${problem}`);
+      console.log(output.replace(/^/gm, '     | '));
+    }
+  }
+  return failed;
+}
+
+function main(): void {
+  const root = join(import.meta.dirname, '..');
+  const args = process.argv.slice(2);
+  const plugins = publishedPackages(root).filter((folder) => folder.startsWith('heft-plugins/'));
+
+  if (args[0] === '--affected') {
+    const base = args[1];
+    if (!base) throw new Error('--affected needs a commit');
+    const changed = execFileSync('git', ['diff', '-z', '--name-only', '--no-renames', `${base}...HEAD`], { cwd: root, encoding: 'utf8' });
+    console.log(JSON.stringify(affectedPlugins(changed.split('\0'), plugins)));
+    return;
+  }
+
+  let spfx = NEWEST;
+  const at = args.indexOf('--spfx');
+  if (at >= 0) spfx = args.splice(at, 2)[1] ?? '';
+  const names = args.length > 0 ? args : plugins.map((folder) => basename(folder));
+  const base = join(root, 'test-projects/_base', `spfx-${spfx}`);
+  if (!existsSync(base)) throw new Error(`There is no base project for SPFx ${spfx}`);
+
+  const work = join(root, 'temp/test-projects', spfx);
+  const installed = join(work, '_installed');
+  rmSync(work, { recursive: true, force: true });
+  mkdirSync(work, { recursive: true });
+  copy(base, installed);
+  npm(installed, 'ci');
+
+  let failed = 0;
+  for (const name of names) failed += testPlugin(root, work, base, installed, name);
+  console.log(failed === 0 ? `Every case passed on SPFx ${spfx}, Node.js ${process.version}` : `${failed} failed`);
+  process.exitCode = failed === 0 ? 0 : 1;
+}
+
+if (import.meta.main) main();
