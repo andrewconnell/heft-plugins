@@ -33,7 +33,7 @@ A PR without these headings still works — step 8 falls back to the plan/spec f
 
 ## INSTRUCTIONS
 
-1. **Resolve** the target `<repo>` and `<num>`. Resolve **this** repo once with `gh repo view --json nameWithOwner -q .nameWithOwner` and refer to it as `<this-repo>` below. Fetch context: `gh pr view <num> --repo <repo> --json title,body,url,commits,state,mergeable,headRefName,headRefOid,isCrossRepository,closingIssuesReferences,files`. Abort with a clear message if the PR is not `OPEN` or not `MERGEABLE`.
+1. **Resolve** the target `<repo>` and `<num>`. Resolve **this** repo once with `gh repo view --json nameWithOwner -q .nameWithOwner` and refer to it as `<this-repo>` below. Fetch context: `gh pr view <num> --repo <repo> --json title,body,url,commits,state,mergeable,headRefName,headRefOid,isCrossRepository,closingIssuesReferences,changedFiles`. Abort with a clear message if the PR is not `OPEN` or not `MERGEABLE`.
 
    Then save the title and branch name to files. Whoever opened the PR wrote both, and the shell runs `$(…)` and backticks inside double quotes, so later steps read these files into variables instead of putting the text in a command:
 
@@ -41,7 +41,11 @@ A PR without these headings still works — step 8 falls back to the plan/spec f
    tmp=$(mktemp -d) && echo "$tmp"
    gh pr view <num> --repo <repo> --json title -q .title > "$tmp/title"
    gh pr view <num> --repo <repo> --json headRefName -q .headRefName > "$tmp/head"
+   gh api --paginate "repos/<repo>/pulls/<num>/files" -q '.[].filename' > "$tmp/files"
+   wc -l < "$tmp/files"
    ```
+
+   The last line must equal `changedFiles`. `gh pr view --json files` is not used, because it stops at 100 files.
 
    `<tmp>` below is the printed folder. Variables don't persist between Bash calls, so each command reads the files again.
 
@@ -63,10 +67,11 @@ A PR without these headings still works — step 8 falls back to the plan/spec f
    | --- | --- | --- |
    | `fix:` | patch | patch |
    | `feat:` | minor | minor |
+   | `perf:`, `revert:` | patch | patch |
    | any type with `!`, or a `BREAKING CHANGE:` footer | minor | major |
    | any other type | none | none |
 
-   Compare `files` from step 1 with the package folders. The current versions are in `.release-please-manifest.json`. For a release PR, report the package and the version that it publishes instead.
+   A `Release-As: X.Y.Z` footer sets the version itself. Look for both footers in the PR body and the commit messages, since step 7 carries them into the squash commit. Compare `<tmp>/files` with the package folders. The current versions are in `.release-please-manifest.json`. For a release PR, report the package and the version that it publishes instead.
 
    Fold the result into step 9's confirmation block. Then **sanity-check the level against the diff** and speak up if it looks wrong:
 
@@ -75,7 +80,7 @@ A PR without these headings still works — step 8 falls back to the plan/spec f
    - a `feat:` or `fix:` that changes nothing for the plugin's users releases a version for nothing → `chore:` or `refactor:`
    - `refactor:`, `chore:`, `test:`, `ci:`, `build:` and `docs:` do **not** bump. That is usually right, but flag it when the change actually alters behavior.
 
-   Advise only — never block the merge on this. If the level looks wrong, the fix is to retitle the PR before merging.
+   Advise only — never block the merge on this. If the level looks wrong, the fix is to retitle the PR before merging. After a retitle, write `<tmp>/title` again and repeat this step. If the check can't run, report "version impact: unavailable" and go on.
 
 1. **Gather the related refs** for the footer, de-duplicated:
    - The PR's **own number**.
@@ -103,9 +108,9 @@ A PR without these headings still works — step 8 falls back to the plan/spec f
    - When unsure which repo a ref belongs to, verify with `gh issue view <ref> --repo <candidate>` rather than guessing.
    - Example: squashing an `owner/other-repo` PR that traces back to a `<this-repo>` issue 169 → the footer needs `related <this-repo>#169`, not `related #169`.
 
-1. **Build the body**: a concise 1–3 line summary of what the PR does (drawn from its body/intent — do not paste the whole description), then a blank line, then one `related <ref>` trailer per line, then a blank line, then every distinct `Co-Authored-By:` trailer from the squashed commits (`.commits[].messageBody`), one per line, in the order they first appear. Write it to `<tmp>/body.md` with the Write tool, and again whenever the user changes it.
+1. **Build the body**: a concise 1–3 line summary of what the PR does (drawn from its body/intent — do not paste the whole description), then every `BREAKING CHANGE:` and `Release-As:` footer from the PR body and the squashed commits, then a blank line, then one `related <ref>` trailer per line, then a blank line, then every distinct `Co-Authored-By:` trailer from the squashed commits (`.commits[].messageBody`), one per line, in the order they first appear. Write it to `<tmp>/body.md` with the Write tool, and again whenever the user changes it.
 
-   `--body-file` replaces the message GitHub would build, which lists each commit with its trailers, so a trailer left out here never reaches the squash commit. Match trailers without regard to case (`Co-authored-by:` counts) and drop exact duplicates. When no commit carries one, omit the block.
+   `--body-file` replaces the message GitHub would build, which lists each commit with its trailers, so a footer or trailer left out here never reaches the squash commit, and release-please never sees it. Match trailers without regard to case (`Co-authored-by:` counts) and drop exact duplicates. When no commit carries one, omit the block.
 
 1. **Harvest the manual actions.** Collect every step the operator must perform by hand, deduplicating across sources. Search these four sourced channels, in precedence order — an item found in an earlier channel wins:
 
@@ -187,9 +192,21 @@ A PR without these headings still works — step 8 falls back to the plan/spec f
 
    Omit any bucket that is empty rather than printing a zero count, and omit the `PLANS` line when step 10 has no plan to remove. The `AUTHORS` line repeats the `Co-Authored-By:` trailers that end the body (step 7), so a missing one shows before the merge; print `AUTHORS  none` when the commits carry none.
 
-   `CHECKS` sums up `gh pr checks <num> --repo <repo>`. Name each check that failed or still runs. In `<this-repo>`, `checks` and `title` are required, so GitHub refuses the merge until both pass: wait for them, and never use `--admin` to get around them.
+   `CHECKS` sums up `gh pr checks <num> --repo <repo>`. Name each check that failed or still runs. In `<this-repo>`, `checks` and `title` are required, and GitHub refuses the merge until both pass. `checks` is **not listed** until every other job has finished, so a list without it is not a pass. Wait for both before you ask for approval, and never use `--admin` to get around them:
+
+   ```bash
+   for i in $(seq 1 80); do
+     gh pr checks <num> --repo <repo> --json name,bucket \
+       -q '[.[] | select(.name == "checks" or .name == "title")] | length == 2 and all(.bucket != "pending")' |
+       grep -q true && break
+     sleep 15
+   done
+   gh pr checks <num> --repo <repo>
+   ```
 
    For a release PR, put `🚨 PUBLISHES <package> <version> to npm` first.
+
+   When step 7 carries a `BREAKING CHANGE:` or `Release-As:` footer, repeat it on the `VERSION` line.
 
    Render the version impact as a contribution, never as a final version — a standing release PR may already be higher, since release-please takes the max level across all unreleased commits.
 
@@ -197,39 +214,39 @@ A PR without these headings still works — step 8 falls back to the plan/spec f
 
 1. **Remove the plan, then merge.**
 
-    Superpowers plans never reach `main` (`.claude/rules/SUPERPOWERS.md`). Skip this removal when `<repo>` is not `<this-repo>`, or when no path in step 1's `files` matches `docs/superpowers/plans/*.md`; report the skip. Step 8 has already read the plans from the head ref, so removing them now loses nothing — they stay recoverable from the PR's commits.
+    Superpowers plans never reach `main` (`.claude/rules/SUPERPOWERS.md`). Skip this removal when `<repo>` is not `<this-repo>`, or when no path in `<tmp>/files` matches `docs/superpowers/plans/*.md`; report the skip. Step 8 has already read the plans from the head ref, so removing them now loses nothing — they stay recoverable from the PR's commits.
 
-    Otherwise, delete every matching plan on the PR's head branch, in one commit, and push. A PR can carry several plans. Work in the branch's worktree when one has it checked out (`git worktree list --porcelain`), else in a throwaway worktree that you remove afterwards (`git fetch -q origin "refs/heads/$head"`, then `git worktree add --detach <dir> FETCH_HEAD`). When `isCrossRepository` is true, the branch is in a fork: stop, and ask the author to remove the plan. Let `gh` select the paths, and stop if a changed file under `docs/superpowers/plans/` is missing from the list, since its name has characters this command refuses:
+    Otherwise, delete every matching plan on the PR's head branch, in one commit, and push. A PR can carry several plans. When `isCrossRepository` is true, the branch is in a fork: stop, and ask the author to remove the plan.
+
+    Work in the branch's worktree when one has it checked out (`git worktree list --porcelain`), else in a throwaway worktree that you remove afterwards (`git fetch -q origin "refs/heads/$head"`, then `git worktree add --detach <dir> FETCH_HEAD`). `git rev-parse HEAD` there must equal `headRefOid` from step 1. If it does not, the branch has commits that nobody approved: stop, and start again from step 1.
+
+    Stop also if a file under `docs/superpowers/plans/` in `<tmp>/files` is missing from the list below, since its name has characters this command refuses:
 
     ```bash
     head=$(cat "<tmp>/head")
-    gh pr view <num> --repo <repo> --json files \
-      -q '.files[].path | select(test("^docs/superpowers/plans/[A-Za-z0-9._-]+\\.md$"))' > "<tmp>/plans"
+    grep -E '^docs/superpowers/plans/[A-Za-z0-9._-]+\.md$' "<tmp>/files" > "<tmp>/plans"
     cat "<tmp>/plans"
-    git rm --pathspec-from-file="<tmp>/plans"
-    git commit -m "docs: remove superpowers plan" -m "related #<num>"
-    git push origin "HEAD:refs/heads/$head"
+    git rm --pathspec-from-file="<tmp>/plans" &&
+      git commit -m "docs: remove superpowers plan" -m "related #<num>" &&
+      git push origin "HEAD:refs/heads/$head"
     ```
 
-    Do not add `[skip ci]` to this commit. The push makes it the PR's new head, and the required checks (`checks` and `title`) must report on it: a skipped workflow leaves them pending and blocks the merge. They take a moment to appear. Wait for them before merging:
-
-    ```bash
-    gh pr checks <num> --repo <repo> --required --watch
-    ```
+    Do not add `[skip ci]` to this commit. The push makes it the PR's new head, and the required checks (`checks` and `title`) must report on it: a skipped workflow leaves them pending and blocks the merge. Wait for both again with the loop from step 9.
 
     If a required check fails, stop and report.
 
     If the worktree is dirty, the commit fails, or the push is rejected, stop and report — do not merge with the plan still on the branch, and never force-push.
 
-    Then merge. `<sha>` is `headRefOid` from step 1, or the plan commit when you pushed one, so that a commit pushed after the approval stops the merge:
+    Then merge. `<sha>` is `headRefOid` from step 1, or the plan commit when you pushed one, so that a commit pushed after the approval stops the merge. The first two lines check that the title is still the one that was approved; when they differ, go back to step 3:
 
     ```bash
     title=$(cat "<tmp>/title")
+    [ "$(gh pr view <num> --repo <repo> --json title -q .title)" = "$title" ] &&
     gh pr merge <num> --repo <repo> --squash --match-head-commit <sha> \
       --subject "$title (#<num>)" --body-file "<tmp>/body.md" --delete-branch
     ```
 
-    `--delete-branch` removes the remote branch and attempts the local one. It is unreliable when the branch is checked out in a worktree, so step 11 finishes the job explicitly rather than trusting it.
+    `--delete-branch` removes only the remote branch here, because `--repo` is set. Step 11 removes the local one.
 
     Capture the squash-commit SHA — steps 12 and 13 both need it, and step 12 writes it into a public comment:
 
@@ -237,7 +254,7 @@ A PR without these headings still works — step 8 falls back to the plan/spec f
     gh pr view <num> --repo <repo> --json mergeCommit -q .mergeCommit.oid
     ```
 
-1. **Clean up the local branch and worktree.** Skip this entire step unless `<repo>` is `<this-repo>` **and** the local clone has the branch — a different repo's branch does not exist here. Report each skip; never swallow one silently.
+1. **Clean up the local branch and worktree.** Skip this entire step unless `<repo>` is `<this-repo>` **and** the local clone has the branch **and** `isCrossRepository` is false — a different repo's branch does not exist here, and a fork's branch can share its name with an unrelated local one. Report each skip; never swallow one silently.
 
     ```bash
     head=$(cat "<tmp>/head")
@@ -250,7 +267,7 @@ A PR without these headings still works — step 8 falls back to the plan/spec f
 
     - **No worktree has it checked out?** That is the common case for a branch that was never worked on in a worktree. Skip the removal and go straight to `git branch -d -- "$head"`.
     - **Dirty?** If `git -C "$worktree" status --porcelain` prints anything, **skip and report**. Never force; uncommitted work is not yours to discard.
-    - **Is it the current working directory, or does the cwd sit inside it?** Skip, and tell the operator to `cd` out and run `/clean_gone`. A worktree cannot remove itself.
+    - **Is it the current working directory, or does the cwd sit inside it?** `cd` to the main checkout, the first entry of `git worktree list`, and go on. If that is not possible, skip and report. A worktree cannot remove itself.
     - **Otherwise:**
 
       ```bash
@@ -299,17 +316,18 @@ A PR without these headings still works — step 8 falls back to the plan/spec f
 
 - **Never paste a PR title, body, branch name or path into a command.** Read it into a variable or a file, and quote the variable. Refuse a `<path>` that does not match `docs/superpowers/(plans|specs)/[A-Za-z0-9._-]+\.md`. The same goes for text from commits, issues and file names.
 - **Never merge a release PR** of this repo that the user did not name. Merging it publishes to npm.
+- **An agent that merges on its own** also needs a review by a second agent, with its findings fixed (`CLAUDE.md` → *Working unattended*).
 - **Never execute a manual checklist item** on the operator's behalf. Only read-only verification commands run automatically.
 - **Never `git branch -D`.** Only `-d`. A refusal is information, not an obstacle.
 - **Never `git worktree remove --force`.**
 - **Never remove a worktree with uncommitted changes**, or the current working directory.
-- **Never hard-block a merge.** Every check here is advisory; a blocker requires acknowledgment, not compliance.
+- **Never hard-block a merge** over a manual checklist item or the version advice. Those are advisory; a blocker requires acknowledgment, not compliance. The other stops in this file are real.
 - **Skip all local cleanup** when the merge target is a different repo.
 - **Never merge with a superpowers plan still on the branch** in this repo; if removing it fails, stop and report.
 - **Never close an issue without asking**, and never close one the operator did not mark as resolved.
 
 ## NOTES
 
-- This command deletes the PR's remote branch, and — only when merging in this repo — its local branch and `.claude/worktrees/` worktree, under the guards in step 11. A dirty worktree is always left intact. For bulk cleanup of branches already marked `[gone]`, use `/clean_gone`.
+- This command deletes the PR's remote branch, and — only when merging in this repo — its local branch and `.claude/worktrees/` worktree, under the guards in step 11. A dirty worktree is always left intact. `/clean_gone` is not a substitute: it forces removals that this command refuses.
 - Superpowers plans are working files: step 10 removes them from the PR branch so they never reach `main`. ADRs and specs link to the PR, not the plan.
-- The suffix is `(#<num>)`, the form that GitHub adds itself, and not the `(PR #<num>)` of `andrewconnell.com`. Pass it in `--subject`: without it, GitHub uses the commit's own message when the PR has only one commit.
+- The suffix is `(#<num>)`, the form that GitHub adds itself. Pass it in `--subject`: without it, GitHub uses the commit's own message when the PR has only one commit.
