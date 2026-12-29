@@ -215,9 +215,12 @@ export function checkPackage(root: string, folder: string): string[] {
     if (pkg.homepage !== pluginPage(slug)) report(`package.json homepage must be ${pluginPage(slug)}`);
     const readmePath = join(dir, 'README.md');
     if (existsSync(readmePath)) {
-      const [top = ''] = readFileSync(readmePath, 'utf8').split(/^## /m);
-      if (!top.split('\n').includes(siteLinks(slug))) {
-        report(`README.md must have this line above its first section: ${siteLinks(slug)}`);
+      const text = readFileSync(readmePath, 'utf8');
+      const [top = ''] = text.split(/^## /m);
+      const links = siteLinks(slug);
+      // The site removes this one paragraph, so it must find it.
+      if (!top.includes(`\n\n${links}\n\n`) || text.split(links).length !== 2) {
+        report(`README.md must have this line once, as a paragraph above its first section: ${links}`);
       }
     }
     if (!Object.hasOwn(CATEGORIES, pkg.category ?? '')) {

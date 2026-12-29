@@ -41,6 +41,8 @@ Add the task to `config/heft.json`. A new SPFx project does not have this file, 
 
 If the file exists, add only the `{{name}}` task to `phasesByName.build.tasksByName`.
 
+Then run `npx heft build --clean`. TODO: the line that the output has when the plugin works.
+
 ## Options
 
 | Option | Type | Default | What it does |

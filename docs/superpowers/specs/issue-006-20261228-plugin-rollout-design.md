@@ -76,7 +76,7 @@ For changing the webpack configuration there is one sensible way: the public `on
 |---|---|
 | npm scope | `@andrewconnell`, for example `@andrewconnell/heft-stylelint-plugin` |
 | Folder | `heft-plugins/<name>-plugin`, without the `heft-` prefix. Packages that are not Heft plugins go in `packages/<name>` |
-| Metadata | Repository, homepage, issue and author fields point to `andrewconnell/heft-plugins` |
+| Metadata | Repository, issue and author fields point to `andrewconnell/heft-plugins`. `homepage` is the plugin's page on the site |
 | Versions | Each package has its own version, starting at `0.1.0`. It reaches `1.0.0` when Andrew says so |
 | Commits | Conventional Commits, squash merged, with the package as the scope |
 | Shared code | None to start. A helper moves to a shared package when a second plugin needs it. The webpack hook is the likely first one |
