@@ -74,6 +74,8 @@ const broken: [name: string, change: (dir: string) => void, expected: RegExp][] 
   ['the manifest missing from the files list', editJson('package.json', (p) => { p.files = ['lib/']; }), /"files" must include heft-plugin\.json/],
   ['source packed through main', editJson('package.json', (p) => { p.main = 'src/index.ts'; }), /main/],
   ['source packed through bin', editJson('package.json', (p) => { p.bin = { x: './src/cli.ts' }; }), /bin/],
+  ['no category', editJson('package.json', (p) => { delete p.category; }), /category must be one of quality, /],
+  ['an unknown category', editJson('package.json', (p) => { p.category = 'toString'; }), /category must be one of quality, /],
   ['no test script', editJson('package.json', (p) => { delete p.scripts.test; }), /test script/],
   ['a native build', (dir) => writeFileSync(join(dir, 'binding.gyp'), '{}'), /binding\.gyp/],
   ['telemetry behind an alias', editJson('package.json', (p) => { p.dependencies.usage = 'npm:applicationinsights@3.0.0'; }), /usage/],

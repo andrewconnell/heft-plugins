@@ -13,8 +13,18 @@ const REQUIRED_FILES = ['LICENSE', 'README.md'];
 const PACKAGE_ROOTS = ['heft-plugins', 'packages'];
 const DEPENDENCY_FIELDS = ['dependencies', 'optionalDependencies', 'peerDependencies'] as const;
 
+/** The site's categories. A plugin names one in its package.json. */
+export const CATEGORIES = {
+  quality: 'Code quality',
+  webpack: 'Webpack',
+  configuration: 'Settings and secrets',
+  'source-maps': 'Source maps',
+  delivery: 'Packaging and deployment',
+} as const;
+
 interface PackageJson {
   name?: string;
+  category?: string;
   main?: string;
   bin?: string | Record<string, string>;
   files?: string[];
@@ -185,6 +195,9 @@ export function checkPackage(root: string, folder: string): string[] {
   if (!pkg.scripts?.test) report('package.json has no test script, so Rush would skip its tests');
 
   if (isPlugin) {
+    if (!Object.hasOwn(CATEGORIES, pkg.category ?? '')) {
+      report(`package.json category must be one of ${Object.keys(CATEGORIES).join(', ')}, not ${pkg.category}`);
+    }
     if (
       pkg.dependencies?.['@rushstack/heft'] ||
       pkg.optionalDependencies?.['@rushstack/heft'] ||

@@ -53,4 +53,4 @@ Packages that are not Heft plugins, in `packages/`, meet the rules that apply to
 - The options table matches the JSON schema
 - `RUNBOOK.md` for agents, in this order: what it does and where it ends, what to check first, what needs the person's approval, steps with a check after each, how to undo it, what to hand back. It adds to an existing `heft.json` and never replaces it, is safe to run again, and never merges
 - An agent has followed the runbook on a clean SPFx project, and the pull request says how that went
-- Metadata for the site: category, summary and supported versions
+- Metadata for the site: `category` in `package.json`, one of the categories in `scripts/plugin-rules.mts` **(checked)**. The site takes the summary from `description`, and the supported versions from the README
