@@ -5,7 +5,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Plugin Overview
 
 **Package:** `@voitanos/heft-stylelint-plugin`
-**Current Version:** 0.1.0-beta.5
 **Purpose:** A Heft plugin that integrates Stylelint into the Heft build system for linting CSS, SCSS, and Sass files.
 
 This plugin runs Stylelint during the Heft build process, reporting style violations as warnings in the build output.
@@ -156,20 +155,11 @@ To make these configurable:
 
 ## Dependencies
 
-**Runtime Dependencies:**
-- `stylelint@16.25.0` - Core Stylelint engine
-- `stylelint-config-standard-scss@16.0.0` - Standard SCSS configuration
+Versions are in [package.json](package.json).
 
-**Peer Dependencies:**
-- `@rushstack/heft@>=1.0.0 <2.0.0` - Heft build system
-
-**Dev Dependencies:**
-- `@rushstack/heft@~1.1.5` - Heft core
-- `@rushstack/heft-jest-plugin@~1.1.5` - Jest integration
-- `@rushstack/heft-typescript-plugin@~0.4.0` - TypeScript compilation
-- `typescript@~5.7.2` - TypeScript compiler
-- `jest@^29.7.0` - Testing framework
-- `ts-jest@^29.2.0` - Jest TypeScript transformer
+- **Runtime:** `stylelint`, and the standard CSS and SCSS configs that a project can extend without installing them
+- **Peer:** `@rushstack/heft`, supplied by the project that uses the plugin
+- **TypeScript stays on 5.9:** `ts-jest` needs a version below 7
 
 ## Package Publishing
 
