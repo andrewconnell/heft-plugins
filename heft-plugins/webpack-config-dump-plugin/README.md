@@ -36,11 +36,9 @@ If the file exists, add only the `webpack-config-dump` task to `phasesByName.bui
 
 Each kind of build writes its own file in `temp/webpack/config`:
 
-| Build | File |
-| --- | --- |
-| `heft build --production` | `webpack.json` |
-| `heft build` | `webpack.dev.json` |
-| `heft start` | `webpack.dev.serve.json` |
+- `heft build --production` writes `webpack.json`
+- `heft build` writes `webpack.dev.json`
+- `heft start` writes `webpack.dev.serve.json`
 
 Webpack gets its config once, so `heft start` writes the file once. Start it again after you change the config. A build first removes the file that it is going to write, so a build that has no config leaves no old file behind.
 
@@ -58,16 +56,13 @@ An option with the wrong name or type fails the build.
 
 The file is for people. It cannot be used as a webpack config, because JSON has no functions or regular expressions. These are written as text:
 
-| In the config | In the file |
-| --- | --- |
-| Function or class | `"[function pickLoader]"`, `"[class Resolver]"`. Never its source |
-| Regular expression | `"/\\.css$/i"` |
-| Plugin | An object with its settings, and its name in `$class` |
-| An object inside a plugin, such as a logger | `"[Terminal]"` |
-| `Map`, `Set` | An object with `$class` |
-| `undefined`, `10n`, `NaN` | `"[undefined]"`, `"[BigInt 10]"`, `"[NaN]"` |
-| An object that is already in the file, or that contains itself | `"[see $.plugins[2]._options]"`, where `$` is the whole config |
-| A value that can be a secret | `"[hidden]"` |
+- **A function or class** is `"[function pickLoader]"` or `"[class Resolver]"`. Its source is never in the file
+- **A regular expression** is `"/\\.css$/i"`
+- **A plugin** is an object with its settings, and its name in `$class`. An object inside a plugin, such as a logger, is only a name: `"[Terminal]"`
+- **A `Map` or `Set`** is an object with `$class`
+- **`undefined`, `10n` and `NaN`** are `"[undefined]"`, `"[BigInt 10]"` and `"[NaN]"`
+- **An object that is already in the file,** or that contains itself, is `"[see $.plugins[2]._options]"`. `$` is the whole config
+- **A value that can be a secret** is `"[hidden]"`
 
 Settings that a plugin keeps in private fields are not in the file.
 
