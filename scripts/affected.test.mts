@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { findAffected, lockfileSettings, readRushOutput, rushSettings, withoutDocs } from './affected.mts';
@@ -40,6 +40,10 @@ test('undoes changes to docs for Rush, and nothing else', () => {
     git('add', '-A');
     git('commit', '-qm', 'new');
 
+    // a worktree of someone else, on a disk that is not there now
+    git('worktree', 'add', '-q', '--detach', join(root, '.git/other'));
+    renameSync(join(root, '.git/other'), join(root, '.git/moved'));
+
     const changed = git('diff', '-z', '--name-only', start, 'HEAD').split('\0');
     const left = withoutDocs(root, start, changed, (copy) =>
       execFileSync('git', ['diff-index', '--cached', '--name-only', start], { cwd: copy, encoding: 'utf8' }).trim().split('\n')
@@ -47,7 +51,7 @@ test('undoes changes to docs for Rush, and nothing else', () => {
     assert.deepEqual(left, ['heft-plugins/a-plugin/src/fixture.md', 'heft-plugins/a-plugin/src/x.ts']);
     assert.equal(readFileSync(plugin('README.md'), 'utf8'), 'new');
     assert.equal(git('status', '--porcelain'), '');
-    assert.equal(git('worktree', 'list').trim().split('\n').length, 1);
+    assert.equal(git('worktree', 'list').trim().split('\n').length, 2);
   } finally {
     rmSync(root, { recursive: true });
   }

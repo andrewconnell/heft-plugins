@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { publishedPackages, readJson } from './plugin-rules.mts';
@@ -88,8 +88,9 @@ export function withoutDocs<T>(root: string, start: string, changed: string[], u
     }
     return use(copy);
   } finally {
+    // not `prune`, which also forgets other worktrees that are not there now
+    if (existsSync(copy)) git(root, 'worktree', 'remove', '--force', copy);
     rmSync(parent, { recursive: true, force: true });
-    git(root, 'worktree', 'prune');
   }
 }
 
