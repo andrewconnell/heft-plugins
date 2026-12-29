@@ -2,7 +2,7 @@
 
 Every plugin in this repo meets these rules. They apply when you create a plugin and when you change one. See ADR [0001](../../docs/adrs/0001-plugin-rules-in-one-file.md).
 
-Pull requests are reviewed against this file. A rule that does not fit is changed here, in the pull request that needs it, with the reason. It is never quietly skipped.
+`scripts/plugin-rules.mts` checks the rules marked **(checked)** on every pull request. Run it with `node scripts/plugin-rules.mts`. Review covers the rest. A rule that does not fit is changed here, in the pull request that needs it, with the reason. It is never quietly skipped.
 
 Packages that are not Heft plugins, in `packages/`, meet the rules that apply to them.
 
@@ -13,17 +13,18 @@ Packages that are not Heft plugins, in `packages/`, meet the rules that apply to
 
 ## Package
 
-- The package is `@andrewconnell/heft-<name>-plugin`, in `heft-plugins/<name>-plugin`
-- `package.json` has the same fields, in the same order, as the stylelint plugin's. Repository, homepage and issue links point to this repo
-- npm gets `lib/`, `heft-plugin.json`, `package.json`, `README.md`, `RUNBOOK.md` and `LICENSE`, and nothing else
-- No telemetry, and no install scripts (`preinstall`, `install`, `postinstall`, `prepare`)
+- The package is `@andrewconnell/heft-<name>-plugin`, in `heft-plugins/<name>-plugin` **(checked)**
+- `package.json` has the same fields, in the same order, as the stylelint plugin's. Repository **(checked)**, homepage and issue links point to this repo
+- npm gets `lib/`, `heft-plugin.json`, `package.json`, `README.md`, `RUNBOOK.md` and `LICENSE`, and nothing else. **(checked)**
+- No telemetry, and no install scripts (`preinstall`, `install`, `postinstall`, `prepare`) **(checked)**
 - No network calls, unless that is the plugin's purpose and its README says so
-- `@rushstack/heft` is a peer dependency. SPFx supplies Heft and webpack, so a plugin never brings its own
+- `@rushstack/heft` is a peer dependency. **(checked)** SPFx supplies Heft and webpack, so a plugin never brings its own
 - Every other dependency has a reason in the pull request
 
 ## Options
 
-- Every option is in the JSON schema with a description, and a default when it has one
+- Every option is in the JSON schema with a description **(checked)**, and a default when it has one
+- The schema sets `additionalProperties` to `false`, so a misspelled option fails the build **(checked)**
 - An option that is set but wrong fails the build, and the message names the option
 - With no options, a plugin never breaks a standard SPFx project. It does the first of these that fits:
   1. Uses a safe default
