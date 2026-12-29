@@ -2,9 +2,13 @@
 
 {{description}}
 
+[Documentation](https://heftplugins.andrewconnell.com/plugins/{{name}}/) · [Runbook for AI agents](https://heftplugins.andrewconnell.com/plugins/{{name}}/llms.txt) · [All plugins](https://heftplugins.andrewconnell.com/)
+
 TODO: one or two sentences on the problem this solves in a SharePoint Framework (SPFx) project. The plugin collects no data.
 
 ## Install
+
+The project must build with Heft, as new projects do from SPFx 1.22 on. A project that builds with gulp cannot use this plugin.
 
 ```bash
 npm install --save-dev @andrewconnell/heft-{{name}}-plugin

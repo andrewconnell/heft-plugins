@@ -59,7 +59,7 @@
     "spfx",
     "webpack"
   ],
-  "homepage": "https://github.com/andrewconnell/heft-plugins/tree/main/heft-plugins/webpack-config-dump-plugin#readme",
+  "homepage": "https://heftplugins.andrewconnell.com/plugins/webpack-config-dump/",
   "bugs": {
     "url": "https://github.com/andrewconnell/heft-plugins/issues"
   },

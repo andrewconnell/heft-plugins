@@ -69,7 +69,7 @@
     "css",
     "lint"
   ],
-  "homepage": "https://github.com/andrewconnell/heft-plugins/tree/main/heft-plugins/stylelint-plugin#readme",
+  "homepage": "https://heftplugins.andrewconnell.com/plugins/stylelint/",
   "bugs": {
     "url": "https://github.com/andrewconnell/heft-plugins/issues"
   },

@@ -2,8 +2,10 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { pluginPage, siteLinks } from "../../scripts/plugin-rules.mts";
 import { loadCatalog } from "../src/content/catalog.ts";
 import type { NpmResult } from "../src/content/npm.ts";
+import { agentUrls, pageUrl } from "../src/content/site.ts";
 
 const REPO = join(import.meta.dirname, "../..");
 const FOLDER = "heft-plugins/stylelint-plugin";
@@ -61,6 +63,21 @@ describe("loadCatalog", () => {
     const [plugin] = await loadCatalog(root, unknown);
     expect(plugin?.readme).toMatch(/^# @andrewconnell\/heft-stylelint-plugin\n/);
     expect(plugin?.readme).toContain("[Rules](https://github.com/andrewconnell/heft-plugins/blob/main/docs/a.md)");
+  });
+
+  it("leaves out the README's links to the site, which the page has already", async () => {
+    const source = readFileSync(join(REPO, FOLDER, "README.md"), "utf8");
+    expect(source).toContain(siteLinks("stylelint"));
+    const [plugin] = await loadCatalog(repoWith(), unknown);
+    expect(JSON.stringify(plugin?.intro)).not.toContain(pageUrl("stylelint"));
+    expect(plugin?.readme).toBe(source.replace(`${siteLinks("stylelint")}\n\n`, ""));
+  });
+
+  it("has the addresses that the packages link to", () => {
+    expect(pluginPage("stylelint")).toBe(pageUrl("stylelint"));
+    for (const url of [pageUrl("stylelint"), agentUrls("stylelint").runbook, pageUrl()]) {
+      expect(siteLinks("stylelint")).toContain(`](${url})`);
+    }
   });
 
   it("shows npm's version and downloads, or its own version without them", async () => {

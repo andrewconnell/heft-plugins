@@ -2,7 +2,7 @@
 // written in site/: a new plugin gets its page without a change here.
 import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { CATEGORIES, publishedPackages, readJson } from "../../../scripts/plugin-rules.mts";
+import { CATEGORIES, publishedPackages, readJson, siteLinks } from "../../../scripts/plugin-rules.mts";
 import { absoluteLinks, parseMarkdown, plainText } from "./markdown.ts";
 import type { NpmLookup } from "./npm.ts";
 import { agentUrls, SITE } from "./site.ts";
@@ -97,7 +97,8 @@ async function loadPlugin(root: string, folder: string, released: boolean, npm: 
     const category = readCategory(pkg.category);
     const options = inFile("heft-plugin.json", () => optionNames(dir));
     const base = `${SITE.repoUrl}/blob/main/${folder}/`;
-    const markdown = readFileSync(join(dir, "README.md"), "utf8");
+    // on npm this line leads to the page, so on the page it would lead nowhere
+    const markdown = readFileSync(join(dir, "README.md"), "utf8").replace(`${siteLinks(slug)}\n\n`, "");
     const readme = inFile("README.md", () => readReadme(markdown, base, pkg.description, options));
     const agentFiles = {
       readme: inFile("README.md", () => absoluteLinks(markdown, base)),

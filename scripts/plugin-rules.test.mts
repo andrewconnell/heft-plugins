@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkPackage, checkRegistration, publishedPackages } from './plugin-rules.mts';
+import { checkPackage, checkRegistration, publishedPackages, siteLinks } from './plugin-rules.mts';
 
 const ROOT = join(import.meta.dirname, '..');
 const FOLDER = 'heft-plugins/stylelint-plugin';
@@ -34,6 +34,14 @@ function editJson(file: string, edit: (json: any) => void): (dir: string) => voi
   };
 }
 
+function editReadme(edit: (text: string) => string): (dir: string) => void {
+  return (dir) => {
+    const path = join(dir, 'README.md');
+    writeFileSync(path, edit(readFileSync(path, 'utf8')));
+  };
+}
+
+const LINKS = siteLinks('stylelint');
 const SCHEMA = 'src/schemas/heft-stylelint-plugin.schema.json';
 
 test('finds the published packages in rush.json', () => {
@@ -53,15 +61,19 @@ const broken: [name: string, change: (dir: string) => void, expected: RegExp][] 
   ['the wrong name', editJson('package.json', (p) => { p.name = '@voitanos/heft-stylelint-plugin'; }), /name/],
   ['the wrong repository', editJson('package.json', (p) => { p.repository.url = 'git+https://github.com/Voitanos/heft-plugins.git'; }), /repository/],
   ['the wrong directory', editJson('package.json', (p) => { p.repository.directory = 'elsewhere'; }), /directory/],
+  ['a homepage on GitHub', editJson('package.json', (p) => { p.homepage = 'https://github.com/andrewconnell/heft-plugins#readme'; }), /homepage must be https:\/\/heftplugins\.andrewconnell\.com\/plugins\/stylelint\/$/],
+  ['a README without links to the site', editReadme((text) => text.replace(LINKS, '')), /README\.md must have this line/],
+  ['links to the site below the first section', editReadme((text) => `${text.replace(LINKS, '')}\n${LINKS}\n`), /README\.md must have this line/],
+  ['links to the page of another plugin', editReadme((text) => text.replace(LINKS, siteLinks('webpack-config-dump'))), /README\.md must have this line/],
   ['Heft as a dependency', editJson('package.json', (p) => { p.dependencies['@rushstack/heft'] = '1.4.3'; }), /peer/],
   ['no Heft peer', editJson('package.json', (p) => { delete p.peerDependencies; }), /peer/],
   ['no files list', editJson('package.json', (p) => { delete p.files; }), /files/],
   ['source in the package', editJson('package.json', (p) => { p.files.push('src/'); }), /src\//],
   ['no license file', (dir) => rmSync(join(dir, 'LICENSE')), /LICENSE/],
   ['another copyright holder', (dir) => writeFileSync(join(dir, 'LICENSE'), 'MIT License\n\nCopyright (c) Someone Else\n'), /LICENSE.*Andrew Connell/],
-  ['a README that is not finished', (dir) => writeFileSync(join(dir, 'README.md'), '# X\n\nTODO: write this\n'), /README\.md still says TODO/],
+  ['a README that is not finished', (dir) => writeFileSync(join(dir, 'README.md'), `# X\n\n${LINKS}\n\nTODO: write this\n`), /README\.md still says TODO/],
   ['snippets that differ', (dir) => {
-    writeFileSync(join(dir, 'README.md'), '```json\n{ "a": 1 }\n```\n');
+    writeFileSync(join(dir, 'README.md'), `${LINKS}\n\n\`\`\`json\n{ "a": 1 }\n\`\`\`\n`);
     writeFileSync(join(dir, 'RUNBOOK.md'), '1. x\n\n   ```json\n   { "a": 2 }\n   ```\n');
   }, /snippets.*differ/],
   ['no README', (dir) => rmSync(join(dir, 'README.md')), /README\.md/],

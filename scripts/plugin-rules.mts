@@ -6,6 +6,7 @@ import { checkTestProject } from './test-project.mts';
 // Run it with `node scripts/plugin-rules.mts`.
 
 const REPO = 'andrewconnell/heft-plugins';
+const SITE_URL = 'https://heftplugins.andrewconnell.com/';
 const INSTALL_SCRIPTS = ['preinstall', 'install', 'postinstall', 'prepare'];
 const TELEMETRY = /applicationinsights|opentelemetry|monitor-opentelemetry|posthog|mixpanel|amplitude|sentry|segment\/analytics|google-analytics/i;
 const ALLOWED_FILES = new Set(['lib', 'heft-plugin.json', 'README.md', 'RUNBOOK.md', 'LICENSE', 'package.json']);
@@ -25,6 +26,7 @@ export const CATEGORIES = {
 interface PackageJson {
   name?: string;
   category?: string;
+  homepage?: string;
   main?: string;
   bin?: string | Record<string, string>;
   files?: string[];
@@ -63,6 +65,20 @@ interface ReleaseConfig {
 export function readJson<T>(path: string): T {
   // Rush allows comment lines in its files.
   return JSON.parse(readFileSync(path, 'utf8').replace(/^\s*\/\/.*$/gm, '')) as T;
+}
+
+/** The address of a plugin's page. `slug` is its folder without `-plugin`. */
+export function pluginPage(slug: string): string {
+  return `${SITE_URL}plugins/${slug}/`;
+}
+
+/**
+ * The line near the top of a plugin's README that leads from npm to the
+ * site. The site leaves it out, because its page has these links already.
+ */
+export function siteLinks(slug: string): string {
+  const page = pluginPage(slug);
+  return `[Documentation](${page}) · [Runbook for AI agents](${page}llms.txt) · [All plugins](${SITE_URL})`;
 }
 
 /** The first JSON block, without the indent it has inside a list. */
@@ -195,6 +211,15 @@ export function checkPackage(root: string, folder: string): string[] {
   if (!pkg.scripts?.test) report('package.json has no test script, so Rush would skip its tests');
 
   if (isPlugin) {
+    const slug = basename(folder).replace(/-plugin$/, '');
+    if (pkg.homepage !== pluginPage(slug)) report(`package.json homepage must be ${pluginPage(slug)}`);
+    const readmePath = join(dir, 'README.md');
+    if (existsSync(readmePath)) {
+      const [top = ''] = readFileSync(readmePath, 'utf8').split(/^## /m);
+      if (!top.split('\n').includes(siteLinks(slug))) {
+        report(`README.md must have this line above its first section: ${siteLinks(slug)}`);
+      }
+    }
     if (!Object.hasOwn(CATEGORIES, pkg.category ?? '')) {
       report(`package.json category must be one of ${Object.keys(CATEGORIES).join(', ')}, not ${pkg.category}`);
     }
