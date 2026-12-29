@@ -19,14 +19,15 @@ function isKnownMode(name: string, value: unknown): boolean {
   return /(^|\.)NODE_ENV$/.test(name) && typeof value === 'string' && /^(["']?)(development|production)\1$/.test(value);
 }
 
-/** The setting that says what `value` is, in `{ key: 'Authorization', value: '…' }`. */
-function findLabel(properties: Record<string, PropertyDescriptor>): { setting: string; text: string } | undefined {
-  if (!Object.hasOwn(properties, 'value')) return undefined;
+/** The settings that say what `value` is, in `{ key: 'Authorization', value: '…' }`. */
+function findLabels(properties: Record<string, PropertyDescriptor>): Map<string, string> {
+  const labels = new Map<string, string>();
+  if (!Object.hasOwn(properties, 'value')) return labels;
   for (const setting of ['key', 'name']) {
     const text: unknown = Object.hasOwn(properties, setting) ? properties[setting]?.value : undefined;
-    if (typeof text === 'string') return { setting, text };
+    if (typeof text === 'string') labels.set(setting, text);
   }
-  return undefined;
+  return labels;
 }
 
 /**
@@ -111,14 +112,16 @@ export function toJson(config: unknown, env: NodeJS.ProcessEnv = process.env): s
 
     if (isInstance) result['$class'] = clean(name);
     const properties = Object.getOwnPropertyDescriptors(value) as Record<string, PropertyDescriptor>;
-    const label = findLabel(properties);
+    const labels = findLabels(properties);
+    const isLabelSecret = [...labels.values()].some(isSecretName);
     const hasChosenNames = CHOSEN_NAMES.test(path);
     for (const [key, property] of Object.entries(properties)) {
       if (!property.enumerable) continue;
       const item: unknown = property.value;
       if (property.get || property.set) add(key, '[getter]', false);
-      else if (hasChosenNames || key === label?.setting) add(key, item, hide);
-      else if (label && key === 'value') add(key, item, hide || isSecretName(label.text));
+      // The names of modules, in a setting that DefinePlugin has too.
+      else if (hasChosenNames || labels.has(key) || (name === 'ProvidePlugin' && key === 'definitions')) add(key, item, hide);
+      else if (labels.size > 0 && key === 'value') add(key, item, hide || isLabelSecret);
       else add(key, item, isHidden(key, item));
     }
     return result;

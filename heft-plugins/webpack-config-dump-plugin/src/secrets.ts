@@ -5,7 +5,7 @@ export const HIDDEN: string = '[hidden]';
 const SECRET_WORD: RegExp =
   /(password|passwd|passphrase|passcode|secret|token|credential|authorization|cookie|certificate|bearer|signature|key)s?$/;
 // These are also the end of ordinary words, such as "compass".
-const SHORT_SECRET_WORDS: string[] = ['auth', 'cert', 'jwt', 'pass', 'pat', 'pfx', 'pw', 'pwd', 'sas', 'sig'];
+const SHORT_SECRET_WORDS: string[] = ['auth', 'cert', 'certs', 'jwt', 'oauth', 'pass', 'pat', 'pfx', 'pw', 'pwd', 'sas', 'sig'];
 
 // Such as `process.env`, and the settings of DefinePlugin and
 // EnvironmentPlugin whose values end up in the bundle.
@@ -71,8 +71,10 @@ export function createCleaner(env: NodeJS.ProcessEnv): (text: string) => string 
     for (const value of values) result = result.replaceAll(value, HIDDEN);
     result = result
       // https://user:password@host, up to the last @ before the path
-      .replace(/:\/\/[^\s/]*@/g, `://${HIDDEN}@`)
-      .replace(/(https?:\/\/[^\s?#]*)\?\S+/g, `$1?${HIDDEN}`);
+      .replace(/\/\/[^\s/]+@/g, `//${HIDDEN}@`)
+      // The part after the ? is optional, so that an address without one
+      // is read only once. Many of them in one text are slow otherwise.
+      .replace(/(https?:\/\/[^\s?]*)(\?\S+)?/gi, (_, address: string, query?: string) => (query ? `${address}?${HIDDEN}` : address));
     return mentionsSecret(result) ? HIDDEN : result;
   };
 }

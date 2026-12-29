@@ -198,13 +198,45 @@ describe('toJson hides secrets', () => {
         `https://me:p@${SECRET}@example.com/feed`,
         `https://example.com/run?code=${SECRET}`,
         `https://example.com/a?sv=1&sig=${SECRET}`,
-        `see https://${SECRET}@example.com/feed?x=1 now`
+        `see https://${SECRET}@example.com/feed?x=1 now`,
+        `//me:${SECRET}@example.com/feed`,
+        `HTTPS://example.com/a?x=${SECRET}`,
+        `https://example.com/#/route?x=${SECRET}`
       ])
     ).toEqual([
       'https://[hidden]@example.com/feed',
       'https://example.com/run?[hidden]',
       'https://example.com/a?[hidden]',
-      'see https://[hidden]@example.com/feed?[hidden] now'
+      'see https://[hidden]@example.com/feed?[hidden] now',
+      '//[hidden]@example.com/feed',
+      'HTTPS://example.com/a?[hidden]',
+      'https://example.com/#/route?[hidden]'
+    ]);
+  });
+
+  it('beside a key and a name, when either one is telling', () => {
+    expect(read([{ key: 'x', name: 'apiKey', value: SECRET }, { key: 'apiKey', name: 'x', value: SECRET }])).toEqual([
+      { key: 'x', name: 'apiKey', value: '[hidden]' },
+      { key: 'apiKey', name: 'x', value: '[hidden]' }
+    ]);
+  });
+
+  it('in settings such as certs and oauth', () => {
+    expect(read({ certs: [SECRET], oauth: SECRET })).toEqual({ certs: ['[hidden]'], oauth: '[hidden]' });
+  });
+
+  it('in a long list of addresses without spaces, in a moment', () => {
+    const text = 'https://example.com/a,'.repeat(20_000);
+    const start = performance.now();
+    expect(read([text])).toEqual([text]);
+    expect(performance.now() - start).toBeLessThan(2_000);
+  });
+
+  it('and shows the module names of ProvidePlugin, which has the same setting as DefinePlugin', () => {
+    const plugins = [new webpack.ProvidePlugin({ $: 'jquery' }), new webpack.DefinePlugin({ FLAG: '"x"' })];
+    expect(read({ plugins }).plugins).toEqual([
+      { $class: 'ProvidePlugin', definitions: { $: 'jquery' } },
+      { $class: 'DefinePlugin', definitions: { FLAG: '[hidden]' } }
     ]);
   });
 
@@ -243,7 +275,7 @@ describe('toJson hides secrets', () => {
       entry: { 'token-panel-web-part': '/lib/token.js', 'api-key': { import: '/lib/tokenizer/authors.js' } },
       output: { hashFunction: 'md5', path: '/dist', devtoolFallbackModuleFilenameTemplate: 'webpack:///../[resource-path]?[contenthash]' },
       resolve: { alias: { 'design-tokens': '/x', 'my-secret': false } },
-      externals: ['https://cdn.example.com/@scope/react@18/index.js'],
+      externals: ['https://cdn.example.com/@scope/react@18/index.js', '//cdn.example.com/@scope/x'],
       optimization: { splitChunks: { cacheGroups: { vendors: { name: 'vendors' } } } }
     };
     expect(read(config)).toEqual(config);
