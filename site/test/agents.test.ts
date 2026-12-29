@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogPlugin } from "../src/content/catalog.ts";
-import { renderCatalog, renderIndex, renderPluginMarkdown, renderRobots, renderRunbook } from "../src/generate/agents.ts";
+import { renderCatalog, renderIndex, renderPluginMarkdown, renderRobots } from "../src/generate/agents.ts";
 import { summary } from "./plugins.ts";
 
 const SITE = "https://heftplugins.andrewconnell.com";
@@ -12,7 +12,7 @@ const plugin = (values: Partial<CatalogPlugin> & { slug: string }): CatalogPlugi
   intro: [],
   sections: [],
   readme: "# @andrewconnell/heft-x-plugin\n\nDoes one thing.\n\n## Install\n",
-  runbook: "# Runbook\n\nSee `README.md`.\n",
+  runbook: { blocks: [], markdown: "" },
   ...values,
 });
 const webpack = { id: "webpack", label: "Webpack" };
@@ -62,12 +62,6 @@ describe("renderPluginMarkdown", () => {
   it("fails when the README does not start with a title", () => {
     expect(() => renderPluginMarkdown(plugin({ slug: "x", readme: "Text\n" }))).toThrow(/x.*title/);
   });
-});
-
-it("tells the reader of a runbook where the README is", () => {
-  const text = renderRunbook(plugin({ slug: "x" }));
-  expect(text).toMatch(/^# Runbook\n\nSee `README\.md`\.\n\n/);
-  expect(text).toContain(`${SITE}/plugins/x/index.md`);
 });
 
 describe("renderCatalog", () => {

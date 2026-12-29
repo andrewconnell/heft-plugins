@@ -48,6 +48,12 @@ export interface PluginPage extends PluginSummary {
   /** The README between its title and its first section. */
   intro: Block[];
   sections: Section[];
+  /** What an agent follows to add the plugin. */
+  runbook: {
+    blocks: Block[];
+    /** The same text as in llms.txt, to copy. */
+    markdown: string;
+  };
 }
 
 export type Page = (

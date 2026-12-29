@@ -1,9 +1,12 @@
 import { npmUrl, shortName } from "../content/site";
 import type { PluginPage as Plugin } from "../content/types";
 import { CommandChip } from "./CommandChip";
+import { CopyButton } from "./CopyButton";
 import { Facts } from "./Facts";
 import { Markdown } from "./Markdown";
 import { Container, textLink } from "./primitives";
+
+const RUNBOOK = { id: "page:runbook", title: "Agent runbook" };
 
 export function PluginPage({ plugin }: { plugin: Plugin }) {
   return (
@@ -47,15 +50,15 @@ export function PluginPage({ plugin }: { plugin: Plugin }) {
           <a href={plugin.sourceUrl} className={textLink}>
             Source
           </a>
-          <a href="llms.txt" className={textLink}>
-            Agent runbook
+          <a href={`#${RUNBOOK.id}`} className={textLink}>
+            {RUNBOOK.title}
           </a>
         </p>
       </div>
       <div className="gap-12 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)]">
         <nav aria-label="On this page" className="mb-10 lg:sticky lg:top-24 lg:mb-0 lg:self-start">
           <ul className="flex flex-wrap gap-x-5 text-sm lg:block">
-            {plugin.sections.map((section) => (
+            {[...plugin.sections, RUNBOOK].map((section) => (
               <li key={section.id}>
                 <a href={`#${section.id}`} className="inline-flex min-h-9 items-center rounded-sm text-muted transition-colors hover:text-content">
                   {section.title}
@@ -74,6 +77,23 @@ export function PluginPage({ plugin }: { plugin: Plugin }) {
               <Markdown blocks={section.blocks} />
             </section>
           ))}
+          <section aria-labelledby={RUNBOOK.id} className="mt-12 space-y-4 border-t border-border-strong pt-10">
+            <h2 id={RUNBOOK.id} className="text-2xl font-semibold tracking-tight text-content">
+              {RUNBOOK.title}
+            </h2>
+            <p>
+              The steps that an AI agent follows to add this plugin to your project, with what it checks, what it asks you and how to undo it. Give your agent the prompt, which points to{" "}
+              <a href="llms.txt" className={textLink}>
+                the runbook as plain text
+              </a>
+              , or paste the runbook itself.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <CopyButton showLabel value={plugin.agentPrompt} label="Copy agent prompt" event={{ name: "site/copy_agent_prompt", plugin: plugin.slug }} />
+              <CopyButton showLabel value={plugin.runbook.markdown} label="Copy runbook" />
+            </div>
+            <Markdown blocks={plugin.runbook.blocks} />
+          </section>
         </article>
       </div>
     </Container>

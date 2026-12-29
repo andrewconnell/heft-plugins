@@ -28,6 +28,7 @@ A new plugin needs no change in `site/`.
 | Text, `heft.json` snippet, options, examples | `README.md`, one section per `##` heading |
 | Supported SPFx versions | The `SPFx … to …` item under "Supported versions" in `README.md` |
 | Version and downloads | npm, when the site builds |
+| Agent runbook, the last section, with buttons to copy the agent prompt and the runbook | `RUNBOOK.md`, without its title |
 | `llms.txt`, which the agent prompt points to | `RUNBOOK.md` |
 | `index.md` | `README.md`, with the version and the links that the page adds |
 
@@ -38,6 +39,8 @@ The build fails, and names the file, when:
 - the README does not start with a `# ` title
 - "Supported versions" has no item such as "SPFx 1.22 to 1.24"
 - the README or the runbook has Markdown that the site cannot show: HTML other than comments, images, footnotes, task lists, strikethrough, `---`, an entity such as `&mdash;`, or a relative link that is not written as `[text](address)`
+
+The runbook's headings get ids that start with `runbook:`, because a README can have the same headings. Its section is `#page:runbook`.
 
 This also covers a plugin that is not released yet, so a problem fails the pull request that brings it. Pull requests test the site only when a file in `site/` or a file that the site shows or imports changes, as `scripts/affected.mts` lists.
 

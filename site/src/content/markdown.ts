@@ -20,8 +20,8 @@ export function plainText(content: Inline[]): string {
   return content.map((part) => ("content" in part ? plainText(part.content) : "text" in part ? part.text : " ")).join("");
 }
 
-function resolveLink(href: string, base: string): string {
-  if (href.startsWith("#")) return href;
+function resolveLink(href: string, base: string, prefix = ""): string {
+  if (href.startsWith("#")) return `#${prefix}${href.slice(1)}`;
   // on GitHub, a link that starts with / starts at the repo
   const repo = /^.*\/blob\/[^/]+(?=\/)/.exec(base)?.[0] ?? "";
   const url = new URL(/^\/(?!\/)/.test(href) ? repo + href : href, base);
@@ -29,10 +29,10 @@ function resolveLink(href: string, base: string): string {
   return url.href;
 }
 
-function inline(tokens: Token[], base: string): Inline[] {
+function inline(tokens: Token[], base: string, prefix: string): Inline[] {
   const parts: Inline[] = [];
   for (const token of tokens as Tokens.Generic[]) {
-    const children = (): Inline[] => inline(token.tokens ?? [], base);
+    const children = (): Inline[] => inline(token.tokens ?? [], base, prefix);
     switch (token.type) {
       case "text":
       case "escape":
@@ -48,7 +48,7 @@ function inline(tokens: Token[], base: string): Inline[] {
       case "link":
         // Markdown without footnotes reads one as a link
         if ((token.text as string).startsWith("^")) throw new Error(`the site cannot show footnotes: ${token.raw}`);
-        parts.push({ type: "link", href: resolveLink(decode(token.href as string), base), content: children() });
+        parts.push({ type: "link", href: resolveLink(decode(token.href as string), base, prefix), content: children() });
         break;
       case "br":
         parts.push({ type: "break" });
@@ -97,10 +97,14 @@ const ALERT = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i;
  * Parses the Markdown that a README may use. `base` is the URL that relative
  * links start from. Throws on anything the site cannot show, so that a page
  * never silently misses a part.
+ *
+ * `prefix` is for a document inside another one's page. It keeps the ids, and
+ * the links to them, apart from the page's own, and headings go one level down.
  */
-export function parseMarkdown(markdown: string, base: string): Block[] {
+export function parseMarkdown(markdown: string, base: string, prefix = ""): Block[] {
   const used = new Map<string, number>();
   const lexer = new Lexer();
+  const read = (tokens: Token[]): Inline[] => inline(tokens, base, prefix);
   const idFor = (title: string): string => {
     // the ids that GitHub gives, so that links within a README work
     const id = title.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
@@ -109,7 +113,7 @@ export function parseMarkdown(markdown: string, base: string): Block[] {
     while (used.has(unique)) unique = `${id}-${++count}`;
     used.set(id, count);
     used.set(unique, used.get(unique) ?? 0);
-    return unique;
+    return prefix + unique;
   };
 
   const blocks = (tokens: Token[]): Block[] =>
@@ -119,12 +123,12 @@ export function parseMarkdown(markdown: string, base: string): Block[] {
         case "def":
           return [];
         case "heading": {
-          const content = inline(token.tokens ?? [], base);
-          return [{ type: "heading", depth: token.depth as number, id: idFor(plainText(content)), content }];
+          const content = read(token.tokens ?? []);
+          return [{ type: "heading", depth: (token.depth as number) + (prefix ? 1 : 0), id: idFor(plainText(content)), content }];
         }
         case "paragraph":
         case "text":
-          return [{ type: "paragraph", content: inline(token.tokens ?? [token], base) }];
+          return [{ type: "paragraph", content: read(token.tokens ?? [token]) }];
         case "code":
           return [{ type: "code", language: (token.lang as string | undefined) ?? "", value: token.text as string }];
         case "list": {
@@ -136,8 +140,8 @@ export function parseMarkdown(markdown: string, base: string): Block[] {
           return [
             {
               type: "table",
-              header: table.header.map((cell) => inline(cell.tokens, base)),
-              rows: table.rows.map((row) => row.map((cell) => inline(cell.tokens, base))),
+              header: table.header.map((cell) => read(cell.tokens)),
+              rows: table.rows.map((row) => row.map((cell) => read(cell.tokens))),
             },
           ];
         }

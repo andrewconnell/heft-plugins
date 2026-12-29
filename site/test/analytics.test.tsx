@@ -62,7 +62,7 @@ it("counts both copy buttons of a plugin's page, each as its own event", async (
   const sendEvent = vi.fn();
   target.AhrefsAnalytics = { sendEvent };
   Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => {} }, configurable: true });
-  const plugin = { ...summary({ slug: "x" }), install: "npm install x", agentPrompt: "Read x", sourceUrl: "", intro: [], sections: [] };
+  const plugin = { ...summary({ slug: "x" }), install: "npm install x", agentPrompt: "Read x", sourceUrl: "", intro: [], sections: [], runbook: { blocks: [], markdown: "" } };
   const { container, unmount } = mount(<App page={{ kind: "plugin", plugin }} />);
   for (const label of ["Copy install command", "Copy agent prompt"]) {
     await act(async () => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)?.click());
