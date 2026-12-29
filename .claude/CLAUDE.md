@@ -81,6 +81,7 @@ To add a plugin, run `node scripts/new-plugin.mts <name> "<description>"`, then 
 - Work on an `issue-###-<slug>` branch from `main`, in a worktree under `.claude/worktrees/`
 - Pull requests target `main` and are squash merged. The title is a Conventional Commit of 50 characters or fewer
 - Merge with `gh pr merge <n> --squash --match-head-commit <sha> --subject "<title> (#<n>)" --body "…"`. Without `--subject`, GitHub uses the commit's own message when there is only one commit
+- `/squash-merge <n>` does this for Andrew, with a confirmation and the clean-up. See [`commands/squash-merge.md`](commands/squash-merge.md)
 - The title decides the version: `fix:` and `feat:` release the packages they change, and `docs:`, `chore:` or `refactor:` do not. Do not use `rush change`
 
 ### Checks
