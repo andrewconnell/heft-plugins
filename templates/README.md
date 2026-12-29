@@ -1,0 +1,19 @@
+# Templates
+
+The start of a new plugin. From the repo root:
+
+```bash
+node scripts/new-plugin.mts webpack-config-dump "Writes the final webpack config to a file."
+npx -y @microsoft/rush@5.183.0 update
+```
+
+This creates `heft-plugins/webpack-config-dump-plugin` and `test-projects/webpack-config-dump-plugin`, and registers the package with Rush and release-please. The result builds, passes its tests and packs.
+
+It is a working sample: it fails the build when a file holds a forbidden text. Replace that with the plugin's own behavior:
+
+1. The options, in `src/schemas/` and in the interface
+1. The code and its tests. `fakeHeft.spec.util.ts` runs a plugin on real files, in a normal build and in watch mode
+1. The pass and fail cases in the test project
+1. `README.md` and `RUNBOOK.md`. A check fails while either still says TODO
+
+A correction that every new plugin needs belongs here, in the same pull request.

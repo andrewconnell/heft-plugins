@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Options for heft-{{name}}-plugin",
+  "type": "object",
+  "properties": {
+    "files": {
+      "description": "Globs of the files to check, relative to the project folder. The default is [\"src/**/*.ts\", \"src/**/*.tsx\"].",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 1
+    },
+    "forbidden": {
+      "description": "Text that must not appear in the files. Without it, the plugin does nothing.",
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}

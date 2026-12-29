@@ -55,6 +55,11 @@ function readJson<T>(path: string): T {
   return JSON.parse(readFileSync(path, 'utf8').replace(/^\s*\/\/.*$/gm, '')) as T;
 }
 
+/** The first JSON block, without the indent it has inside a list. */
+function heftSnippet(markdown: string): string | undefined {
+  return /```json\n([\s\S]*?)```/.exec(markdown)?.[1]?.replace(/\s+/g, ' ').trim();
+}
+
 /** The package name without its scope, which release tags start with. */
 function componentName(folder: string): string {
   return `${folder.startsWith('heft-plugins/') ? 'heft-' : ''}${basename(folder)}`;
@@ -160,6 +165,17 @@ export function checkPackage(root: string, folder: string): string[] {
   const required = isPlugin ? [...REQUIRED_FILES, 'heft-plugin.json'] : REQUIRED_FILES;
   for (const file of required) {
     if (!existsSync(join(dir, file))) report(`${file} is missing`);
+  }
+  for (const file of ['README.md', 'RUNBOOK.md']) {
+    if (existsSync(join(dir, file)) && /\bTODO\b/.test(readFileSync(join(dir, file), 'utf8'))) {
+      report(`${file} still says TODO`);
+    }
+  }
+  const [readme, runbook] = ['README.md', 'RUNBOOK.md'].map((file) =>
+    existsSync(join(dir, file)) ? heftSnippet(readFileSync(join(dir, file), 'utf8')) : undefined
+  );
+  if (readme && runbook && readme !== runbook) {
+    report('the heft.json snippets in README.md and RUNBOOK.md differ');
   }
   const license = join(dir, 'LICENSE');
   if (existsSync(license) && !/^Copyright \(c\) (\d{4}(-\d{4})? )?Andrew Connell\b/m.test(readFileSync(license, 'utf8'))) {

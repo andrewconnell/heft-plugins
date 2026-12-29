@@ -1,0 +1,15 @@
+{
+  "cases": [
+    {
+      "name": "a clean project passes",
+      "command": ["build", "--clean"],
+      "expect": { "build": "passes", "output": ["\\[build:{{name}}\\] Checking \\d+ files"] }
+    },
+    {
+      "name": "forbidden text fails the build and names the file",
+      "files": "forbidden",
+      "command": ["build", "--clean"],
+      "expect": { "build": "fails", "output": ["src/forbidden\\.ts:2 - remove \"FIXME\""] }
+    }
+  ]
+}
