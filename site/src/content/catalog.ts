@@ -3,13 +3,15 @@
 import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { CATEGORIES, publishedPackages, readJson } from "../../../scripts/plugin-rules.mts";
-import { parseMarkdown, plainText } from "./markdown.ts";
+import { absoluteLinks, parseMarkdown, plainText } from "./markdown.ts";
 import type { NpmLookup } from "./npm.ts";
-import { pluginPath, SITE } from "./site.ts";
+import { agentUrls, SITE } from "./site.ts";
 import type { Block, Category, PluginPage, Section } from "./types.ts";
 
-/** A plugin's page, and the runbook that its agent prompt points to. */
+/** A plugin's page, and the Markdown that agents read. */
 export interface CatalogPlugin extends PluginPage {
+  readme: string;
+  /** What the agent prompt points to. */
   runbook: string;
 }
 
@@ -94,10 +96,9 @@ async function loadPlugin(root: string, folder: string, released: boolean, npm: 
   try {
     const category = readCategory(pkg.category);
     const options = inFile("heft-plugin.json", () => optionNames(dir));
-    const readme = inFile("README.md", () => {
-      const base = `${SITE.repoUrl}/blob/main/${folder}/`;
-      return readReadme(readFileSync(join(dir, "README.md"), "utf8"), base, pkg.description, options);
-    });
+    const base = `${SITE.repoUrl}/blob/main/${folder}/`;
+    const markdown = readFileSync(join(dir, "README.md"), "utf8");
+    const readme = inFile("README.md", () => readReadme(markdown, base, pkg.description, options));
     // after the checks, so that a new plugin fails on its own pull request
     if (published.state === "missing") return [];
     return [
@@ -110,10 +111,11 @@ async function loadPlugin(root: string, folder: string, released: boolean, npm: 
         version: published.state === "published" ? published.version : pkg.version,
         ...(published.state === "published" && published.downloads !== undefined ? { downloads: published.downloads } : {}),
         install: `npm install --save-dev ${pkg.name}`,
-        agentPrompt: `Read ${new URL(`${pluginPath(slug)}llms.txt`, SITE.url).href} and follow it to add ${pkg.name} to this SPFx project.`,
+        agentPrompt: `Read ${agentUrls(slug).runbook} and follow it to add ${pkg.name} to this SPFx project.`,
         sourceUrl,
         ...readme,
-        runbook: readFileSync(join(dir, "RUNBOOK.md"), "utf8"),
+        readme: absoluteLinks(markdown, base),
+        runbook: absoluteLinks(readFileSync(join(dir, "RUNBOOK.md"), "utf8"), base),
       },
     ];
   } catch (error) {

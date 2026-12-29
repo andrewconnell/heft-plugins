@@ -23,6 +23,11 @@ export function Footer() {
               </a>
             </li>
             <li>
+              <a href="/llms.txt" className={textLink}>
+                llms.txt for AI agents
+              </a>
+            </li>
+            <li>
               <a href={`${SITE.repoUrl}/issues`} className={textLink}>
                 Report a problem
               </a>

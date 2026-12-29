@@ -1,6 +1,6 @@
 // Turns a README into plain data at build time. The browser then needs no
 // Markdown parser, and no HTML from a README ever reaches the page.
-import { Lexer, type Token, type Tokens } from "marked";
+import { Lexer, type Token, type Tokens, walkTokens } from "marked";
 import type { Block, Inline } from "./types.ts";
 
 const ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": "\u00a0" };
@@ -67,6 +67,24 @@ function inline(tokens: Token[], base: string): Inline[] {
     else joined.push(part);
     return joined;
   }, []);
+}
+
+/**
+ * The same Markdown, with links that work away from its folder. Links
+ * within the document stay.
+ */
+export function absoluteLinks(markdown: string, base: string): string {
+  let text = markdown;
+  walkTokens(new Lexer().lex(markdown), (token) => {
+    // a reference such as [a][b] has its address in the "def"
+    if (token.type !== "link" && token.type !== "def") return;
+    const { raw, href } = token as Tokens.Link | Tokens.Def;
+    if (/^(#|[a-z][a-z\d+.-]*:)/i.test(href)) return;
+    const at = raw.lastIndexOf(href);
+    // the address comes after the text, so [LICENSE](LICENSE) is safe
+    if (at > raw.lastIndexOf("]")) text = text.replaceAll(raw, () => raw.slice(0, at) + resolveLink(href, base) + raw.slice(at + href.length));
+  });
+  return text;
 }
 
 const ALERT = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i;

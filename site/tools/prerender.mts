@@ -1,5 +1,5 @@
 // The last build step (npm run build): renders every page to static HTML
-// in dist/, with the runbooks, robots.txt and the sitemap.
+// in dist/, with the files for agents and the sitemap.
 //
 // SITE_TEST=on makes the build that the tests use. It does not ask npm,
 // and has a page for every plugin, released or not.
@@ -8,8 +8,9 @@ import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadCatalog } from "../src/content/catalog.ts";
 import { lookUp, type NpmLookup } from "../src/content/npm.ts";
-import { pluginPath, SITE } from "../src/content/site.ts";
+import { pluginPath } from "../src/content/site.ts";
 import type { Page, PluginSummary } from "../src/content/types.ts";
+import { renderCatalog, renderIndex, renderPluginMarkdown, renderRobots, renderRunbook } from "../src/generate/agents.ts";
 import { renderPage, renderSitemap } from "../src/generate/page.ts";
 
 const root = join(import.meta.dirname, "..");
@@ -49,10 +50,16 @@ const summaries = plugins.map(
 );
 writePage("index.html", { kind: "home", plugins: summaries });
 writePage("404.html", { kind: "not-found" });
-for (const { runbook, ...plugin } of plugins) {
-  writePage(`${pluginPath(plugin.slug).slice(1)}index.html`, { kind: "plugin", plugin });
-  write(`${pluginPath(plugin.slug).slice(1)}llms.txt`, runbook);
+for (const entry of plugins) {
+  const { runbook: _, readme: __, ...plugin } = entry;
+  const folder = pluginPath(plugin.slug).slice(1);
+  writePage(`${folder}index.html`, { kind: "plugin", plugin });
+  write(`${folder}index.md`, renderPluginMarkdown(entry));
+  write(`${folder}llms.txt`, renderRunbook(entry));
 }
+write("index.md", renderIndex(plugins));
+write("llms.txt", renderIndex(plugins));
+write("catalog.json", renderCatalog(plugins));
 write("sitemap.xml", renderSitemap(plugins.map((plugin) => plugin.slug)));
-write("robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${SITE.url}sitemap.xml\n`);
+write("robots.txt", renderRobots());
 console.log(`Built ${plugins.length === 1 ? "1 plugin page" : `${plugins.length} plugin pages`}`);

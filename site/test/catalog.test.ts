@@ -56,6 +56,13 @@ describe("loadCatalog", () => {
     expect(JSON.stringify(plugin?.intro)).not.toContain(plugin?.description);
   });
 
+  it("keeps the README as Markdown, with links that work away from the repo", async () => {
+    const root = repoWith(`${FOLDER}/README.md`, (text) => `${text}\n[Rules](../../docs/a.md)\n`);
+    const [plugin] = await loadCatalog(root, unknown);
+    expect(plugin?.readme).toMatch(/^# @andrewconnell\/heft-stylelint-plugin\n/);
+    expect(plugin?.readme).toContain("[Rules](https://github.com/andrewconnell/heft-plugins/blob/main/docs/a.md)");
+  });
+
   it("shows npm's version and downloads, or its own version without them", async () => {
     const [online] = await loadCatalog(repoWith(), answer({ state: "published", version: "0.0.9", downloads: 1200 }));
     expect(online).toMatchObject({ version: "0.0.9", downloads: 1200 });

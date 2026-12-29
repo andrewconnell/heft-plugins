@@ -1,19 +1,19 @@
 // Fills the built index.html for one page: head tags, prerendered app and
 // the data that the browser hydrates it with.
-import { pluginPath, SITE } from "../content/site.ts";
+import { agentUrls, pageUrl, shortName, SITE } from "../content/site.ts";
 import type { Page } from "../content/types.ts";
 
 function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-function describe(page: Page): { title: string; description: string; url?: string } {
+function describe(page: Page): { title: string; description: string; url?: string; agents?: { markdown: string; runbook: string } } {
   switch (page.kind) {
     case "home":
-      return { title: `${SITE.name}: ${SITE.tagline}`, description: SITE.description, url: SITE.url };
+      return { title: `${SITE.name}: ${SITE.tagline}`, description: SITE.description, url: pageUrl(), agents: agentUrls() };
     case "plugin": {
       const { name, description, slug } = page.plugin;
-      return { title: `${name.replace(/^@[^/]+\//, "")} | ${SITE.name}`, description, url: new URL(pluginPath(slug), SITE.url).href };
+      return { title: `${shortName(name)} | ${SITE.name}`, description, url: pageUrl(slug), agents: agentUrls(slug) };
     }
     case "not-found":
       return { title: `Page not found | ${SITE.name}`, description: SITE.description };
@@ -21,7 +21,7 @@ function describe(page: Page): { title: string; description: string; url?: strin
 }
 
 function renderHead(page: Page): string {
-  const { title, description, url } = describe(page);
+  const { title, description, url, agents } = describe(page);
   const e = escapeHtml;
   return [
     `<title>${e(title)}</title>`,
@@ -29,6 +29,13 @@ function renderHead(page: Page): string {
     `<meta name="theme-color" content="#EFEBE0" media="(prefers-color-scheme: light)" />`,
     `<meta name="theme-color" content="#04070F" media="(prefers-color-scheme: dark)" />`,
     `<link rel="icon" href="/favicon.svg" type="image/svg+xml" />`,
+    ...(agents
+      ? [
+          `<link rel="alternate" type="text/markdown" href="${e(agents.markdown)}" />`,
+          `<link rel="describedby" type="text/plain" href="${e(agents.runbook)}" />`,
+          `<!-- AI agents: this page as Markdown is at ${e(agents.markdown)}, and what to follow is at ${e(agents.runbook)} -->`,
+        ]
+      : []),
     ...(url
       ? [
           `<link rel="canonical" href="${e(url)}" />`,
@@ -43,6 +50,18 @@ function renderHead(page: Page): string {
   ].join("\n    ");
 }
 
+/**
+ * The same two links in the body, for agents that read neither the head
+ * nor comments. Nobody sees, hears or tabs to them.
+ */
+function renderAgentLinks(page: Page): string {
+  const { agents } = describe(page);
+  if (!agents) return "";
+  const style = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap";
+  const link = (url: string, text: string): string => `<a href="${escapeHtml(url)}" tabindex="-1">${text}</a>`;
+  return `<div aria-hidden="true" style="${style}">${link(agents.markdown, "This page as Markdown")} ${link(agents.runbook, "llms.txt for AI agents")}</div>`;
+}
+
 function replaceOnce(html: string, marker: string, value: string): string {
   if (html.split(marker).length !== 2) throw new Error(`index.html must contain ${marker} exactly once`);
   // a function, so `$` in the value is never read as a replacement pattern
@@ -54,10 +73,11 @@ export function renderPage(template: string, appHtml: string, page: Page): strin
   const data = JSON.stringify(page).replace(/</g, "\\u003c");
   let html = replaceOnce(template, "<!--app-head-->", renderHead(page));
   html = replaceOnce(html, "<!--app-data-->", `<script id="page:data" type="application/json">${data}</script>`);
+  html = replaceOnce(html, "<!--agent-links-->", renderAgentLinks(page));
   return replaceOnce(html, "<!--app-html-->", appHtml);
 }
 
 export function renderSitemap(slugs: string[]): string {
-  const urls = ["/", ...slugs.map(pluginPath)].map((path) => `  <url><loc>${new URL(path, SITE.url).href}</loc></url>`);
+  const urls = [undefined, ...slugs].map((slug) => `  <url><loc>${pageUrl(slug)}</loc></url>`);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
 }

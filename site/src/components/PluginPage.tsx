@@ -1,3 +1,4 @@
+import { npmUrl, shortName } from "../content/site";
 import type { PluginPage as Plugin } from "../content/types";
 import { CommandChip } from "./CommandChip";
 import { Facts } from "./Facts";
@@ -17,7 +18,7 @@ export function PluginPage({ plugin }: { plugin: Plugin }) {
             {plugin.category.label}
           </a>
         </p>
-        <h1 className="mt-5 text-3xl font-semibold tracking-tight wrap-anywhere sm:text-5xl">{plugin.name.replace(/^@[^/]+\//, "")}</h1>
+        <h1 className="mt-5 text-3xl font-semibold tracking-tight wrap-anywhere sm:text-5xl">{shortName(plugin.name)}</h1>
         <p className="mt-4 text-base leading-relaxed text-pretty text-muted sm:text-lg">{plugin.description}</p>
         <Facts plugin={plugin} className="mt-4" />
         <CommandChip
@@ -28,7 +29,7 @@ export function PluginPage({ plugin }: { plugin: Plugin }) {
           ]}
         />
         <p className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-          <a href={`https://www.npmjs.com/package/${plugin.name}`} className={textLink}>
+          <a href={npmUrl(plugin.name)} className={textLink}>
             npm
           </a>
           <a href={plugin.sourceUrl} className={textLink}>
