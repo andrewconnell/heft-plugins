@@ -70,8 +70,9 @@ function BlockContent({ block }: { block: Block }) {
     }
     case "table":
       return (
-        // scrolls by itself on a phone, so keyboard users must be able to reach it
-        <div tabIndex={0} role="region" aria-label="Table" className="overflow-x-auto rounded-xl border border-border-subtle bg-card">
+        // scrolls by itself on a phone, so keyboard users must be able to reach it.
+        // A group and not a region: regions are landmarks, and need unique names
+        <div tabIndex={0} role="group" aria-label="Table" className="overflow-x-auto rounded-xl border border-border-subtle bg-card">
           <table className="w-full min-w-xl text-left text-sm wrap-normal [&_code]:wrap-normal">
             <thead className="border-b border-border-subtle text-content">
               <tr>
