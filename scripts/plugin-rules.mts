@@ -8,10 +8,14 @@ const REPO = 'andrewconnell/heft-plugins';
 const INSTALL_SCRIPTS = ['preinstall', 'install', 'postinstall', 'prepare'];
 const TELEMETRY = /applicationinsights|opentelemetry|monitor-opentelemetry|posthog|mixpanel|amplitude|sentry|segment\/analytics|google-analytics/i;
 const ALLOWED_FILES = new Set(['lib', 'heft-plugin.json', 'README.md', 'RUNBOOK.md', 'LICENSE', 'package.json']);
+const REQUIRED_FILES = ['LICENSE', 'README.md'];
+const PACKAGE_ROOTS = ['heft-plugins', 'packages'];
 const DEPENDENCY_FIELDS = ['dependencies', 'optionalDependencies', 'peerDependencies'] as const;
 
 interface PackageJson {
   name?: string;
+  main?: string;
+  bin?: string | Record<string, string>;
   files?: string[];
   scripts?: Record<string, string>;
   repository?: { url?: string; directory?: string };
@@ -23,8 +27,18 @@ interface PackageJson {
 interface Schema {
   description?: string;
   properties?: Record<string, Schema>;
-  items?: Schema;
+  items?: Schema | Schema[];
+  anyOf?: Schema[];
+  oneOf?: Schema[];
+  allOf?: Schema[];
+  definitions?: Record<string, Schema>;
+  $defs?: Record<string, Schema>;
   additionalProperties?: unknown;
+}
+
+interface Manifest {
+  taskPlugins?: { optionsSchema?: string }[];
+  lifecyclePlugins?: { optionsSchema?: string }[];
 }
 
 interface RushJson {
@@ -36,21 +50,49 @@ function readJson<T>(path: string): T {
   return JSON.parse(readFileSync(path, 'utf8').replace(/^\s*\/\/.*$/gm, '')) as T;
 }
 
-/** The folders of every project that Rush may publish. */
+/** Drops `./` and a trailing slash, so that `./lib/` equals `lib`. */
+function plain(path: string): string {
+  return path.replace(/^\.\//, '').replace(/\/$/, '');
+}
+
+/**
+ * Every folder that holds a published package. It reads the disk and not
+ * rush.json, so that a package cannot skip the checks by not being there.
+ */
 export function publishedPackages(root: string): string[] {
-  return readJson<RushJson>(join(root, 'rush.json'))
-    .projects.filter((p) => p.shouldPublish || p.versionPolicyName)
-    .map((p) => p.projectFolder);
+  return PACKAGE_ROOTS.filter((parent) => existsSync(join(root, parent))).flatMap((parent) =>
+    readdirSync(join(root, parent))
+      .sort()
+      .map((name) => `${parent}/${name}`)
+      .filter((folder) => existsSync(join(root, folder, 'package.json')))
+  );
+}
+
+/** Returns one message for each package that Rush does not know how to publish. */
+export function checkRegistration(root: string): string[] {
+  const { projects } = readJson<RushJson>(join(root, 'rush.json'));
+  return publishedPackages(root).flatMap((folder) => {
+    const project = projects.find((p) => p.projectFolder === folder);
+    if (!project) return [`${folder}: is not a project in rush.json`];
+    return project.versionPolicyName ? [] : [`${folder}: has no versionPolicyName in rush.json`];
+  });
 }
 
 /** Options with no description, as dotted paths such as `rules.name`. */
 function undescribed(schema: Schema, path: string[] = []): string[] {
-  const nested = schema.items ? undescribed(schema.items, path) : [];
+  const parts = [
+    ...[schema.items ?? []].flat(),
+    ...(schema.anyOf ?? []),
+    ...(schema.oneOf ?? []),
+    ...(schema.allOf ?? []),
+    ...Object.values(schema.definitions ?? {}),
+    ...Object.values(schema.$defs ?? {}),
+  ];
   const own = Object.entries(schema.properties ?? {}).flatMap(([name, option]) => {
     const here = [...path, name];
-    return [...(option.description ? [] : [here.join('.')]), ...undescribed(option, here)];
+    return [...(option.description?.trim() ? [] : [here.join('.')]), ...undescribed(option, here)];
   });
-  return [...nested, ...own];
+  return [...parts.flatMap((part) => undescribed(part, path)), ...own];
 }
 
 /** Returns one message for each rule that the package in `folder` breaks. */
@@ -72,28 +114,62 @@ export function checkPackage(root: string, folder: string): string[] {
     if (pkg.scripts?.[script]) report(`package.json must not have the install script "${script}"`);
   }
   for (const field of DEPENDENCY_FIELDS) {
-    for (const dependency of Object.keys(pkg[field] ?? {})) {
-      if (TELEMETRY.test(dependency)) report(`${field} must not include telemetry: ${dependency}`);
+    for (const [dependency, version] of Object.entries(pkg[field] ?? {})) {
+      // An alias such as "npm:other@1.0.0" names the real package.
+      if (TELEMETRY.test(dependency) || TELEMETRY.test(version)) report(`${field} must not include telemetry: ${dependency}`);
     }
   }
 
   if (!pkg.files) report('package.json must list what npm packs in "files"');
-  for (const file of pkg.files ?? []) {
-    if (!ALLOWED_FILES.has(file.replace(/\/$/, ''))) report(`"files" must not include ${file}`);
+  // An entry that starts with "!" leaves files out, which is always fine.
+  const packed = (pkg.files ?? []).filter((file) => !file.startsWith('!'));
+  for (const file of packed) {
+    if (!ALLOWED_FILES.has(plain(file))) report(`"files" must not include ${file}`);
   }
-  for (const file of ['LICENSE', 'README.md']) {
+  // npm packs these whatever "files" says.
+  const entries = { main: pkg.main ? [pkg.main] : [], bin: [Object.values(pkg.bin ?? {})].flat() };
+  if (typeof pkg.bin === 'string') entries.bin = [pkg.bin];
+  for (const [field, paths] of Object.entries(entries)) {
+    for (const path of paths) {
+      if (!plain(path).startsWith('lib/')) report(`package.json ${field} must point into lib, not to ${path}`);
+    }
+  }
+  const required = isPlugin ? [...REQUIRED_FILES, 'heft-plugin.json'] : REQUIRED_FILES;
+  for (const file of required) {
     if (!existsSync(join(dir, file))) report(`${file} is missing`);
   }
+  if (existsSync(join(dir, 'binding.gyp'))) report('binding.gyp makes npm run a build on install');
+  if (!pkg.scripts?.test) report('package.json has no test script, so Rush would skip its tests');
 
   if (isPlugin) {
-    if (pkg.dependencies?.['@rushstack/heft'] || !pkg.peerDependencies?.['@rushstack/heft']) {
+    if (
+      pkg.dependencies?.['@rushstack/heft'] ||
+      pkg.optionalDependencies?.['@rushstack/heft'] ||
+      !pkg.peerDependencies?.['@rushstack/heft']
+    ) {
       report('@rushstack/heft must be a peer dependency, and not a dependency');
     }
-    const schemas = join(dir, 'src/schemas');
-    const files = existsSync(schemas) ? readdirSync(schemas).filter((f) => f.endsWith('.schema.json')) : [];
-    if (files.length === 0) report('src/schemas has no options schema');
-    for (const file of files) {
-      const schema = readJson<Schema>(join(schemas, file));
+    if (pkg.files) {
+      for (const file of ['lib', 'heft-plugin.json']) {
+        if (!packed.map(plain).includes(file)) report(`"files" must include ${file}`);
+      }
+    }
+
+    // Heft reads only the schemas that the manifest names. The build
+    // copies them from src to lib.
+    const path = join(dir, 'heft-plugin.json');
+    const manifest = existsSync(path) ? readJson<Manifest>(path) : {};
+    for (const plugin of [...(manifest.taskPlugins ?? []), ...(manifest.lifecyclePlugins ?? [])]) {
+      if (!plugin.optionsSchema) {
+        report('heft-plugin.json has a plugin with no optionsSchema');
+        continue;
+      }
+      const file = plain(plugin.optionsSchema).replace(/^lib\//, 'src/');
+      if (!existsSync(join(dir, file))) {
+        report(`heft-plugin.json names a schema that does not exist: ${file}`);
+        continue;
+      }
+      const schema = readJson<Schema>(join(dir, file));
       if (schema.additionalProperties !== false) report(`${file} must set additionalProperties to false`);
       for (const option of undescribed(schema)) report(`${file}: option ${option} has no description`);
     }
@@ -103,7 +179,10 @@ export function checkPackage(root: string, folder: string): string[] {
 
 if (import.meta.main) {
   const root = join(import.meta.dirname, '..');
-  const problems = publishedPackages(root).flatMap((folder) => checkPackage(root, folder));
+  const problems = [
+    ...checkRegistration(root),
+    ...publishedPackages(root).flatMap((folder) => checkPackage(root, folder)),
+  ];
   for (const problem of problems) console.error(problem);
   process.exitCode = problems.length > 0 ? 1 : 0;
 }

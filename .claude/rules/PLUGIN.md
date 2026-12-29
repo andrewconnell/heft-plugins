@@ -13,10 +13,11 @@ Packages that are not Heft plugins, in `packages/`, meet the rules that apply to
 
 ## Package
 
+- The folder is a project in `rush.json` with its own version policy **(checked)**
 - The package is `@andrewconnell/heft-<name>-plugin`, in `heft-plugins/<name>-plugin` **(checked)**
 - `package.json` has the same fields, in the same order, as the stylelint plugin's. Repository **(checked)**, homepage and issue links point to this repo
 - npm gets `lib/`, `heft-plugin.json`, `package.json`, `README.md`, `RUNBOOK.md` and `LICENSE`, and nothing else. **(checked)**
-- No telemetry, and no install scripts (`preinstall`, `install`, `postinstall`, `prepare`) **(checked)**
+- No telemetry, and no install scripts (`preinstall`, `install`, `postinstall`, `prepare`) **(checked)**. The check knows common telemetry packages by name, so review still looks for others
 - No network calls, unless that is the plugin's purpose and its README says so
 - `@rushstack/heft` is a peer dependency. **(checked)** SPFx supplies Heft and webpack, so a plugin never brings its own
 - Every other dependency has a reason in the pull request
@@ -39,6 +40,7 @@ Packages that are not Heft plugins, in `packages/`, meet the rules that apply to
 
 ## Proof
 
+- The package has a `test` script, because Rush skips a package without one **(checked)**
 - Unit tests cover what the plugin does with real files, not only that it registers a hook
 - An SPFx project in `test-projects/<name>` installs the packed plugin, and a script checks one build that must pass and one that must fail
 - Tests pass on every supported Node.js version, and on the oldest and newest supported SPFx versions

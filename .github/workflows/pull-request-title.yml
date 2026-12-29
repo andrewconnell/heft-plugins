@@ -1,7 +1,7 @@
 name: Pull request title
 
-# The title becomes the commit title on main when a pull request is
-# squash merged. This is its own workflow, so that editing a title does
+# The title becomes the commit title on main: agents pass it to the squash
+# merge (see .claude/CLAUDE.md). This is its own workflow, so that editing a title does
 # not run every other check again.
 
 defaults:
@@ -43,4 +43,4 @@ jobs:
         working-directory: common/autoinstallers/rush-commitlint
         env:
           TITLE: ${{ github.event.pull_request.title }}
-        run: printf '%s\n' "$TITLE" | node_modules/.bin/commitlint
+        run: printf '%s\n' "$TITLE" | node_modules/.bin/commitlint --config title.config.js

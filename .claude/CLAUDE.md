@@ -80,7 +80,8 @@ To add a plugin, copy the stylelint plugin's layout, add the project to `rush.js
 ### Checks
 
 - `pull-request.yml` builds and tests on Node.js 22 and 24, checks the plugin rules, and lints and audits the workflows. Its `checks` job sums them up
-- `pull-request-title.yml` checks the title with commitlint. The commit hook that `rush install` adds runs the same rules on each commit
+- `pull-request-title.yml` checks the title with commitlint. It does not accept GitHub's default `Revert "…"` title: use `revert: …`
+- A commit hook runs the same rules on each commit. Git reads hooks only from the main checkout, so run `rush install` there once. An install in a worktree does not turn the hook on
 - Pin every action to a full commit SHA with its version in a comment: `uses: actions/checkout@<sha> # v7.0.1`
 
 ### Working unattended

@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkPackage, publishedPackages } from './plugin-rules.mts';
+import { checkPackage, checkRegistration, publishedPackages } from './plugin-rules.mts';
 
 const ROOT = join(import.meta.dirname, '..');
 const FOLDER = 'heft-plugins/stylelint-plugin';
@@ -64,6 +64,24 @@ const broken: [name: string, change: (dir: string) => void, expected: RegExp][] 
     s.properties = { rules: { description: 'x', type: 'array', items: { properties: { name: { type: 'string' } } } } };
   }), /rules\.name.*description/],
   ['a schema that allows unknown options', editJson(SCHEMA, (s) => { delete s.additionalProperties; }), /additionalProperties/],
+  ['lib missing from the files list', editJson('package.json', (p) => { p.files = ['heft-plugin.json']; }), /"files" must include lib/],
+  ['the manifest missing from the files list', editJson('package.json', (p) => { p.files = ['lib/']; }), /"files" must include heft-plugin\.json/],
+  ['source packed through main', editJson('package.json', (p) => { p.main = 'src/index.ts'; }), /main/],
+  ['source packed through bin', editJson('package.json', (p) => { p.bin = { x: './src/cli.ts' }; }), /bin/],
+  ['no test script', editJson('package.json', (p) => { delete p.scripts.test; }), /test script/],
+  ['a native build', (dir) => writeFileSync(join(dir, 'binding.gyp'), '{}'), /binding\.gyp/],
+  ['telemetry behind an alias', editJson('package.json', (p) => { p.dependencies.usage = 'npm:applicationinsights@3.0.0'; }), /usage/],
+  ['Heft as an optional dependency', editJson('package.json', (p) => { p.optionalDependencies = { '@rushstack/heft': '1.4.3' }; }), /peer/],
+  ['a manifest without an options schema', editJson('heft-plugin.json', (m) => { delete m.taskPlugins[0].optionsSchema; }), /optionsSchema/],
+  ['a manifest that names a missing schema', editJson('heft-plugin.json', (m) => { m.taskPlugins[0].optionsSchema = './lib/schemas/nope.json'; }), /nope\.json/],
+  ['no manifest', (dir) => rmSync(join(dir, 'heft-plugin.json')), /heft-plugin\.json is missing/],
+  ['an option with a blank description', editJson(SCHEMA, (s) => { s.properties = { files: { description: ' ' } }; }), /files.*description/],
+  ['an undescribed option inside anyOf', editJson(SCHEMA, (s) => {
+    s.properties = { rule: { description: 'x', anyOf: [{ properties: { name: {} } }] } };
+  }), /rule\.name.*description/],
+  ['an undescribed option inside definitions', editJson(SCHEMA, (s) => {
+    s.definitions = { rule: { properties: { name: {} } } };
+  }), /name.*description/],
 ];
 
 for (const [name, change, expected] of broken) {
@@ -76,4 +94,36 @@ for (const [name, change, expected] of broken) {
 
 test('an unchanged copy has no problems', () => {
   assert.deepEqual(problemsAfter(() => {}), []);
+});
+
+test('accepts other ways to write the files list', () => {
+  const change = editJson('package.json', (p) => { p.files = ['./lib', '!lib/**/*.spec.*', 'heft-plugin.json']; });
+  assert.deepEqual(problemsAfter(change), []);
+});
+
+test('reports a package folder that Rush would not publish', () => {
+  const root = mkdtempSync(join(tmpdir(), 'plugin-rules-'));
+  try {
+    for (const name of ['good', 'no-policy', 'unregistered']) {
+      mkdirSync(join(root, 'heft-plugins', name), { recursive: true });
+      writeFileSync(join(root, 'heft-plugins', name, 'package.json'), '{}');
+    }
+    writeFileSync(join(root, 'rush.json'), JSON.stringify({
+      projects: [
+        { projectFolder: 'heft-plugins/good', versionPolicyName: 'good' },
+        { projectFolder: 'heft-plugins/no-policy' },
+      ],
+    }));
+    const problems = checkRegistration(root);
+    assert.equal(problems.length, 2, problems.join('\n'));
+    assert.match(problems[0]!, /no-policy.*versionPolicyName/);
+    assert.match(problems[1]!, /unregistered.*rush\.json/);
+    assert.equal(publishedPackages(root).length, 3);
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
+test('every package folder is registered with Rush', () => {
+  assert.deepEqual(checkRegistration(ROOT), []);
 });
