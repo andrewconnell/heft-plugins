@@ -1,0 +1,122 @@
+import { useEffect, useState } from "react";
+import { filterPlugins } from "../browser/search";
+import { pluginPath, SITE } from "../content/site";
+import type { PluginSummary } from "../content/types";
+import { Facts } from "./Facts";
+import { Icon } from "./Icon";
+import { Container, textLink } from "./primitives";
+
+function Card({ plugin }: { plugin: PluginSummary }) {
+  return (
+    <li className="relative flex flex-col rounded-2xl border border-border-subtle bg-card p-5 transition-colors hover:border-border-strong sm:p-6">
+      <p className="text-sm text-muted">{plugin.category.label}</p>
+      <h3 className="mt-1 text-lg font-semibold tracking-tight wrap-anywhere">
+        {/* the link covers the card, so all of it can be clicked */}
+        <a href={pluginPath(plugin.slug)} className="after:absolute after:inset-0 after:rounded-2xl">
+          {plugin.name.replace(/^@[^/]+\//, "")}
+        </a>
+      </h3>
+      <p className="mt-2 mb-5 leading-relaxed text-muted">{plugin.description}</p>
+      <Facts plugin={plugin} className="mt-auto" />
+    </li>
+  );
+}
+
+function Catalog({ plugins }: { plugins: PluginSummary[] }) {
+  // The first render matches the prerendered HTML, which knows no URL query.
+  const [filter, setFilter] = useState({ query: "", category: "" });
+  const categories = [...new Map(plugins.map(({ category }) => [category.id, category])).values()].sort((a, b) => a.label.localeCompare(b.label));
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const category = params.get("category") ?? "";
+    const known = plugins.some((plugin) => plugin.category.id === category);
+    setFilter({ query: params.get("q") ?? "", category: known ? category : "" });
+  }, [plugins]);
+
+  const change = (next: typeof filter): void => {
+    setFilter(next);
+    const params = new URLSearchParams(location.search);
+    for (const [name, value] of [["q", next.query.trim()], ["category", next.category]] as const) {
+      if (value) params.set(name, value);
+      else params.delete(name);
+    }
+    const search = params.toString();
+    history.replaceState(history.state, "", `${location.pathname}${search ? `?${search}` : ""}${location.hash}`);
+  };
+
+  const shown = filterPlugins(plugins, filter.query, filter.category);
+  return (
+    <>
+      <form role="search" className="needs-js mt-6 space-y-4" onSubmit={(event) => event.preventDefault()}>
+        <div className="relative">
+          <Icon name="search" className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted" />
+          <input
+            type="search"
+            aria-label="Search the plugins"
+            placeholder="Search the plugins"
+            value={filter.query}
+            onChange={(event) => change({ ...filter, query: event.target.value })}
+            className="h-12 w-full rounded-xl border border-border-strong bg-card pr-4 pl-12 text-base text-content placeholder:text-muted"
+          />
+        </div>
+        <div role="group" aria-label="Category" className="flex flex-wrap gap-2">
+          {[{ id: "", label: "All" }, ...categories].map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={filter.category === id}
+              onClick={() => change({ ...filter, category: id })}
+              className="min-h-10 rounded-full border border-border-strong bg-card px-4 text-sm font-medium text-content transition-colors hover:border-content/40 aria-pressed:border-transparent aria-pressed:bg-content aria-pressed:text-page"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </form>
+      <p role="status" className="mt-6 text-sm text-muted">
+        {shown.length === 1 ? "1 plugin" : `${shown.length} plugins`}
+      </p>
+      {shown.length > 0 ? (
+        <ul className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {shown.map((plugin) => (
+            <Card key={plugin.slug} plugin={plugin} />
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-3 leading-relaxed text-muted">
+          No plugin matches.{" "}
+          <button type="button" className={textLink} onClick={() => change({ query: "", category: "" })}>
+            Clear the search
+          </button>
+        </p>
+      )}
+    </>
+  );
+}
+
+export function Home({ plugins }: { plugins: PluginSummary[] }) {
+  return (
+    <Container>
+      <section className="max-w-3xl pt-14 pb-12 sm:pt-20">
+        <h1 className="text-4xl leading-[1.08] font-semibold tracking-[-0.03em] text-balance sm:text-6xl">{SITE.tagline}</h1>
+        <p className="mt-5 text-base leading-relaxed text-pretty text-muted sm:text-lg">{SITE.description}</p>
+      </section>
+      <section aria-labelledby="plugins">
+        <h2 id="plugins" className="text-2xl font-semibold tracking-tight">
+          Plugins
+        </h2>
+        {plugins.length > 0 ? (
+          <Catalog plugins={plugins} />
+        ) : (
+          <p className="mt-4 text-muted">
+            No plugin is published yet.{" "}
+            <a href={SITE.repoUrl} className={textLink}>
+              Follow the work on GitHub
+            </a>
+          </p>
+        )}
+      </section>
+    </Container>
+  );
+}

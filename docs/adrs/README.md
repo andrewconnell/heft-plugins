@@ -10,6 +10,7 @@ Architecture decisions for this repo. Use the [template](0000-adr-template.md) f
 | [0004](0004-one-package-and-version-per-plugin.md) | One npm package and one version per plugin | Accepted |
 | [0005](0005-agents-merge-everything-except-releases.md) | Agents merge every pull request except releases | Accepted |
 | [0006](0006-release-please-per-package.md) | release-please releases each package from commit titles | Accepted |
+| [0007](0007-site-generated-from-package-files.md) | The site is generated from the package files | Proposed |
 
 - Design: [`issue-006-20261228-plugin-rollout-design.md`](../superpowers/specs/issue-006-20261228-plugin-rollout-design.md)
 - ADR rules: [`.claude/rules/ADR.md`](../../.claude/rules/ADR.md)

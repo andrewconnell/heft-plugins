@@ -161,6 +161,46 @@ jobs:
       - name: 🧪  Run scripts/ tests
         run: node --test scripts/*.test.mts
 
+  # Every plugin's README becomes a page, so a change to a plugin can
+  # break the site too.
+  site:
+    name: Build and test the site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - name: Checkout repo codebase
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 🔧  Setup Node v24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.x'
+          package-manager-cache: false
+
+      - name: ⬇️  Install dependencies
+        run: |
+          npm ci
+          npx playwright install --with-deps --only-shell chromium
+
+      - name: 🧪  Check types and run unit tests
+        run: |
+          npm run typecheck
+          npm test
+
+      # does not ask npm, and includes plugins that are not released yet
+      - name: 🏗️  Build
+        env:
+          SITE_TEST: 'on'
+        run: npm run build
+
+      - name: 🧪  Test in a browser
+        run: npm run test:browser
+
   # Bump ACTIONLINT_VERSION and ACTIONLINT_SHA256 together, from the
   # release's actionlint_<version>_checksums.txt.
   workflows:
@@ -196,7 +236,7 @@ jobs:
   # jobs above never means changing the ruleset.
   checks:
     name: checks
-    needs: [build, affected, test-projects, template, rules, workflows]
+    needs: [build, affected, test-projects, template, rules, site, workflows]
     if: always()
     runs-on: ubuntu-latest
     steps:

@@ -60,7 +60,7 @@ interface ReleaseConfig {
   packages: Record<string, { component?: string }>;
 }
 
-function readJson<T>(path: string): T {
+export function readJson<T>(path: string): T {
   // Rush allows comment lines in its files.
   return JSON.parse(readFileSync(path, 'utf8').replace(/^\s*\/\/.*$/gm, '')) as T;
 }

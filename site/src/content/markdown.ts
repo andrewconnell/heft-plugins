@@ -1,0 +1,140 @@
+// Turns a README into plain data at build time. The browser then needs no
+// Markdown parser, and no HTML from a README ever reaches the page.
+import { Lexer, type Token, type Tokens } from "marked";
+import type { Block, Inline } from "./types.ts";
+
+const ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": "\u00a0" };
+
+function decode(text: string): string {
+  return text.replace(/&#?\w+;/g, (entity) => {
+    const character = ENTITIES[entity];
+    if (!character) throw new Error(`the site cannot show ${entity}. Write the character itself`);
+    return character;
+  });
+}
+
+const isComment = (html: string): boolean => html.replace(/<!--[\s\S]*?-->/g, "").trim() === "";
+
+/** The text of inline content, without its formatting. */
+export function plainText(content: Inline[]): string {
+  return content.map((part) => ("content" in part ? plainText(part.content) : "text" in part ? part.text : " ")).join("");
+}
+
+function resolveLink(href: string, base: string): string {
+  if (href.startsWith("#")) return href;
+  // on GitHub, a link that starts with / starts at the repo
+  const repo = /^.*\/blob\/[^/]+(?=\/)/.exec(base)?.[0] ?? "";
+  const url = new URL(/^\/(?!\/)/.test(href) ? repo + href : href, base);
+  if (!["https:", "http:", "mailto:"].includes(url.protocol)) throw new Error(`the site cannot link to ${href}`);
+  return url.href;
+}
+
+function inline(tokens: Token[], base: string): Inline[] {
+  const parts: Inline[] = [];
+  for (const token of tokens as Tokens.Generic[]) {
+    const children = (): Inline[] => inline(token.tokens ?? [], base);
+    switch (token.type) {
+      case "text":
+      case "escape":
+        parts.push({ type: "text", text: decode(token.text as string) });
+        break;
+      case "codespan":
+        parts.push({ type: "code", text: token.text as string });
+        break;
+      case "strong":
+      case "em":
+        parts.push({ type: token.type, content: children() });
+        break;
+      case "link":
+        // Markdown without footnotes reads one as a link
+        if ((token.text as string).startsWith("^")) throw new Error(`the site cannot show footnotes: ${token.raw}`);
+        parts.push({ type: "link", href: resolveLink(decode(token.href as string), base), content: children() });
+        break;
+      case "br":
+        parts.push({ type: "break" });
+        break;
+      case "html":
+        if (!isComment(token.raw)) throw new Error(`the site cannot show HTML: ${token.raw}`);
+        break;
+      default:
+        throw new Error(`the site cannot show Markdown of type ${token.type}: ${token.raw}`);
+    }
+  }
+  // "a &lt; b" and "y \| z" arrive in pieces
+  return parts.reduce<Inline[]>((joined, part) => {
+    const last = joined.at(-1);
+    if (part.type === "text" && last?.type === "text") last.text += part.text;
+    else joined.push(part);
+    return joined;
+  }, []);
+}
+
+const ALERT = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i;
+
+/**
+ * Parses the Markdown that a README may use. `base` is the URL that relative
+ * links start from. Throws on anything the site cannot show, so that a page
+ * never silently misses a part.
+ */
+export function parseMarkdown(markdown: string, base: string): Block[] {
+  const used = new Map<string, number>();
+  const lexer = new Lexer();
+  const idFor = (title: string): string => {
+    // the ids that GitHub gives, so that links within a README work
+    const id = title.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
+    let unique = id;
+    let count = used.get(id) ?? 0;
+    while (used.has(unique)) unique = `${id}-${++count}`;
+    used.set(id, count);
+    used.set(unique, used.get(unique) ?? 0);
+    return unique;
+  };
+
+  const blocks = (tokens: Token[]): Block[] =>
+    (tokens as Tokens.Generic[]).flatMap((token): Block[] => {
+      switch (token.type) {
+        case "space":
+        case "def":
+          return [];
+        case "heading": {
+          const content = inline(token.tokens ?? [], base);
+          return [{ type: "heading", depth: token.depth as number, id: idFor(plainText(content)), content }];
+        }
+        case "paragraph":
+        case "text":
+          return [{ type: "paragraph", content: inline(token.tokens ?? [token], base) }];
+        case "code":
+          return [{ type: "code", language: (token.lang as string | undefined) ?? "", value: token.text as string }];
+        case "list": {
+          const list = token as Tokens.List;
+          return [{ type: "list", ordered: list.ordered, ...(list.ordered ? { start: Number(list.start) } : {}), items: list.items.map((item) => blocks(item.tokens)) }];
+        }
+        case "table": {
+          const table = token as Tokens.Table;
+          return [
+            {
+              type: "table",
+              header: table.header.map((cell) => inline(cell.tokens, base)),
+              rows: table.rows.map((row) => row.map((cell) => inline(cell.tokens, base))),
+            },
+          ];
+        }
+        case "blockquote": {
+          const text = token.text as string;
+          const label = ALERT.exec(text)?.[1];
+          if (!label) return [{ type: "quote", blocks: blocks(token.tokens ?? []) }];
+          // the links that the rest of the document defines
+          const alert = new Lexer();
+          Object.assign(alert.tokens.links, lexer.tokens.links);
+          return [{ type: "quote", label: label[0]?.toUpperCase() + label.slice(1).toLowerCase(), blocks: blocks(alert.lex(text.replace(ALERT, ""))) }];
+        }
+        case "html":
+          if (isComment(token.raw)) return [];
+          throw new Error(`the site cannot show HTML: ${token.raw}`);
+        default:
+          throw new Error(`the site cannot show Markdown of type ${token.type}: ${token.raw}`);
+      }
+    });
+
+  return blocks(lexer.lex(markdown));
+}

@@ -1,0 +1,56 @@
+// The data that pages render. The build writes it as JSON into each page,
+// so everything here must survive JSON.stringify.
+
+export type Inline =
+  | { type: "text" | "code"; text: string }
+  | { type: "strong" | "em"; content: Inline[] }
+  | { type: "link"; href: string; content: Inline[] }
+  | { type: "break" };
+
+export type Block =
+  | { type: "heading"; depth: number; id: string; content: Inline[] }
+  | { type: "paragraph"; content: Inline[] }
+  | { type: "code"; language: string; value: string }
+  | { type: "list"; ordered: boolean; start?: number; items: Block[][] }
+  | { type: "table"; header: Inline[][]; rows: Inline[][][] }
+  | { type: "quote"; label?: string; blocks: Block[] };
+
+export interface Category {
+  id: string;
+  label: string;
+}
+
+/** What the home page shows and searches. */
+export interface PluginSummary {
+  /** The folder name without `-plugin`, and the page's path. */
+  slug: string;
+  name: string;
+  description: string;
+  category: Category;
+  keywords: string[];
+  version: string;
+  /** Downloads in the last month. Left out when npm did not answer. */
+  downloads?: number;
+  /** Such as "1.22 to 1.24". */
+  spfx: string;
+}
+
+export interface Section {
+  id: string;
+  title: string;
+  blocks: Block[];
+}
+
+export interface PluginPage extends PluginSummary {
+  install: string;
+  agentPrompt: string;
+  sourceUrl: string;
+  /** The README between its title and its first section. */
+  intro: Block[];
+  sections: Section[];
+}
+
+export type Page =
+  | { kind: "home"; plugins: PluginSummary[] }
+  | { kind: "plugin"; plugin: PluginPage }
+  | { kind: "not-found" };
