@@ -211,6 +211,15 @@ describe('WebpackConfigDumpPlugin', () => {
     );
   });
 
+  it('fails the webpack task, and names the option, when it can remove the old file and not write the new one', async () => {
+    await withWebpack(PROJECT, async ({ heft, accessor, build }) => {
+      // the old file is gone by now, so only the write can fail
+      accessor.hooks.onConfigure.tap('block', () => heft.write(FOLDER, 'a file'));
+      await expect(build()).rejects.toThrow(/^Could not write temp\/webpack\/config\/webpack\.dev\.json: .*"outputFolder" option/);
+      expect(heft.lines).toEqual([]);
+    });
+  });
+
   it('says once that there is no webpack task, and lets the build pass', async () => {
     await withFakeHeft(new WebpackConfigDumpPlugin(), undefined, {}, async (heft) => {
       await heft.run();

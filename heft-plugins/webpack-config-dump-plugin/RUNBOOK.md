@@ -73,18 +73,22 @@ Never commit the file, or paste it in an issue, a pull request or a chat, unless
 
    Check: the list has `DefinePlugin` and `ManifestPlugin`. If the project has more than one webpack config, the file is a list: add `[0]` before `.plugins`.
 
+   Text in brackets is normal. `[undefined]` is a setting without a value, `[Hook]` is an object that a plugin works with, and `[hidden]` is a value that can be a secret. "How to read the file" in `README.md` has the others.
+
 1. Run the project's production build, which is usually `npm run build`. Check: it passes, and `temp/webpack/config/webpack.json` exists.
+
+   `webpack.dev.json` from the earlier build is still there, because each kind of build replaces only its own file. Check a file's date before you rely on it.
+
 1. `git status`. Check: it does not list `temp`.
 1. Commit `package.json`, the lockfile and `config/heft.json`. Push, and open a pull request.
 
 ## Undo
 
-If the change is a commit of its own, revert it and install again. Otherwise:
-
-1. Remove the `webpack-config-dump` task from `config/heft.json`. Delete the file if you created it and nothing else is in it.
-1. `npm uninstall @andrewconnell/heft-webpack-config-dump-plugin`
-1. Delete `temp/webpack/config`.
-1. `npx heft build --clean`. Check: it passes, with no `[build:webpack-config-dump]` lines.
+1. Remove the change:
+   - If it is a commit of its own, revert the commit, and install again with the project's package manager (`npm install`)
+   - Otherwise, remove the `webpack-config-dump` task from `config/heft.json`, and run `npm uninstall @andrewconnell/heft-webpack-config-dump-plugin`. Delete `config/heft.json` if you created it and nothing else is in it. The packages in `package.json` stay in the order that npm gave them, which is harmless
+1. Delete `temp/webpack/config`, or the folder in `outputFolder`. Neither a revert nor `heft build --clean` does that.
+1. `npx heft build --clean`. Check: it passes, there are no `[build:webpack-config-dump]` lines, and the folder is not there again.
 
 ## Hand back
 

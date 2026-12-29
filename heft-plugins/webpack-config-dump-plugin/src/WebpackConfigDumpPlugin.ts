@@ -57,9 +57,10 @@ export default class WebpackConfigDumpPlugin implements IHeftTaskPlugin<IWebpack
         return undefined as never;
       });
 
-      // Runs after every onConfigure tap, which is where plugins and SPFx's
-      // own customization files change the config. The stage puts it after
-      // the other taps of this hook too.
+      // Runs after every onConfigure tap is done, which is where plugins and
+      // SPFx's own customization files change the config. The stage only
+      // starts this tap after the others of this hook: Heft does not wait
+      // for them, so a change that one makes after an await is not seen.
       webpack.hooks.onAfterConfigure.tapPromise({ name: PLUGIN_NAME, stage: Number.MAX_SAFE_INTEGER }, async (config) => {
         const text = toJson(config);
         await change(async () => {

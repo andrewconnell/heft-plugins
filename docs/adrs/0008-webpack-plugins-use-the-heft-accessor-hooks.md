@@ -36,7 +36,7 @@ About ten planned plugins read or change the webpack config of an SPFx project. 
 Option 1.
 
 - **Change the config in `onConfigure`,** at the default stage. The project's own patch and customization files then run later and have the last word. Change the object that the hook gives you: what a tap returns is ignored
-- **Read the final config in `onAfterConfigure`,** at stage `Number.MAX_SAFE_INTEGER`. Never change it there
+- **Read the final config in `onAfterConfigure`,** at stage `Number.MAX_SAFE_INTEGER`. Never change it there. The hook is an `AsyncParallelHook`: a stage decides when a tap starts, and no tap waits for another. A change that a tap makes there after an `await` is missed by the plugins that read the config
 - **Expect one config or a list of them.** When there is no config, neither hook runs
 - **Throw an error from the hook to fail the build.** It fails the `webpack` task. Do not report it with the plugin's own `logger.emitError`: Heft clears a task's messages when that task starts, which can be after the webpack task ran
 - **Do not expect the callback.** Heft never calls it when the phase has no webpack task. Say so in `run`, and let the build pass

@@ -1,45 +1,9 @@
 import { types } from 'node:util';
+import { createCleaner, HIDDEN, holdsValues, isSecretName } from './secrets.js';
 
-const HIDDEN: string = '[hidden]';
-
-// Names of settings and variables whose value is a secret.
-const SECRET_NAME: RegExp =
-  /pass(word|phrase|wd)|pwd|secret|token|credential|(api|access|account|private|shared|encryption|signing)[-_]?key|connection[-_]?string|authorization|cookie|certificate|^(auth|ca|cert|key|pass|pat|pfx|sas|sig)$/i;
-const SECRET_VARIABLE: RegExp = /(^|_)(auth|cert|key|pass|pat|pfx|pw|sas|sig)(_|$)/i;
-
-// The shell's current folder. Its name looks like "password".
-const NOT_SECRET: string[] = ['PWD', 'OLDPWD'];
-
-// Settings whose values end up in the bundle, or come from the
-// environment. Those are DefinePlugin's `definitions` and
-// EnvironmentPlugin's `defaultValues`.
-const VALUES: RegExp = /^(definitions|defaultValues|env|process\.env)$/;
-
-// Secrets that are part of a longer text.
-const SECRET_TEXT: [RegExp, string][] = [
-  [/-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*/g, HIDDEN],
-  // https://user:password@host
-  [/(\/\/)[^\s/?#@]+@/g, `$1${HIDDEN}@`],
-  [/\b(Bearer|Basic)\s+[\w.~+/=-]+/gi, `$1 ${HIDDEN}`],
-  // ?sig=…, AccountKey=… and "token": "…"
-  [
-    /((?:password|passwd|pwd|secret|token|(?:api|access|account|private)[-_]?key|\bsig)[\w-]*\\*["']?\s*[:=]\s*\\*["']?)[^\s&;,"'\\}]+/gi,
-    `$1${HIDDEN}`
-  ]
-];
-
-// A shorter value, such as "true", would hide ordinary text.
-const SHORTEST_SECRET: number = 6;
-
-/** The values of the variables that hold secrets, longest first. */
-function findSecrets(env: NodeJS.ProcessEnv): string[] {
-  const isSecret = (name: string): boolean =>
-    !NOT_SECRET.includes(name) && (SECRET_NAME.test(name) || SECRET_VARIABLE.test(name));
-  return Object.entries(env)
-    .filter(([name, value = '']) => value.length >= SHORTEST_SECRET && isSecret(name))
-    .flatMap(([, value = '']) => [value, JSON.stringify(value).slice(1, -1), encodeURIComponent(value)])
-    .sort((a, b) => b.length - a.length);
-}
+// Names that the project gives to its bundles and aliases. They say
+// nothing about the value, which is a path.
+const CHOSEN_NAMES: RegExp = /^\$(\[\d+\])?\.(entry|(.+\.)?resolve\.alias)$/;
 
 /** The name of a value's class, or undefined for a plain object. */
 function className(value: object): string | undefined {
@@ -50,24 +14,32 @@ function className(value: object): string | undefined {
   return typeof name === 'string' && name ? name : 'anonymous class';
 }
 
+/** Whether this is NODE_ENV with a value that everybody knows. */
+function isKnownMode(name: string, value: unknown): boolean {
+  return /(^|\.)NODE_ENV$/.test(name) && typeof value === 'string' && /^(["']?)(development|production)\1$/.test(value);
+}
+
+/** The setting that says what `value` is, in `{ key: 'Authorization', value: '…' }`. */
+function findLabel(properties: Record<string, PropertyDescriptor>): { setting: string; text: string } | undefined {
+  if (!Object.hasOwn(properties, 'value')) return undefined;
+  for (const setting of ['key', 'name']) {
+    const text: unknown = Object.hasOwn(properties, setting) ? properties[setting]?.value : undefined;
+    if (typeof text === 'string') return { setting, text };
+  }
+  return undefined;
+}
+
 /**
  * Returns a webpack config as JSON that a person can read. What JSON does
  * not have becomes text in square brackets. Values that can be secrets are
  * hidden: see README.md.
  */
 export function toJson(config: unknown, env: NodeJS.ProcessEnv = process.env): string {
-  const secrets = findSecrets(env);
+  const clean = createCleaner(env);
   // Every object that is reached through a hidden setting. The same object
   // can also be somewhere else, and there it is hidden too.
   const hiddenObjects = new Set<object>();
   let paths = new Map<object, string>();
-
-  const clean = (text: string): string => {
-    let result = text;
-    for (const secret of secrets) result = result.replaceAll(secret, HIDDEN);
-    for (const [pattern, replacement] of SECRET_TEXT) result = result.replace(pattern, replacement);
-    return result;
-  };
 
   const writeFunction = (value: object): string => {
     const name: unknown = Object.getOwnPropertyDescriptor(value, 'name')?.value;
@@ -75,10 +47,21 @@ export function toJson(config: unknown, env: NodeJS.ProcessEnv = process.env): s
     return typeof name === 'string' && name ? `[${kind} ${clean(name)}]` : `[${kind}]`;
   };
 
+  const writeRegExp = (value: RegExp): string => {
+    // A secret in a regular expression can have a \ before each sign.
+    const unescaped = String(value).replaceAll('\\', '');
+    return clean(unescaped) === unescaped ? String(value) : HIDDEN;
+  };
+
   const writeObject = (value: object, path: string, inInstance: boolean, hideHere: boolean): unknown => {
     const hide = hideHere || hiddenObjects.has(value);
-    if (types.isRegExp(value)) return hide ? HIDDEN : clean(String(value));
-    if (types.isDate(value)) return Number.isNaN(value.getTime()) ? '[Date invalid]' : `[Date ${value.toISOString()}]`;
+    if (types.isRegExp(value)) return hide ? HIDDEN : writeRegExp(value);
+    if (types.isDate(value)) {
+      if (hide) return HIDDEN;
+      return Number.isNaN(value.getTime()) ? '[Date invalid]' : `[Date ${value.toISOString()}]`;
+    }
+    // new String('…') would become one setting for each letter
+    if (types.isBoxedPrimitive(value)) return write(value.valueOf(), path, inInstance, hide);
     const name = className(value);
     if (ArrayBuffer.isView(value)) return `[${name}, ${value.byteLength} bytes]`;
 
@@ -97,29 +80,46 @@ export function toJson(config: unknown, env: NodeJS.ProcessEnv = process.env): s
     const inside = inInstance || isInstance;
     const writeList = (items: unknown[], at: string): unknown[] =>
       items.map((item, index) => write(item, `${at}[${index}]`, inside, hide));
-    if (isList) return value.length === 0 ? [] : writeList(value, path);
+    if (isList) return writeList(value, path);
     if (types.isSet(value)) return { $class: 'Set', values: writeList([...value], `${path}.values`) };
 
     // Without a prototype, so that a key can have any name.
     const result = Object.create(null) as Record<string, unknown>;
-    const add = (key: string, item: unknown): void => {
-      const text = clean(key);
+    const add = (key: string, item: unknown, hideItem: boolean): void => {
+      const base = clean(key);
+      let text = base;
+      for (let count = 2; text in result; count++) text = `${base} #${count}`;
       const at = /^[\w$]+$/.test(text) ? `${path}.${text}` : `${path}[${JSON.stringify(text)}]`;
-      result[text] = write(item, at, inside, hide || SECRET_NAME.test(key) || VALUES.test(key));
+      result[text] = write(item, at, inside, hideItem);
     };
+
+    const isHidden = (key: string, item: unknown): boolean => (hide || holdsValues(key) || isSecretName(key)) && !isKnownMode(key, item);
     if (types.isMap(value)) {
+      const entries = [...value];
       result['$class'] = 'Map';
-      [...value].forEach(([key, item], index) => {
-        const label = typeof key === 'string' ? key : `#${index} ${String(write(key, `${path}#${index}`, true, hide))}`;
-        add(label, item);
-      });
+      if (entries.every(([key]) => typeof key === 'string')) {
+        for (const [key, item] of entries as [string, unknown][]) add(key, item, isHidden(key, item));
+      } else {
+        result['entries'] = entries.map(([key, item], index) => {
+          const at = `${path}.entries[${index}]`;
+          const hideItem = hide || (typeof key === 'string' && isHidden(key, item));
+          return [write(key, `${at}[0]`, true, hide), write(item, `${at}[1]`, inside, hideItem)];
+        });
+      }
       return result;
     }
+
     if (isInstance) result['$class'] = clean(name);
-    for (const [key, property] of Object.entries(Object.getOwnPropertyDescriptors(value))) {
+    const properties = Object.getOwnPropertyDescriptors(value) as Record<string, PropertyDescriptor>;
+    const label = findLabel(properties);
+    const hasChosenNames = CHOSEN_NAMES.test(path);
+    for (const [key, property] of Object.entries(properties)) {
       if (!property.enumerable) continue;
-      if (property.get || property.set) result[clean(key)] = '[getter]';
-      else add(key, property.value);
+      const item: unknown = property.value;
+      if (property.get || property.set) add(key, '[getter]', false);
+      else if (hasChosenNames || key === label?.setting) add(key, item, hide);
+      else if (label && key === 'value') add(key, item, hide || isSecretName(label.text));
+      else add(key, item, isHidden(key, item));
     }
     return result;
   };
@@ -129,10 +129,13 @@ export function toJson(config: unknown, env: NodeJS.ProcessEnv = process.env): s
       case 'string':
         return hide ? HIDDEN : clean(value);
       case 'number':
-        if (hide) return HIDDEN;
-        return Number.isFinite(value) ? value : `[${value}]`;
-      case 'bigint':
-        return hide ? HIDDEN : `[BigInt ${value}]`;
+      case 'bigint': {
+        // A variable that holds a secret can become a number.
+        const text = String(value);
+        if (hide || clean(text) !== text) return HIDDEN;
+        if (typeof value === 'bigint') return `[BigInt ${text}]`;
+        return Number.isFinite(value) ? value : `[${text}]`;
+      }
       case 'symbol':
         return hide ? HIDDEN : `[${clean(String(value))}]`;
       case 'undefined':
