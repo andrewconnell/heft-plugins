@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Plugin Overview
 
-**Package:** `@voitanos/heft-stylelint-plugin`
+**Package:** `@andrewconnell/heft-stylelint-plugin`
 **Purpose:** A Heft plugin that integrates Stylelint into the Heft build system for linting CSS, SCSS, and Sass files.
 
 This plugin runs Stylelint during the Heft build process, reporting style violations as warnings in the build output.
@@ -63,7 +63,7 @@ Heft Build → Run Hook (MIN_SAFE_INTEGER stage) → StylelintPlugin
 ## Project Structure
 
 ```
-heft-stylelint-plugin/
+stylelint-plugin/
 ├── src/
 │   ├── index.ts                    # Plugin entry point
 │   ├── StylelintPlugin.ts          # Main implementation

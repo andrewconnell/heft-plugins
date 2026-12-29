@@ -34,7 +34,7 @@ export default class StylelintPlugin implements IHeftTaskPlugin<IStylelintPlugin
       }
       // Resolve the plugin's package directory to use as configBasedir
       // This allows stylelint to find configs/plugins bundled with the plugin
-      const pluginPackageDir = path.dirname(require.resolve('@voitanos/heft-stylelint-plugin/package.json'));
+      const pluginPackageDir = path.dirname(require.resolve('@andrewconnell/heft-stylelint-plugin/package.json'));
       const result = await stylelint.lint({
         files: 'src/**/*.scss',
         configFile: path.join(heftConfiguration.buildFolderPath, '.stylelintrc'),
