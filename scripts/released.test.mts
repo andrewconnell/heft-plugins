@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isTrusted, makeCandidate, releasedTags, waitUntil } from './first-publish.mts';
@@ -68,17 +69,90 @@ test('makes a release candidate, and only from the right package', () => {
   }
 });
 
-test('waits until npm shows a package, also when npm fails in between', async () => {
-  const answers = [false, new Error('npm answered 503'), true];
-  const check = async (): Promise<boolean> => {
-    const answer = answers.shift();
-    if (answer instanceof Error) throw answer;
-    return answer ?? false;
-  };
-  assert.equal(await waitUntil(check, 1000, 1), true);
+test('waits until a check is true', async () => {
+  const answers = [false, false, true];
+  assert.equal(await waitUntil(async () => answers.shift() ?? false, 1000, 1), true);
   assert.deepEqual(answers, []);
 });
 
-test('stops waiting for a package that npm never shows', async () => {
+test('stops waiting when time runs out', async () => {
   assert.equal(await waitUntil(async () => false, 20, 1), false);
+});
+
+/** Runs the script with a fake npm, gh and registry. Nothing leaves the machine. */
+function firstPublish(failing = ''): { status: number | null; output: string; calls: string[] } {
+  const root = mkdtempSync(join(tmpdir(), 'first-publish-test-'));
+  try {
+    const bin = join(root, 'bin');
+    const log = join(root, 'calls');
+    mkdirSync(bin);
+    mkdirSync(join(root, 'scripts'));
+    for (const file of ['first-publish.mts', 'released.mts']) cpSync(join(import.meta.dirname, file), join(root, 'scripts', file));
+    writeFileSync(log, '');
+    const names = ['a', 'b'];
+    writeFileSync(
+      join(root, 'release-please-config.json'),
+      JSON.stringify({ packages: Object.fromEntries(names.map((n) => [`heft-plugins/${n}-plugin`, { component: `heft-${n}-plugin` }])) })
+    );
+    writeFileSync(join(root, '.release-please-manifest.json'), JSON.stringify(Object.fromEntries(names.map((n) => [`heft-plugins/${n}-plugin`, '0.1.0']))));
+
+    const fake = (name: string, code: string): void => writeFileSync(join(bin, name), `#!${process.execPath}\n${code}`, { mode: 0o755 });
+    fake('npm', `
+      const args = process.argv.slice(2);
+      if (args[0] === '--version') { console.log('11.21.3'); process.exit(); }
+      const target = args[0] === 'trust' ? args[2] : JSON.parse(require('fs').readFileSync(args[1] + '/package.json', 'utf8')).name;
+      require('fs').appendFileSync(${JSON.stringify(log)}, args[0] + ' ' + target + '\\n');
+      process.exit(args[0] + ' ' + target === ${JSON.stringify(failing)} ? 1 : 0);`);
+    fake('gh', `
+      const fs = require('fs'), args = process.argv.slice(2);
+      if (args[0] === 'run') {
+        const dir = args[args.indexOf('--dir') + 1], tag = args[args.indexOf('--name') + 1];
+        fs.mkdirSync(dir + '/package');
+        fs.writeFileSync(dir + '/package/package.json', JSON.stringify({ name: '@andrewconnell/' + tag.replace('-v0.1.0', ''), version: '0.1.0' }));
+        require('child_process').execFileSync('tar', ['-czf', dir + '/p.tgz', '-C', dir, 'package']);
+      } else if (args[1].includes('artifacts')) {
+        console.log(JSON.stringify({ artifacts: [{ expired: false, workflow_run: { id: 1, head_branch: 'main', head_repository_id: 1, repository_id: 1 } }] }));
+      } else console.log(JSON.stringify({ path: '.github/workflows/release.yml', event: 'push' }));`);
+    // npm has no package until its publish worked
+    const preload = join(root, 'fetch.mjs');
+    writeFileSync(preload, `
+      import { readFileSync } from 'node:fs';
+      globalThis.fetch = async (url) => {
+        const name = decodeURIComponent(String(url).split('.org/')[1]);
+        const shown = readFileSync(${JSON.stringify(log)}, 'utf8').includes('publish ' + name);
+        return { status: shown ? 200 : 404 };
+      };`);
+    const result = spawnSync(process.execPath, ['--import', preload, join(root, 'scripts/first-publish.mts'), '--yes'], {
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+      timeout: 20_000,
+    });
+    return { status: result.status, output: result.stdout + result.stderr, calls: readFileSync(log, 'utf8').trim().split('\n') };
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+}
+
+test('publishes each package, waits, and then says what to do', () => {
+  const { status, output, calls } = firstPublish();
+  assert.equal(status, 0, output);
+  assert.deepEqual(calls, ['a', 'b'].flatMap((n) => [`publish @andrewconnell/heft-${n}-plugin`, `trust @andrewconnell/heft-${n}-plugin`]));
+  assert.match(output, /npm shows @andrewconnell\/heft-a-plugin[\s\S]*Now, run the failed publish jobs/);
+});
+
+test('goes on after a package without a trusted publisher', () => {
+  const { status, output, calls } = firstPublish('trust @andrewconnell/heft-a-plugin');
+  assert.equal(status, 1);
+  assert.ok(calls.includes('trust @andrewconnell/heft-b-plugin'));
+  assert.match(output, /npm shows @andrewconnell\/heft-a-plugin/);
+  assert.match(output, /heft-a-plugin has no trusted publisher[\s\S]*npm trust github @andrewconnell\/heft-a-plugin/);
+  assert.match(output, /After that, run the failed publish jobs/);
+});
+
+test('goes on after a package that npm refuses', () => {
+  const { status, output, calls } = firstPublish('publish @andrewconnell/heft-a-plugin');
+  assert.equal(status, 1);
+  assert.ok(!calls.includes('trust @andrewconnell/heft-a-plugin'));
+  assert.ok(calls.includes('trust @andrewconnell/heft-b-plugin'));
+  assert.match(output, /heft-a-plugin is not published/);
 });

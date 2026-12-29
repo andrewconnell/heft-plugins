@@ -76,7 +76,7 @@ function npm(args: string[]): void {
 }
 
 async function isOnNpm(name: string): Promise<boolean> {
-  const response = await fetch(`https://registry.npmjs.org/${name.replace('/', '%2f')}`);
+  const response = await fetch(`https://registry.npmjs.org/${name.replace('/', '%2f')}`, { signal: AbortSignal.timeout(10_000) });
   if (response.status !== 200 && response.status !== 404) {
     throw new Error(`npm answered ${response.status} for ${name}`);
   }
@@ -87,8 +87,7 @@ async function isOnNpm(name: string): Promise<boolean> {
 export async function waitUntil(check: () => Promise<boolean>, timeout: number, interval: number): Promise<boolean> {
   const end = Date.now() + timeout;
   for (;;) {
-    // an error from npm is no answer, so ask again
-    if (await check().catch(() => false)) return true;
+    if (await check()) return true;
     if (Date.now() + interval > end) return false;
     await sleep(interval);
   }
@@ -136,40 +135,63 @@ async function main(): Promise<void> {
     throw new Error('This needs npm 11.15.0 or later: npm install -g npm@latest');
   }
 
+  const published: string[] = [];
+  const problems: string[] = [];
   for (const release of pending) {
-    const dir = download(release);
-    const candidate = makeCandidate(dir, release);
-    console.log(`${release.name}@${candidate}: ${dir}`);
-    if (!yes) continue;
-    npm(['publish', dir, '--ignore-scripts', '--access', 'public', '--tag', 'next']);
+    // one package that fails must not stop the others
+    try {
+      const dir = download(release);
+      const candidate = makeCandidate(dir, release);
+      console.log(`${release.name}@${candidate}: ${dir}`);
+      if (!yes) continue;
+      npm(['publish', dir, '--ignore-scripts', '--access', 'public', '--tag', 'next']);
+    } catch (error) {
+      problems.push(`${release.name} is not published: ${(error as Error).message}`);
+      continue;
+    }
+    published.push(release.name);
     const trust = ['trust', 'github', release.name, '--repo', REPO, '--file', 'release.yml', '--env', 'npm-publish', '--allow-publish'];
     try {
       npm([...trust, '--yes']);
-    } catch (error) {
-      // The next run would skip this package, because npm has it now.
-      console.error(`${release.name} is on npm without a trusted publisher. Add it by hand:\n  npm ${trust.join(' ')}`);
-      throw error;
+    } catch {
+      // this script skips the package once npm shows it
+      problems.push(`${release.name} has no trusted publisher. Add it before you run its publish job again:\n  npm ${trust.join(' ')}`);
     }
   }
-  if (!yes) {
-    console.log('Nothing was published. Run this again with --yes to do it.');
-    return;
+
+  if (published.length > 0) {
+    // npm shows a new package only after some minutes. Until then the
+    // publish job fails, because it does not find the package.
+    console.log(
+      'Waiting until npm shows each package, which can take some minutes. If you stop here, wait until ' +
+        '`npm view <package> version` answers before you run the publish jobs again.'
+    );
+    await Promise.all(
+      published.map(async (name) => {
+        let last = '';
+        const check = async (): Promise<boolean> => {
+          last = '';
+          return isOnNpm(name).catch((error: Error) => {
+            last = ` (${error.message})`;
+            return false;
+          });
+        };
+        if (await waitUntil(check, WAIT, 10_000)) console.log(`npm shows ${name}`);
+        else problems.push(`npm does not show ${name} yet${last}. Wait until \`npm view ${name} version\` answers.`);
+      })
+    );
   }
 
-  // npm shows a new package only after some minutes. Until then the
-  // publish job fails, because it does not find the package.
-  console.log('Waiting until npm shows each package. This can take some minutes. Nothing is lost if you stop here.');
-  const hidden: string[] = [];
-  await Promise.all(
-    pending.map(async ({ name }) => {
-      if (await waitUntil(() => isOnNpm(name), WAIT, 10_000)) console.log(`npm shows ${name}`);
-      else hidden.push(name);
-    })
-  );
-  if (hidden.length > 0) {
-    console.log(`npm does not show ${hidden.join(', ')} yet. Wait until \`npm view <package> version\` answers.`);
+  for (const problem of problems) console.error(`\n${problem}`);
+  if (problems.length > 0) process.exitCode = 1;
+  if (published.length > 0) {
+    console.log(
+      `\n${problems.length > 0 ? 'After that' : 'Now'}, run the failed publish jobs again, within 2 days: ` +
+        '"Re-run failed jobs" on each release\'s workflow run.'
+    );
+  } else if (!yes) {
+    console.log('Nothing was published. Run this again with --yes to do it.');
   }
-  console.log(`${hidden.length > 0 ? 'Then' : 'Now'} run the failed publish jobs again, within 2 days: "Re-run failed jobs" on each release's workflow run.`);
 }
 
 if (import.meta.main) await main();

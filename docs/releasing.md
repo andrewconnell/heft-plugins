@@ -47,7 +47,8 @@ Run the **Release** workflow by hand and leave the tag empty, or run `node scrip
 
 ## When it fails
 
-- **The publish job says that a package is not on npm yet, after `first-publish.mts --yes` worked.** npm is still processing it. Wait until `npm view <package> version` answers, and select **Re-run failed jobs** again. Do not run the script again.
+- **The publish job says that a package is not on npm yet, after `first-publish.mts --yes` worked.** npm is still processing it. Wait until `npm view <package> version` answers, and select **Re-run failed jobs** again.
+- **`first-publish.mts --yes` lists a problem with one package.** The other packages are done. Fix the problem, wait until `npm view` answers for the packages that it did publish, and run the script again if a package is not published. It skips every package that npm shows.
 - **Use "Re-run failed jobs", not "Re-run all jobs".** On a full run, release-please finds the tags already there and reports nothing to publish. The run is green and npm has nothing.
 - **A release is tagged but not on npm, and there is no failed publish job to run again.** This includes a failed **Tag merged releases** job: running that one again finds the tag and publishes nothing. Run the **Release** workflow by hand from `main`, with the tag, such as `heft-stylelint-plugin-v0.1.0`. It does nothing if npm already has that version, and fails if npm has a newer one.
 - **The App token step fails.** The release-please GitHub App needs **Contents** and **Pull requests** read and write on this repo. Its client ID is the variable `CI_RELEASE_PLEASE_APP_CLIENT_ID`, and its key is the secret `CI_RELEASE_PLEASE_APP_PRIVATE_KEY`.
