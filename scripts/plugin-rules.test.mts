@@ -59,6 +59,11 @@ const broken: [name: string, change: (dir: string) => void, expected: RegExp][] 
   ['source in the package', editJson('package.json', (p) => { p.files.push('src/'); }), /src\//],
   ['no license file', (dir) => rmSync(join(dir, 'LICENSE')), /LICENSE/],
   ['another copyright holder', (dir) => writeFileSync(join(dir, 'LICENSE'), 'MIT License\n\nCopyright (c) Someone Else\n'), /LICENSE.*Andrew Connell/],
+  ['a README that is not finished', (dir) => writeFileSync(join(dir, 'README.md'), '# X\n\nTODO: write this\n'), /README\.md still says TODO/],
+  ['snippets that differ', (dir) => {
+    writeFileSync(join(dir, 'README.md'), '```json\n{ "a": 1 }\n```\n');
+    writeFileSync(join(dir, 'RUNBOOK.md'), '1. x\n\n   ```json\n   { "a": 2 }\n   ```\n');
+  }, /snippets.*differ/],
   ['no README', (dir) => rmSync(join(dir, 'README.md')), /README\.md/],
   ['an option without a description', editJson(SCHEMA, (s) => { s.properties = { files: { type: 'array' } }; }), /files.*description/],
   ['an option nested in a list without a description', editJson(SCHEMA, (s) => {

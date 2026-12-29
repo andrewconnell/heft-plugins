@@ -1,0 +1,60 @@
+# @andrewconnell/heft-{{name}}-plugin
+
+{{description}}
+
+TODO: one or two sentences on the problem this solves in a SharePoint Framework (SPFx) project. The plugin collects no data.
+
+## Install
+
+```bash
+npm install --save-dev @andrewconnell/heft-{{name}}-plugin
+```
+
+## Configure
+
+Add the task to `config/heft.json`. A new SPFx project does not have this file, so create it:
+
+```json
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+  "phasesByName": {
+    "build": {
+      "tasksByName": {
+        "{{name}}": {
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-{{name}}-plugin",
+            "options": {
+              "forbidden": "FIXME"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+If the file exists, add only the `{{name}}` task to `phasesByName.build.tasksByName`.
+
+## Options
+
+| Option | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `files` | `string[]` | `["src/**/*.ts", "src/**/*.tsx"]` | Globs of the files to check, relative to the project folder |
+| `forbidden` | `string` | none | Text that must not appear in the files. Without it, the plugin does nothing |
+
+An option with the wrong name or type fails the build.
+
+## Examples
+
+TODO: one or two setups that people will copy.
+
+## Troubleshooting
+
+TODO: each message that the plugin can print, what it means, and what to do.
+
+## Supported versions
+
+- SPFx 1.22 to 1.24
+- Node.js 22.22.2 or later, and 24.15.0 or later. SPFx 1.22 supports Node.js 22 only
