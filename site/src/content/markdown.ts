@@ -72,7 +72,7 @@ function inline(tokens: Token[], base: string): Inline[] {
 const isRelative = (href: string): boolean => !/^(#|[a-z][a-z\d+.-]*:)/i.test(href);
 
 /** Code of any kind, or what comes before a link's address and the address. */
-const CODE_OR_LINK = /(?<code>(?<ticks>`+)(?!`)[\s\S]*?(?<!`)\k<ticks>(?!`))|(?<before>\]\(|^ *\[[^\]]+\]: *)(?<href>[^\s()<>]+)/gm;
+const CODE_OR_LINK = /(?<code>(?<ticks>`+)(?!`)[\s\S]*?(?<!`)\k<ticks>(?!`))|(?<before>\]\(|^ *\[[^\]]+\]: *)(?<href>[^\s()<>\\]+)/gm;
 
 /**
  * The same Markdown, with links that work away from its folder. Links

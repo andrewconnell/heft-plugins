@@ -119,6 +119,7 @@ describe("absoluteLinks", () => {
     ['[a](b.md "x [y]")', '[a](https://github.com/o/r/blob/main/heft-plugins/x/b.md "x [y]")'],
     ["| a |\n| --- |\n| [a\\|b](c.md) |", "| a |\n| --- |\n| [a\\|b](https://github.com/o/r/blob/main/heft-plugins/x/c.md) |"],
     ["> [a\n> b](c.md)", "> [a\n> b](https://github.com/o/r/blob/main/heft-plugins/x/c.md)"],
+    ["[a](foo\\_bar(1).md)", "[a](https://github.com/o/r/blob/main/heft-plugins/x/foo\\_bar(1).md)"],
     ["`[a](b.md)` and [a](b.md)", "`[a](b.md)` and [a](https://github.com/o/r/blob/main/heft-plugins/x/b.md)"],
     ["````md\n```\n[a](b.md)\n```\n````\n\n[a](b.md)", "````md\n```\n[a](b.md)\n```\n````\n\n[a](https://github.com/o/r/blob/main/heft-plugins/x/b.md)"],
   ])("makes %j absolute", (before, after) => {
