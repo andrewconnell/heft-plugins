@@ -137,6 +137,11 @@ async function main(): Promise<void> {
 
   const published: string[] = [];
   const problems: string[] = [];
+  // at once, because someone may stop the script while it waits
+  const report = (problem: string): void => {
+    problems.push(problem);
+    console.error(`\n${problem}\n`);
+  };
   for (const release of pending) {
     // one package that fails must not stop the others
     try {
@@ -146,7 +151,7 @@ async function main(): Promise<void> {
       if (!yes) continue;
       npm(['publish', dir, '--ignore-scripts', '--access', 'public', '--tag', 'next']);
     } catch (error) {
-      problems.push(`${release.name} is not published: ${(error as Error).message}`);
+      report(`${release.name} is not published: ${(error as Error).message}\nFix this, and run this script again.`);
       continue;
     }
     published.push(release.name);
@@ -155,7 +160,7 @@ async function main(): Promise<void> {
       npm([...trust, '--yes']);
     } catch {
       // this script skips the package once npm shows it
-      problems.push(`${release.name} has no trusted publisher. Add it before you run its publish job again:\n  npm ${trust.join(' ')}`);
+      report(`${release.name} has no trusted publisher. Add it before you run its publish job again:\n  npm ${trust.join(' ')}`);
     }
   }
 
@@ -177,19 +182,21 @@ async function main(): Promise<void> {
           });
         };
         if (await waitUntil(check, WAIT, 10_000)) console.log(`npm shows ${name}`);
-        else problems.push(`npm does not show ${name} yet${last}. Wait until \`npm view ${name} version\` answers.`);
+        else report(`npm does not show ${name} yet${last}. Wait until \`npm view ${name} version\` answers.`);
       })
     );
   }
 
-  for (const problem of problems) console.error(`\n${problem}`);
-  if (problems.length > 0) process.exitCode = 1;
+  if (problems.length > 0) {
+    process.exitCode = 1;
+    console.error(`\nFix first:\n\n${problems.join('\n\n')}`);
+  }
   if (published.length > 0) {
     console.log(
       `\n${problems.length > 0 ? 'After that' : 'Now'}, run the failed publish jobs again, within 2 days: ` +
         '"Re-run failed jobs" on each release\'s workflow run.'
     );
-  } else if (!yes) {
+  } else if (!yes && problems.length === 0) {
     console.log('Nothing was published. Run this again with --yes to do it.');
   }
 }

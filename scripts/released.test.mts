@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, cpSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isTrusted, makeCandidate, releasedTags, waitUntil } from './first-publish.mts';
@@ -80,7 +80,7 @@ test('stops waiting when time runs out', async () => {
 });
 
 /** Runs the script with a fake npm, gh and registry. Nothing leaves the machine. */
-function firstPublish(failing = ''): { status: number | null; output: string; calls: string[] } {
+function firstPublish(failing = ''): { status: number | null; output: string; calls: string[]; errorsBeforeWait: string } {
   const root = mkdtempSync(join(tmpdir(), 'first-publish-test-'));
   try {
     const bin = join(root, 'bin');
@@ -122,12 +122,20 @@ function firstPublish(failing = ''): { status: number | null; output: string; ca
         const shown = readFileSync(${JSON.stringify(log)}, 'utf8').includes('publish ' + name);
         return { status: shown ? 200 : 404 };
       };`);
+    const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: root };
+    // never go on with the real npm
+    assert.equal(spawnSync('npm', ['--version'], { encoding: 'utf8', env }).stdout.trim(), '11.21.3');
+    // one stream, so that the order is the order on a terminal
+    const both = join(root, 'output');
+    const fd = openSync(both, 'w');
     const result = spawnSync(process.execPath, ['--import', preload, join(root, 'scripts/first-publish.mts'), '--yes'], {
-      encoding: 'utf8',
-      env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+      stdio: ['ignore', fd, fd],
+      env,
       timeout: 20_000,
     });
-    return { status: result.status, output: result.stdout + result.stderr, calls: readFileSync(log, 'utf8').trim().split('\n') };
+    closeSync(fd);
+    const output = readFileSync(both, 'utf8');
+    return { status: result.status, output, errorsBeforeWait: output.split('Waiting until')[0] ?? '', calls: readFileSync(log, 'utf8').trim().split('\n') };
   } finally {
     rmSync(root, { recursive: true });
   }
@@ -141,12 +149,14 @@ test('publishes each package, waits, and then says what to do', () => {
 });
 
 test('goes on after a package without a trusted publisher', () => {
-  const { status, output, calls } = firstPublish('trust @andrewconnell/heft-a-plugin');
+  const { status, output, calls, errorsBeforeWait } = firstPublish('trust @andrewconnell/heft-a-plugin');
   assert.equal(status, 1);
   assert.ok(calls.includes('trust @andrewconnell/heft-b-plugin'));
   assert.match(output, /npm shows @andrewconnell\/heft-a-plugin/);
   assert.match(output, /heft-a-plugin has no trusted publisher[\s\S]*npm trust github @andrewconnell\/heft-a-plugin/);
   assert.match(output, /After that, run the failed publish jobs/);
+  // someone may stop the script while it waits
+  assert.ok(errorsBeforeWait.includes('npm trust github @andrewconnell/heft-a-plugin'));
 });
 
 test('goes on after a package that npm refuses', () => {
@@ -154,5 +164,5 @@ test('goes on after a package that npm refuses', () => {
   assert.equal(status, 1);
   assert.ok(!calls.includes('trust @andrewconnell/heft-a-plugin'));
   assert.ok(calls.includes('trust @andrewconnell/heft-b-plugin'));
-  assert.match(output, /heft-a-plugin is not published/);
+  assert.match(output, /heft-a-plugin is not published[\s\S]*run this script again/);
 });
