@@ -102,6 +102,13 @@ test('accepts other ways to write the files list', () => {
   assert.deepEqual(problemsAfter(change), []);
 });
 
+for (const years of ['', '2026 ', '2025-2026 ']) {
+  test(`accepts a license with the years "${years.trim()}"`, () => {
+    const license = `MIT License\n\nCopyright (c) ${years}Andrew Connell\n`;
+    assert.deepEqual(problemsAfter((dir) => writeFileSync(join(dir, 'LICENSE'), license)), []);
+  });
+}
+
 test('reports a package folder that Rush would not publish', () => {
   const root = mkdtempSync(join(tmpdir(), 'plugin-rules-'));
   try {
