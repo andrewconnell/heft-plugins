@@ -11,7 +11,7 @@ on:
 
 env:
   VERSION_NODE: '22'
-  VERSION_RUSH: '5.162.0'
+  VERSION_RUSH: '5.183.0'
 
 permissions:
   contents: write
@@ -25,8 +25,11 @@ jobs:
   # ensure build completes without errors & tests pass
   ######################################################################
   validate:
-    name: Validate Build
+    name: Validate Build (Node.js v${{ matrix.node }})
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: ['22', '24']
     steps:
       ######################################################################
       # checkout codebase
@@ -37,10 +40,10 @@ jobs:
       ######################################################################
       # configure to use Node.js version
       ######################################################################
-      - name: 🔧  Setup Node v${{ env.VERSION_NODE }}
+      - name: 🔧  Setup Node v${{ matrix.node }}
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ env.VERSION_NODE }}
+          node-version: ${{ matrix.node }}
 
       ######################################################################
       # install Rush

@@ -45,18 +45,9 @@ Plugin package for linting stylesheets with [Stylelint](https://stylelint.io/) w
 
 1. Add a stylelint configuration file to the root of the project: **./.stylelintrc**
 
-    ```txt
+    ```json
     {
-      "extends": "stylelint-config-standard",
-      "plugins": [
-        "stylelint-scss"
-      ],
-      "rules": {
-        "at-rule-no-unknown": null,
-        "scss/at-rule-no-unknown": true,
-
-        "value-list-comma-space-after": "always-single-line",
-        "declaration-empty-line-before": "never"
-      }
+      "extends": "stylelint-config-standard-scss",
+      "rules": {}
     }
     ```

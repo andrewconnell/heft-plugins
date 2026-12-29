@@ -7,11 +7,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 This is a Rush monorepo for Heft plugins published under the `@voitanos` npm scope. The repository uses Rush for package management, Heft for building, and GitHub Actions for automated NPM publishing.
 
 **Key Technologies:**
-- Rush 5.162.0 (monorepo management)
-- pnpm 9.15.0 (package manager)
-- Node.js 22.11.0+ (LTS only)
+- Rush 5.183.0 (monorepo management)
+- pnpm 10.34.10 (package manager)
+- Node.js 22.22.2+ or 24.15.0+ (LTS only)
 - Heft (build system)
-- TypeScript 5.7+
+- TypeScript 5.9
 - Jest (testing)
 
 ## Repository Structure
@@ -74,30 +74,13 @@ heft build --clean
 heft build
 
 # Run tests
-heft test --clean
+npm test
 
 # Watch mode for development
 heft build-watch
-
-# Run tests in watch mode
-heft test --watch
 ```
 
-### Running Single Tests
-
-To run a specific test file:
-
-```console
-cd heft-plugins/[plugin-name]/
-npx jest src/YourFile.test.ts
-```
-
-To run tests matching a pattern:
-
-```console
-cd heft-plugins/[plugin-name]/
-npx jest -t "test name pattern"
-```
+Use `npm test`, not `heft test` alone. The script turns on Jest's ESM mode, which the stylelint tests need.
 
 ## Architecture
 
@@ -181,7 +164,7 @@ Each plugin package must include:
 1. Navigate to plugin: `cd heft-plugins/<plugin-name>/`
 2. Make code changes
 3. Build: `heft build --clean`
-4. Test: `heft test --clean`
+4. Test: `npm test`
 5. Create change file: `rush change` (from repository root)
 6. Commit changes
 
@@ -219,11 +202,11 @@ GitHub Actions will automatically build, test, and publish.
 
 ## Node.js Version Requirements
 
-**Supported Version:** Node.js 22.11.0+ (LTS only)
+**Supported Versions:** Node.js 22.22.2+ and 24.15.0+ (LTS only)
 
 This is enforced in `rush.json`:
 ```json
-"nodeSupportedVersionRange": ">=22.11.0 <23.0.0"
+"nodeSupportedVersionRange": ">=22.22.2 <23.0.0 || >=24.15.0 <25.0.0"
 ```
 
 Rush will refuse to run with unsupported Node.js versions.
