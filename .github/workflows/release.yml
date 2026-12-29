@@ -220,13 +220,39 @@ jobs:
           fi
           npm publish "$tarball" --provenance --access public --tag latest --loglevel verbose
 
-  # The site shows npm's version. When npm is slow to show a new one, the
-  # daily deployment catches up, and also when one of the packages failed.
-  # Do not run this job then: a second attempt would upload the site
-  # twice, and the deployment refuses that.
+  # The site shows npm's version, and npm can take some minutes to show a
+  # new one. This is a job of its own, so that it ends before the site's
+  # job waits behind other deployments. If a newer deployment replaces
+  # that job, it also finds the new version.
+  shown:
+    name: Wait until npm shows the release
+    needs: [releases, publish]
+    runs-on: ubuntu-latest
+    # the script stops after 15 minutes
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repo codebase
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 🔧  Setup Node v24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.x'
+          package-manager-cache: false
+
+      - name: ⏳  Wait for npm
+        env:
+          PACKAGES: ${{ needs.releases.outputs.packages }}
+        run: node scripts/wait-for-npm.mts
+
+  # The daily deployment catches up when a package failed, or when npm
+  # took too long. Do not run this job then: a second attempt would upload
+  # the site twice, and the deployment refuses that.
   site:
     name: Update the site
-    needs: publish
+    needs: shown
     permissions:
       contents: read
       pages: write

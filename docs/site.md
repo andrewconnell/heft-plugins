@@ -68,11 +68,11 @@ If npm does not answer, a released plugin stays on the site with the version fro
 `.github/workflows/site.yml` builds the site from `main` and publishes it to GitHub Pages:
 
 - when a push to `main` changes the site or a file that it shows
-- after a release, when every package is published
+- after a release, when every package is published and npm shows the new versions
 - every day, for npm's versions and downloads
 - by hand, from the Actions tab
 
-npm can take some minutes to show a new version. The site then shows the old one until the next deployment. A build that finds no plugin on npm fails, so the site stays as it was.
+npm can take some minutes to show a new version. After a release, `scripts/wait-for-npm.mts` waits for it, for up to 15 minutes. If npm takes longer, the site shows the new version after the next deployment. A build that finds no plugin on npm fails, so the site stays as it was.
 
 The domain is a setting of the repository, under **Pages**, and a DNS record: a `CNAME` from `heftplugins.andrewconnell.com` to `andrewconnell.github.io`, without the Cloudflare proxy, so that GitHub can renew the certificate. Once GitHub has the certificate, turn on **Enforce HTTPS** there.
 
