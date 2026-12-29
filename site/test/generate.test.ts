@@ -10,6 +10,7 @@ const plugin = {
   sourceUrl: "",
   intro: [],
   sections: [],
+  runbook: { blocks: [], markdown: "" },
 };
 
 describe("renderPage", () => {

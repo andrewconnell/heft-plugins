@@ -11,8 +11,6 @@ import type { Block, Category, PluginPage, Section } from "./types.ts";
 /** A plugin's page, and the Markdown that agents read. */
 export interface CatalogPlugin extends PluginPage {
   readme: string;
-  /** What the agent prompt points to. */
-  runbook: string;
 }
 
 interface PackageJson {
@@ -78,6 +76,17 @@ function readReadme(text: string, base: string, description: string, options: st
   return { intro, sections, spfx };
 }
 
+/** A runbook leaves the package here, so its Markdown says where the README is. */
+function readRunbook(text: string, base: string, slug: string): PluginPage["runbook"] {
+  // a colon is never in an id that a README's heading gets
+  const blocks = parseMarkdown(text, base, "runbook:");
+  // the page has its own heading in place of the title, which is now one level down
+  const [first] = blocks;
+  if (first?.type === "heading" && first.depth === 2) blocks.shift();
+  const more = `## More\n\n- \`README.md\` of this plugin: ${agentUrls(slug).markdown}\n- Every plugin: ${agentUrls().runbook}\n`;
+  return { blocks, markdown: `${absoluteLinks(text, base).trimEnd()}\n\n${more}` };
+}
+
 /** Runs `read`, and names the file when it fails. */
 function inFile<T>(file: string, read: () => T): T {
   try {
@@ -102,11 +111,7 @@ async function loadPlugin(root: string, folder: string, released: boolean, npm: 
     const readme = inFile("README.md", () => readReadme(markdown, base, pkg.description, options));
     const agentFiles = {
       readme: inFile("README.md", () => absoluteLinks(markdown, base)),
-      runbook: inFile("RUNBOOK.md", () => {
-        const text = readFileSync(join(dir, "RUNBOOK.md"), "utf8");
-        parseMarkdown(text, base);
-        return absoluteLinks(text, base);
-      }),
+      runbook: inFile("RUNBOOK.md", () => readRunbook(readFileSync(join(dir, "RUNBOOK.md"), "utf8"), base, slug)),
     };
     // after the checks, so that a new plugin fails on its own pull request
     if (published.state === "missing") return [];

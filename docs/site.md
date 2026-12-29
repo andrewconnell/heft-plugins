@@ -28,6 +28,7 @@ A new plugin needs no change in `site/`.
 | Text, `heft.json` snippet, options, examples | `README.md`, one section per `##` heading |
 | Supported SPFx versions | The `SPFx … to …` item under "Supported versions" in `README.md` |
 | Version and downloads | npm, when the site builds |
+| Agent runbook, the last section, with buttons to copy the agent prompt and the runbook | `RUNBOOK.md`, without its title |
 | `llms.txt`, which the agent prompt points to | `RUNBOOK.md` |
 | `index.md` | `README.md`, with the version and the links that the page adds |
 
@@ -40,6 +41,8 @@ The build fails, and names the file, when:
 - the README does not start with a `# ` title
 - "Supported versions" has no item such as "SPFx 1.22 to 1.24"
 - the README or the runbook has Markdown that the site cannot show: HTML other than comments, images, footnotes, task lists, strikethrough, `---`, an entity such as `&mdash;`, or a relative link that is not written as `[text](address)`
+
+The runbook's headings get ids that start with `runbook:`, because a README can have the same headings. Its section is `#page:runbook`.
 
 This also covers a plugin that is not released yet, so a problem fails the pull request that brings it. Pull requests test the site only when a file in `site/` or a file that the site shows or imports changes, as `scripts/affected.mts` lists.
 
@@ -70,11 +73,11 @@ If npm does not answer, a released plugin stays on the site with the version fro
 `.github/workflows/site.yml` builds the site from `main` and publishes it to GitHub Pages:
 
 - when a push to `main` changes the site or a file that it shows
-- after a release, when every package is published
+- after a release, when every package is published and npm shows the new versions
 - every day, for npm's versions and downloads
 - by hand, from the Actions tab
 
-npm can take some minutes to show a new version. The site then shows the old one until the next deployment. A build that finds no plugin on npm fails, so the site stays as it was.
+npm can take some minutes to show a new version. After a release, `scripts/wait-for-npm.mts` waits for it, for up to 15 minutes. If npm takes longer, the site shows the new version after the next deployment. A build that finds no plugin on npm fails, so the site stays as it was.
 
 The domain is a setting of the repository, under **Pages**, and a DNS record: a `CNAME` from `heftplugins.andrewconnell.com` to `andrewconnell.github.io`, without the Cloudflare proxy, so that GitHub can renew the certificate. Once GitHub has the certificate, turn on **Enforce HTTPS** there.
 

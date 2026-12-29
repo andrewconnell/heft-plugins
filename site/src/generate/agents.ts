@@ -1,5 +1,5 @@
 // The files for agents: llms.txt, a Markdown copy of each page, the
-// runbooks, the JSON catalog and robots.txt.
+// JSON catalog and robots.txt. The catalog has the runbooks.
 import type { CatalogPlugin } from "../content/catalog.ts";
 import { agentUrls, npmUrl, pageUrl, shortName, SITE } from "../content/site.ts";
 
@@ -45,11 +45,6 @@ export function renderPluginMarkdown(plugin: CatalogPlugin): string {
     `- Source: ${plugin.sourceUrl}`,
   ];
   return [title, `> Every plugin on this site: [llms.txt](${agentUrls().runbook})`, facts.join("\n"), rest].join("\n\n");
-}
-
-/** A runbook leaves the package here, so it says where the README is. */
-export function renderRunbook({ slug, runbook }: CatalogPlugin): string {
-  return `${runbook.trimEnd()}\n\n## More\n\n- \`README.md\` of this plugin: ${agentUrls(slug).markdown}\n- Every plugin: ${agentUrls().runbook}\n`;
 }
 
 export function renderCatalog(plugins: CatalogPlugin[]): string {

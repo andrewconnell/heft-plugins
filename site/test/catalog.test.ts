@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { pluginPage, siteLinks } from "../../scripts/plugin-rules.mts";
 import { loadCatalog } from "../src/content/catalog.ts";
+import { plainText } from "../src/content/markdown.ts";
 import type { NpmResult } from "../src/content/npm.ts";
 import { agentUrls, pageUrl } from "../src/content/site.ts";
 
@@ -53,7 +54,6 @@ describe("loadCatalog", () => {
       agentPrompt: expect.stringContaining("https://heftplugins.andrewconnell.com/plugins/stylelint/llms.txt"),
     });
     expect(plugin?.sections.map((section) => section.id)).toEqual(expect.arrayContaining(["install", "configure", "options", "supported-versions"]));
-    expect(plugin?.runbook).toBe(readFileSync(join(REPO, FOLDER, "RUNBOOK.md"), "utf8"));
     // the page shows the description as its lead, so the intro must not repeat it
     expect(JSON.stringify(plugin?.intro)).not.toContain(plugin?.description);
   });
@@ -78,6 +78,22 @@ describe("loadCatalog", () => {
     for (const url of [pageUrl("stylelint"), agentUrls("stylelint").runbook, pageUrl()]) {
       expect(siteLinks("stylelint")).toContain(`](${url})`);
     }
+  });
+
+  it("has the whole runbook for the page, without its title", async () => {
+    const [plugin] = await loadCatalog(repoWith(), unknown);
+    const blocks = plugin?.runbook.blocks ?? [];
+    const headings = blocks.flatMap((block) => (block.type === "heading" ? [plainText(block.content)] : []));
+    const source = readFileSync(join(REPO, FOLDER, "RUNBOOK.md"), "utf8");
+    expect(headings).toEqual([...source.matchAll(/^## (.*)$/gm)].map((match) => match[1]));
+    expect(blocks[0]).toMatchObject({ type: "paragraph" });
+  });
+
+  it("gives the runbook to agents as it is, and says where the README is", async () => {
+    const [plugin] = await loadCatalog(repoWith(), unknown);
+    const source = readFileSync(join(REPO, FOLDER, "RUNBOOK.md"), "utf8");
+    expect(plugin?.runbook.markdown.startsWith(`${source.trimEnd()}\n\n## More\n`)).toBe(true);
+    expect(plugin?.runbook.markdown).toContain("https://heftplugins.andrewconnell.com/plugins/stylelint/index.md");
   });
 
   it("shows npm's version and downloads, or its own version without them", async () => {

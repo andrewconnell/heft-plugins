@@ -65,6 +65,20 @@ describe("parseMarkdown", () => {
     expect(ids).toEqual(["foo", "foo-1", "foo-1-1", "-start"]);
   });
 
+  it("keeps a document inside another's page apart: its ids, the links to them, and its headings", () => {
+    expect(parseMarkdown("## Options\n\n[See](#options) and [this](https://example.com/#options)", BASE, "runbook:")).toEqual([
+      { type: "heading", depth: 3, id: "runbook:options", content: [text("Options")] },
+      {
+        type: "paragraph",
+        content: [
+          { type: "link", href: "#runbook:options", content: [text("See")] },
+          text(" and "),
+          { type: "link", href: "https://example.com/#options", content: [text("this")] },
+        ],
+      },
+    ]);
+  });
+
   it("keeps the number that a list starts at", () => {
     expect(parse("3. Three")).toMatchObject([{ type: "list", start: 3 }]);
   });

@@ -11,7 +11,7 @@ import { loadCatalog } from "../src/content/catalog.ts";
 import { lookUp, type NpmLookup } from "../src/content/npm.ts";
 import { pluginPath } from "../src/content/site.ts";
 import type { Page, PluginSummary } from "../src/content/types.ts";
-import { renderCatalog, renderIndex, renderPluginMarkdown, renderRobots, renderRunbook } from "../src/generate/agents.ts";
+import { renderCatalog, renderIndex, renderPluginMarkdown, renderRobots } from "../src/generate/agents.ts";
 import { renderPage, renderSitemap } from "../src/generate/page.ts";
 
 const root = join(import.meta.dirname, "..");
@@ -59,11 +59,11 @@ const summaries = plugins.map(
 writePage("index.html", { kind: "home", plugins: summaries });
 writePage("404.html", { kind: "not-found" });
 for (const entry of plugins) {
-  const { runbook: _, readme: __, ...plugin } = entry;
+  const { readme: _, ...plugin } = entry;
   const folder = pluginPath(plugin.slug).slice(1);
   writePage(`${folder}index.html`, { kind: "plugin", plugin });
   write(`${folder}index.md`, renderPluginMarkdown(entry));
-  write(`${folder}llms.txt`, renderRunbook(entry));
+  write(`${folder}llms.txt`, entry.runbook.markdown);
 }
 write("index.md", renderIndex(plugins));
 write("llms.txt", renderIndex(plugins));
