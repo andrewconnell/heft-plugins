@@ -68,7 +68,7 @@ If npm does not answer, a released plugin stays on the site with the version fro
 `.github/workflows/site.yml` builds the site from `main` and publishes it to GitHub Pages:
 
 - when a push to `main` changes the site or a file that it shows
-- after a release
+- after a release, when every package is published
 - every day, for npm's versions and downloads
 - by hand, from the Actions tab
 
