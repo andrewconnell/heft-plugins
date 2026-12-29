@@ -137,6 +137,20 @@ test('checks files', () => {
   assert.match(run({ noFiles: ['temp/a.json'] }, {}, { 'temp/a.json': '' })[0]!, /temp\/a\.json/);
 });
 
+test('checks what is in a file', () => {
+  const files = { 'temp/a.json': '{\n  "a": 1\n}' };
+  assert.deepEqual(run({ contents: { 'temp/a.json': ['^  "a": 1$'] }, noContents: { 'temp/a.json': ['b'] } }, {}, files), []);
+  assert.match(run({ contents: { 'temp/a.json': ['b'] } }, {}, files)[0]!, /temp\/a\.json should match \/b\//);
+  assert.match(run({ noContents: { 'temp/a.json': ['a'] } }, {}, files)[0]!, /should not match \/a\//);
+  // a file that is not there proves nothing
+  assert.match(run({ noContents: { 'temp/b.json': ['a'] } }, {}, files)[0]!, /should write temp\/b\.json/);
+
+  const contents = { 'temp/a.json': ['a'] };
+  assert.equal(read([{ ...pass, expect: { build: 'passes', contents } }, fail]).length, 2);
+  assert.throws(() => read([{ ...pass, expect: { build: 'passes', noContents: contents } }, fail]), /works/);
+  assert.throws(() => read([{ ...pass, expect: { build: 'passes', contents: { 'temp/a.json': 'a' } } }, fail]), /contents/);
+});
+
 const plugins = ['heft-plugins/a-plugin', 'heft-plugins/b-plugin'];
 
 test('every plugin has a test project with a pass case and a fail case', () => {

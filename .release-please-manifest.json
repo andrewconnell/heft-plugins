@@ -1,3 +1,4 @@
 {
-  "heft-plugins/stylelint-plugin": "0.1.0"
+  "heft-plugins/stylelint-plugin": "0.1.0",
+  "heft-plugins/webpack-config-dump-plugin": "0.0.0"
 }

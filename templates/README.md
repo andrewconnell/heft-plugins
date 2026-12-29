@@ -12,7 +12,7 @@ This creates `heft-plugins/webpack-config-dump-plugin` and `test-projects/webpac
 It is a working sample: it fails the build when a file holds a forbidden text. Replace that with the plugin's own behavior:
 
 1. The options, in `src/schemas/` and in the interface
-1. The code and its tests. `fakeHeft.spec.util.ts` runs a plugin on real files, in a normal build and in watch mode
+1. The code and its tests. `fakeHeft.spec.util.ts` runs a plugin on real files, in a normal build and in watch mode, and can give it access to another plugin such as webpack's
 1. The pass and fail cases in the test project
 1. `README.md` and `RUNBOOK.md`. A check fails while either still says TODO
 1. `category` in `package.json`, which decides where the site lists the plugin. `CATEGORIES` in `scripts/plugin-rules.mts` has the choices

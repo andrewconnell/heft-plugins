@@ -11,6 +11,9 @@
   "packages": {
     "heft-plugins/stylelint-plugin": {
       "component": "heft-stylelint-plugin"
+    },
+    "heft-plugins/webpack-config-dump-plugin": {
+      "component": "heft-webpack-config-dump-plugin"
     }
   }
 }
