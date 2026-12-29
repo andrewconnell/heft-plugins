@@ -18,38 +18,40 @@ Only Andrew merges release pull requests.
 
 A commit counts for a package when it changes a file in that package's folder. To force a version, put `Release-As: X.Y.Z` in the footer of a squash commit that changes the package.
 
-## Publish a package for the first time
+## Release a new package
 
-npm accepts a trusted publisher only for a package that already exists, so a person publishes the first version. The release workflow's publish job fails until this is done.
+npm needs a person once for each new package. Do several at a time.
 
-1. Merge the package's release pull request.
-1. Check out the release, build it, and see what would be published:
+1. Merge the release pull requests of the new packages. Each publish job fails, and says that the package is not on npm yet.
+1. In an up-to-date `main`, on Node.js 22 or 24, see what will happen:
 
    ```bash
-   git fetch --tags && git checkout heft-stylelint-plugin-v0.1.0
-   npx -y @microsoft/rush@5.183.0 install
-   npx -y @microsoft/rush@5.183.0 rebuild
    node scripts/first-publish.mts
    ```
 
-1. Publish it:
+1. Do it. You need npm 11.15.0 or later, and two-factor authentication on your npm account:
 
    ```bash
    npm login
    node scripts/first-publish.mts --yes
    ```
 
-1. On npmjs.com, open the package's settings and add a trusted publisher: GitHub Actions, user `andrewconnell`, repository `heft-plugins`, workflow `release.yml`, environment `npm-publish`. Allow it to publish.
-1. Under **Publishing access**, select **Require two-factor authentication and disallow tokens**.
-1. Run the failed publish job again. It finds the version on npm and passes.
+   For each new package, this publishes a release candidate such as `0.1.0-rc.0` from the file that the workflow built. It then tells npm to trust `release.yml`.
 
-The first version has no provenance statement, because it does not come from GitHub Actions. Later versions do.
+1. Within 2 days, select **Re-run failed jobs** on the Release workflow. It publishes the real version. npm drops a trusted publisher that has not published within 2 days.
+1. On npmjs.com, under each package's **Publishing access**, select **Require two-factor authentication and disallow tokens**.
 
 ## Try it without publishing
 
-Run the **Release** workflow by hand, or run `node scripts/pack.mts <folder for the packages>` after a build. Both pack every package, check the files in each, and publish nothing.
+Run the **Release** workflow by hand and leave the tag empty, or run `node scripts/pack.mts <output folder>` after a build. Both pack every package, check the files in each, and publish nothing.
 
 ## When it fails
 
+- **Use "Re-run failed jobs", not "Re-run all jobs".** On a full run, release-please finds the tags already there and reports nothing to publish. The run is green and npm has nothing.
+- **A release is tagged but not on npm, and there is no failed job to run again.** Run the **Release** workflow by hand from `main`, with the tag, such as `heft-stylelint-plugin-v0.1.0`. It does nothing if npm already has that version.
 - **The App token step fails.** The release-please GitHub App needs **Contents** and **Pull requests** read and write on this repo. Its client ID is the variable `CI_RELEASE_PLEASE_APP_CLIENT_ID`, and its key is the secret `CI_RELEASE_PLEASE_APP_PRIVATE_KEY`.
-- **The publish step reports a 404 or cannot authenticate.** The trusted publisher on npmjs.com is missing, or names another repository, workflow or environment. Fix it, then run the job again.
+- **The publish step reports a 404 or cannot authenticate.** The trusted publisher is missing or expired, does not allow publishing, or names another repository, workflow or environment. `npm trust list <package>` shows it. It cannot be edited: remove it with `npm trust revoke <package> --id <id>`, add it again, and run the job again within 2 days:
+
+  ```bash
+  npm trust github <package> --repo andrewconnell/heft-plugins --file release.yml --env npm-publish --allow-publish
+  ```

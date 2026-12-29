@@ -1,26 +1,51 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { packPackage } from './pack.mts';
+import { readReleaseConfig, releaseFromTag, type Release } from './released.mts';
 
-// Publishes the first version of each released package that npm does not
-// have yet. npm accepts a trusted publisher only for a package that
-// exists, so a person runs this once for each new package.
+// Sets up npm for each released package that npm does not have yet.
 //
-//   node scripts/first-publish.mts          lists what it would publish
-//   node scripts/first-publish.mts --yes    publishes
+// npm adds a trusted publisher only to a package that exists, and drops
+// one that has not published within 2 days. So this puts a release
+// candidate on npm and adds the trusted publisher. The release workflow
+// then publishes the real version, which proves the trusted publisher.
 //
-// Steps: docs/releasing.md
+//   node scripts/first-publish.mts          shows what it would do
+//   node scripts/first-publish.mts --yes    does it
+//
+// Only Andrew runs it with --yes. Steps: docs/releasing.md
 
-interface PackageJson {
-  name: string;
-  version: string;
+const REPO = 'andrewconnell/heft-plugins';
+
+/** Tags of the released packages, which are past release-please's 0.0.0. */
+export function releasedTags(manifest: Record<string, string>, config: Record<string, { component: string }>): string[] {
+  return Object.entries(manifest)
+    .filter(([, version]) => version !== '0.0.0')
+    .map(([folder, version]) => `${config[folder]!.component}-v${version}`);
 }
 
-/** Released folders, which are the ones past release-please's 0.0.0. */
-export function releasedFolders(manifest: Record<string, string>): string[] {
-  return Object.keys(manifest).filter((folder) => manifest[folder] !== '0.0.0');
+/** Changes an unpacked package into the release candidate of its version. */
+export function makeCandidate(dir: string, release: Release): string {
+  const path = join(dir, 'package.json');
+  const pkg = JSON.parse(readFileSync(path, 'utf8')) as { name: string; version: string };
+  if (pkg.name !== release.name || pkg.version !== release.version) {
+    throw new Error(`The packed file is ${pkg.name}@${pkg.version}, and the release is ${release.name}@${release.version}`);
+  }
+  pkg.version = `${release.version}-rc.0`;
+  writeFileSync(path, `${JSON.stringify(pkg, null, 2)}\n`);
+  return pkg.version;
+}
+
+function run(command: string, args: string[]): string {
+  const result = spawnSync(command, args, { encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(`${command} ${args.join(' ')} failed\n${result.stderr}`);
+  return result.stdout;
+}
+
+/** Runs npm in the terminal, so that it can ask for a one-time password. */
+function npm(args: string[]): void {
+  if (spawnSync('npm', args, { stdio: 'inherit' }).status !== 0) throw new Error(`npm ${args.join(' ')} failed`);
 }
 
 async function isOnNpm(name: string): Promise<boolean> {
@@ -31,46 +56,58 @@ async function isOnNpm(name: string): Promise<boolean> {
   return response.status === 200;
 }
 
-function git(root: string, ...args: string[]): { ok: boolean; output: string } {
-  const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
-  return { ok: result.status === 0, output: result.stdout.trim() };
+/** Downloads the file that the release workflow built, and unpacks it. */
+function download({ tag }: Release): string {
+  const { artifacts } = JSON.parse(run('gh', ['api', `repos/${REPO}/actions/artifacts?name=${tag}`])) as {
+    artifacts: { expired: boolean; workflow_run: { id: number; head_branch: string } }[];
+  };
+  const found = artifacts.find((artifact) => !artifact.expired && artifact.workflow_run.head_branch === 'main');
+  if (!found) throw new Error(`No packed file for ${tag}. Run the Release workflow by hand with this tag first.`);
+
+  const dir = mkdtempSync(join(tmpdir(), 'first-publish-'));
+  run('gh', ['run', 'download', String(found.workflow_run.id), '--repo', REPO, '--name', tag, '--dir', dir]);
+  const [tarball] = readdirSync(dir).filter((file) => file.endsWith('.tgz'));
+  if (!tarball) throw new Error(`The artifact ${tag} holds no package`);
+  mkdirSync(join(dir, 'out'));
+  run('tar', ['-xzf', join(dir, tarball), '-C', join(dir, 'out')]);
+  return join(dir, 'out/package');
 }
 
 async function main(): Promise<void> {
   const root = join(import.meta.dirname, '..');
-  const publish = process.argv.includes('--yes');
+  const config = readReleaseConfig(root);
   const manifest = JSON.parse(readFileSync(join(root, '.release-please-manifest.json'), 'utf8')) as Record<string, string>;
 
-  const pending: { folder: string; pkg: PackageJson }[] = [];
-  for (const folder of releasedFolders(manifest)) {
-    const pkg = JSON.parse(readFileSync(join(root, folder, 'package.json'), 'utf8')) as PackageJson;
-    if (!(await isOnNpm(pkg.name))) pending.push({ folder, pkg });
+  const pending: Release[] = [];
+  for (const tag of releasedTags(manifest, config)) {
+    const release = releaseFromTag(tag, config);
+    if (!(await isOnNpm(release.name))) pending.push(release);
   }
   if (pending.length === 0) {
     console.log('Every released package is on npm.');
     return;
   }
 
-  // Publish exactly what was released.
-  for (const { folder, pkg } of pending) {
-    const tag = `${pkg.name.split('/')[1]}-v${pkg.version}`;
-    const same = git(root, 'diff', '--quiet', tag, '--', folder);
-    const clean = git(root, 'status', '--porcelain', '--', folder);
-    if (!same.ok || clean.output !== '') {
-      throw new Error(`${folder} is not the same as the tag ${tag}. Run "git fetch --tags" and "git checkout ${tag}" first.`);
-    }
+  const yes = process.argv.includes('--yes');
+  // `npm trust` needs 11.15.0
+  const [major = 0, minor = 0] = run('npm', ['--version']).split('.').map(Number);
+  if (yes && (major < 11 || (major === 11 && minor < 15))) {
+    throw new Error('This needs npm 11.15.0 or later: npm install -g npm@latest');
   }
 
-  const out = mkdtempSync(join(tmpdir(), 'first-publish-'));
-  for (const { folder, pkg } of pending) {
-    const tarball = packPackage(root, folder, out);
-    console.log(`${pkg.name}@${pkg.version}: ${tarball}`);
-    if (!publish) continue;
-    const result = spawnSync('npm', ['publish', tarball, '--access', 'public', '--tag', 'latest'], { stdio: 'inherit' });
-    if (result.status !== 0) throw new Error(`npm did not publish ${pkg.name}`);
-    console.log(`Now add the trusted publisher: https://www.npmjs.com/package/${pkg.name}/access`);
+  for (const release of pending) {
+    const dir = download(release);
+    const candidate = makeCandidate(dir, release);
+    console.log(`${release.name}@${candidate}: ${dir}`);
+    if (!yes) continue;
+    npm(['publish', dir, '--ignore-scripts', '--access', 'public', '--tag', 'next']);
+    npm(['trust', 'github', release.name, '--repo', REPO, '--file', 'release.yml', '--env', 'npm-publish', '--allow-publish', '--yes']);
   }
-  if (!publish) console.log('Nothing was published. Run this again with --yes to publish.');
+  console.log(
+    yes
+      ? 'Now run the failed publish jobs again, within 2 days: "Re-run failed jobs" on the Release workflow.'
+      : 'Nothing was published. Run this again with --yes to do it.'
+  );
 }
 
 if (import.meta.main) await main();

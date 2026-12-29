@@ -4,7 +4,6 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { packPackage } from './pack.mts';
-import { releasedFolders } from './first-publish.mts';
 
 /** Packs a small package that holds `files`, and returns the result. */
 function pack(files: string[], pkg: object = {}): string {
@@ -37,8 +36,4 @@ test('refuses a file that npm should not get', () => {
 
 test('refuses compiled tests', () => {
   assert.throws(() => pack(['lib/index.js', 'lib/index.spec.js']), /index\.spec\.js/);
-});
-
-test('a package is released once its version is past 0.0.0', () => {
-  assert.deepEqual(releasedFolders({ a: '0.0.0', b: '0.1.0' }), ['b']);
 });

@@ -46,7 +46,7 @@ Option 1.
 **Trade-offs**
 
 - Renaming `release.yml` or its environment breaks publishing for every package until npm is updated
-- A person publishes the first version of each package, because npm accepts a trusted publisher only for a package that exists
+- A person sets up each new package on npm once, because npm accepts a trusted publisher only for a package that exists. A release candidate goes up first, so that the workflow can publish `0.1.0` itself
 
 ## References
 
