@@ -1,6 +1,7 @@
 {
   "name": "@andrewconnell/heft-stylelint-plugin",
   "description": "Checks the stylesheets of a SharePoint Framework project with Stylelint, in every build.",
+  "category": "quality",
   "version": "0.1.0",
   "repository": {
     "type": "git",

@@ -1,6 +1,7 @@
 {
   "name": "@andrewconnell/heft-{{name}}-plugin",
   "description": "{{description}}",
+  "category": "TODO",
   "version": "0.1.0",
   "repository": {
     "type": "git",
