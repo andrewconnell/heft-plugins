@@ -5,7 +5,7 @@
   "nodeSupportedVersionRange": ">=22.22.2 <23.0.0 || >=24.15.0 <25.0.0",
 
   "repository": {
-    "url": "https://github.com/Voitanos/heft-plugins",
+    "url": "https://github.com/andrewconnell/heft-plugins",
     "defaultBranch": "main"
   },
 
@@ -14,8 +14,8 @@
 
   "projects": [
     {
-      "packageName": "@voitanos/heft-stylelint-plugin",
-      "projectFolder": "heft-plugins/heft-stylelint-plugin",
+      "packageName": "@andrewconnell/heft-stylelint-plugin",
+      "projectFolder": "heft-plugins/stylelint-plugin",
       "reviewCategory": "plugins",
       "versionPolicyName": "heft-stylelint-plugin-policy"
     },

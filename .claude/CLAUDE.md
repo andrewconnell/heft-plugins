@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository Overview
 
-This is a Rush monorepo for Heft plugins published under the `@voitanos` npm scope. The repository uses Rush for package management, Heft for building, and GitHub Actions for automated NPM publishing.
+This is a Rush monorepo for Heft plugins published under the `@andrewconnell` npm scope. The repository uses Rush for package management, Heft for building, and GitHub Actions for automated NPM publishing.
 
 **Key Technologies:**
 - Rush 5.183.0 (monorepo management)
@@ -19,7 +19,7 @@ This is a Rush monorepo for Heft plugins published under the `@voitanos` npm sco
 ```
 heft-plugins/
 ├── heft-plugins/
-│   ├── heft-stylelint-plugin/     # Individual plugin packages
+│   ├── stylelint-plugin/          # Individual plugin packages
 │   └── [future-plugins]/          # Additional plugins as added
 ├── common/
 │   └── config/rush/               # Rush configuration

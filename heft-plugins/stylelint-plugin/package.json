@@ -1,11 +1,11 @@
 {
-  "name": "@voitanos/heft-stylelint-plugin",
+  "name": "@andrewconnell/heft-stylelint-plugin",
   "description": "A Heft plugin for using Stylelint.",
-  "version": "0.1.0-beta.12",
+  "version": "0.1.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Voitanos/heft-plugins.git",
-    "directory": "heft-plugins/heft-stylelint-plugin"
+    "url": "git+https://github.com/andrewconnell/heft-plugins.git",
+    "directory": "heft-plugins/stylelint-plugin"
   },
   "license": "MIT",
   "publishConfig": {
@@ -64,13 +64,9 @@
     "css",
     "lint"
   ],
-  "homepage": "https://github.com/Voitanos/heft-plugins",
-  "issues": "https://github.com/Voitanos/heft-plugins/issues",
-  "author": "Andrew Connell <andrew@voitanos.io>",
-  "maintainers": [
-    {
-      "name": "andrewconnell",
-      "email": "andrew@voitanos.io"
-    }
-  ]
+  "homepage": "https://github.com/andrewconnell/heft-plugins/tree/main/heft-plugins/stylelint-plugin#readme",
+  "bugs": {
+    "url": "https://github.com/andrewconnell/heft-plugins/issues"
+  },
+  "author": "Andrew Connell"
 }

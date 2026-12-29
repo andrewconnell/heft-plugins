@@ -2,14 +2,15 @@
 
 Plugin package for linting stylesheets with [Stylelint](https://stylelint.io/) with [Heft](https://heft.rushstack.io).
 
-> This project is currently under development, but it works as is. The published version `@latest` does not work. The current working version (*but still under development*) is available under the `@next` distribution tag.
+> [!IMPORTANT]
+> This package is not on npm yet. It replaces `@voitanos/heft-stylelint-plugin`, which stops at `0.1.0-beta.11` under the `@next` tag.
 
 ## Installation
 
 1. Install the plugin package in your project as a dev dependency:
 
     ```console
-    npm install @voitanos/heft-stylelint-plugin --save-dev
+    npm install @andrewconnell/heft-stylelint-plugin --save-dev
     ```
 
 1. Add the plugin to an existing and/or new Heft phrase. For example, the following **./config/heft.json** will add it to an existing **build** phase and create a new **stylelint** phase.
@@ -24,7 +25,7 @@ Plugin package for linting stylesheets with [Stylelint](https://stylelint.io/) w
             "stylelint-plugin": {
               "taskDependencies": [ "sass" ],
               "taskPlugin": {
-                "pluginPackage": "@voitanos/heft-stylelint-plugin"
+                "pluginPackage": "@andrewconnell/heft-stylelint-plugin"
               }
             }
           }
@@ -33,7 +34,7 @@ Plugin package for linting stylesheets with [Stylelint](https://stylelint.io/) w
           "tasksByName": {
             "stylelint-plugin": {
               "taskPlugin": {
-                "pluginPackage": "@voitanos/heft-stylelint-plugin",
+                "pluginPackage": "@andrewconnell/heft-stylelint-plugin",
                 "pluginName": "stylelint-plugin"
               }
             }

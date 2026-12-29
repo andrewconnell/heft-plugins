@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project Overview
 
 **Package:** `spfx-react-webpart`
-**Purpose:** Test project for validating Heft plugins during local development. This is a SharePoint Framework (SPFx) React web part project used to test `@voitanos/heft-stylelint-plugin` and other plugins.
+**Purpose:** Test project for validating Heft plugins during local development. This is a SharePoint Framework (SPFx) React web part project used to test `@andrewconnell/heft-stylelint-plugin` and other plugins.
 
 **Important:** This project is NOT published to npm (`"private": true`, `"shouldPublish": false` in rush.json).
 
@@ -18,14 +18,14 @@ This project exists to test local plugin changes without publishing to npm.
 This repo uses pnpm workspaces (`useWorkspaces: true` in `common/config/rush/pnpm-config.json`).
 
 When you run `rush update`, pnpm creates direct symlinks to local packages:
-- `@voitanos/heft-stylelint-plugin` symlinks to `../../heft-plugins/heft-stylelint-plugin`
+- `@andrewconnell/heft-stylelint-plugin` symlinks to `../../heft-plugins/stylelint-plugin`
 
 The `package.json` uses `"workspace:*"` for local plugins, which forces pnpm to use the local workspace version (never fetching from npm).
 
 ### Development Cycle
 
-1. Make changes to a plugin (e.g., `heft-stylelint-plugin`)
-2. Build the plugin: `cd heft-plugins/heft-stylelint-plugin && heft build --clean`
+1. Make changes to a plugin (e.g., `stylelint-plugin`)
+2. Build the plugin: `cd heft-plugins/stylelint-plugin && heft build --clean`
 3. Test in this project: `cd test-projects/spfx-react-webpart && heft build --clean`
 
 Or from repo root:
@@ -60,7 +60,7 @@ The `config/heft.json` extends SPFx's default Heft rig and adds custom plugin ta
         "stylelint-plugin": {
           "taskDependencies": ["sass"],
           "taskPlugin": {
-            "pluginPackage": "@voitanos/heft-stylelint-plugin"
+            "pluginPackage": "@andrewconnell/heft-stylelint-plugin"
           }
         }
       }
@@ -91,7 +91,7 @@ To test a new plugin in this project:
 
 1. Add the plugin package to `devDependencies` in `package.json`:
    ```json
-   "@voitanos/new-plugin": "workspace:*"
+   "@andrewconnell/new-plugin": "workspace:*"
    ```
 
 2. Run `rush update` from repo root

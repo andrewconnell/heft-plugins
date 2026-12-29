@@ -135,10 +135,10 @@ jobs:
           echo "version=$VERSION" >> $GITHUB_OUTPUT
 
           # Map package short name to folder path
-          # Plugins live in heft-plugins/
+          # heft-stylelint-plugin lives in heft-plugins/stylelint-plugin
           case $PACKAGE_SHORT_NAME in
             heft-*-plugin)
-              PACKAGE_PATH="heft-plugins/${PACKAGE_SHORT_NAME}"
+              PACKAGE_PATH="heft-plugins/${PACKAGE_SHORT_NAME#heft-}"
               ;;
             *)
               echo "Error: Unknown package '${PACKAGE_SHORT_NAME}'"
