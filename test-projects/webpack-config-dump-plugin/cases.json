@@ -1,0 +1,107 @@
+{
+  "cases": [
+    {
+      "name": "a new project passes with no options, and names functions and plugins",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:webpack-config-dump\\] Wrote temp/webpack/config/webpack\\.dev\\.json"
+        ],
+        "contents": {
+          "temp/webpack/config/webpack.dev.json": [
+            "^  \"mode\": \"development\"",
+            "\"\\$class\": \"DefinePlugin\"",
+            "\"\\$class\": \"ManifestPlugin\"",
+            "\"\\[function \\w+\\]\"",
+            "\"test\": \"/",
+            "\"path\": \"/.+/dist\""
+          ]
+        },
+        "noFiles": [
+          "temp/webpack/config/webpack.json"
+        ]
+      }
+    },
+    {
+      "name": "a production build has its own file",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "contents": {
+          "temp/webpack/config/webpack.json": [
+            "^  \"mode\": \"production\""
+          ]
+        },
+        "noFiles": [
+          "temp/webpack/config/webpack.dev.json"
+        ]
+      }
+    },
+    {
+      "name": "the file has the last changes of the project, and no secrets",
+      "files": "customized",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "TEST_DEPLOY_TOKEN": "not-a-real-secret"
+      },
+      "expect": {
+        "build": "passes",
+        "contents": {
+          "temp/webpack/config/webpack.dev.json": [
+            "\"\\[function pickExternal\\]\"",
+            "\"TEST_ENDPOINT\": \"\\[hidden\\]\"",
+            "\"\\$class\": \"BuildLabelPlugin\",\\s+\"label\": \"built with \\[hidden\\]\""
+          ]
+        },
+        "noContents": {
+          "temp/webpack/config/webpack.dev.json": [
+            "not-a-real-secret",
+            "example\\.com/endpoint"
+          ]
+        },
+        "noOutput": [
+          "not-a-real-secret"
+        ]
+      }
+    },
+    {
+      "name": "a folder that cannot be written fails the build and names the option",
+      "files": "cannot-write",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "Could not write package\\.json/webpack\\.dev\\.json: .*\\\"outputFolder\\\" option is \\\"package\\.json\\\""
+        ]
+      }
+    },
+    {
+      "name": "a misspelled option fails the build and names it",
+      "files": "misspelled",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "outputFoldr"
+        ]
+      }
+    }
+  ]
+}

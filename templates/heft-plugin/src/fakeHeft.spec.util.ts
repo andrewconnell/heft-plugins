@@ -23,12 +23,23 @@ export interface IFakeHeft {
   runIncremental(): Promise<void>;
 }
 
+export interface IFakeHeftSetup {
+  production?: boolean;
+  /**
+   * What `requestAccessToPluginByName` gives the plugin, by package and
+   * plugin name: `{ '@rushstack/heft-webpack5-plugin/webpack5-plugin': … }`.
+   * Heft never calls back for a plugin that the project does not use.
+   */
+  accessors?: Record<string, object>;
+}
+
 /** Applies `plugin` to a new project that holds `files`, then calls `use`. */
 export async function withFakeHeft<TOptions extends object>(
   plugin: IHeftTaskPlugin<TOptions>,
   options: TOptions | undefined,
   files: Record<string, string>,
-  use: (heft: IFakeHeft) => Promise<void>
+  use: (heft: IFakeHeft) => Promise<void>,
+  { production = false, accessors = {} }: IFakeHeftSetup = {}
 ): Promise<void> {
   const root = mkdtempSync(path.join(tmpdir(), 'fake-heft-'));
   const hooks = new Map<string, (runOptions: unknown) => Promise<void>>();
@@ -80,10 +91,15 @@ export async function withFakeHeft<TOptions extends object>(
     await callback(runOptions);
   };
 
+  const requests: (() => void)[] = [];
   const line = (text: string): void => void heft.lines.push(text);
   const session = {
-    parameters: { verbose: false, production: false, watch: false },
+    parameters: { verbose: false, production, watch: false },
     hooks: { run: hook('run'), runIncremental: hook('runIncremental') },
+    requestAccessToPluginByName: (packageName: string, pluginName: string, callback: (accessor: object) => void) => {
+      const accessor = accessors[`${packageName}/${pluginName}`];
+      if (accessor) requests.push(() => callback(accessor));
+    },
     logger: {
       emitError: (error: Error) => heft.errors.push(error.message),
       emitWarning: (warning: Error) => heft.warnings.push(warning.message),
@@ -94,6 +110,8 @@ export async function withFakeHeft<TOptions extends object>(
   try {
     for (const [file, text] of Object.entries(files)) heft.write(file, text);
     plugin.apply(session, { buildFolderPath: root } as HeftConfiguration, options);
+    // Heft applies every plugin first, and then gives access.
+    for (const request of requests) request();
     await use(heft);
   } finally {
     rmSync(root, { recursive: true });

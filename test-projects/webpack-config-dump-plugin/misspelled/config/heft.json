@@ -1,0 +1,18 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+  "phasesByName": {
+    "build": {
+      "tasksByName": {
+        "webpack-config-dump": {
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-webpack-config-dump-plugin",
+            "options": {
+              "outputFoldr": "temp"
+            }
+          }
+        }
+      }
+    }
+  }
+}
