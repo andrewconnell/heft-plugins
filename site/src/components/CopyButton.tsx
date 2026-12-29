@@ -25,11 +25,14 @@ export function CopyButton({ value, label, className = "", showLabel = false, ev
         // wide enough for each text, so that the buttons beside it stay in place
         showLabel ? "min-h-10 min-w-52 gap-2 border border-border-strong bg-card px-4 text-sm font-medium text-content" : "size-9 text-muted hover:text-content"
       } ${className}`}
-      {...(showLabel ? {} : { "aria-label": label, title: label })}
+      aria-label={label}
+      {...(showLabel ? {} : { title: label })}
     >
       <Icon name={done ? "check" : "copy"} className={`size-4.5 ${done ? "text-status-green" : ""}`} />
-      <span className={showLabel ? "" : "sr-only"} aria-live="polite">
-        {result || (showLabel ? label : "")}
+      {showLabel && <span aria-hidden="true">{result || label}</span>}
+      {/* only the result, so that the label is not announced when it comes back */}
+      <span className="sr-only" aria-live="polite">
+        {result}
       </span>
     </button>
   );

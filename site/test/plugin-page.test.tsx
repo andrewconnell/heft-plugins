@@ -42,10 +42,13 @@ it("copies the agent prompt and the runbook, and says so on the button", async (
   expect(buttons.map((button) => button.textContent)).toEqual(["Copy agent prompt", "Copy runbook"]);
   for (const button of buttons) {
     await act(async () => button.click());
-    expect(button.textContent).toBe("Copied");
+    expect(button.querySelector('[aria-hidden="true"]:not(svg)')?.textContent).toBe("Copied");
+    expect(button.querySelector("[aria-live]")?.textContent).toBe("Copied");
   }
   expect(writeText.mock.calls).toEqual([["Read x"], ["# Runbook\n"]]);
   act(() => vi.advanceTimersByTime(2000));
   expect(buttons[1]?.textContent).toBe("Copy runbook");
+  // the label coming back is not news, so a screen reader must not announce it
+  expect(buttons[1]?.querySelector("[aria-live]")?.textContent).toBe("");
   unmount();
 });

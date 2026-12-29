@@ -66,7 +66,7 @@ test("shows the runbook, and copies it and the agent prompt", async ({ page, con
   const runbook = page.getByRole("region", { name: "Agent runbook" });
   await expect(runbook.getByRole("heading", { name: "Agent runbook" })).toBeInViewport();
   await runbook.getByRole("button", { name: "Copy agent prompt" }).click();
-  await expect(runbook.getByRole("button", { name: "Copied" })).toBeVisible();
+  await expect(runbook.getByRole("button", { name: "Copy agent prompt" })).toContainText("Copied");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`${PLUGIN}llms.txt and follow it`);
   await runbook.getByRole("button", { name: "Copy runbook" }).click();
   const file = await (await request.get(`${PLUGIN}llms.txt`)).text();
