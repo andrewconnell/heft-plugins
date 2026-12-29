@@ -5,15 +5,17 @@ import type { HeftConfiguration, IHeftTaskSession } from '@rushstack/heft';
 import StylelintPlugin from './StylelintPlugin.js';
 
 /**
- * Runs the plugin on a temporary project that holds one stylesheet, and
- * returns the warnings it prints. The session is a hand-written fake: the
+ * Runs the plugin on a temporary project that holds one stylesheet, or none
+ * when `scss` is undefined, and returns the warnings it prints. The session is a hand-written fake: the
  * `jest` global does not exist when Jest runs in ESM mode.
  */
-async function lint(scss: string, stylelintrc: object): Promise<string[]> {
+async function lint(scss: string | undefined, stylelintrc: object): Promise<string[]> {
   const buildFolderPath = mkdtempSync(path.join(tmpdir(), 'heft-stylelint-'));
   try {
     mkdirSync(path.join(buildFolderPath, 'src'));
-    writeFileSync(path.join(buildFolderPath, 'src', 'a.scss'), scss);
+    if (scss !== undefined) {
+      writeFileSync(path.join(buildFolderPath, 'src', 'a.scss'), scss);
+    }
     writeFileSync(path.join(buildFolderPath, '.stylelintrc'), JSON.stringify(stylelintrc));
 
     const warnings: string[] = [];
@@ -56,5 +58,9 @@ describe('StylelintPlugin', () => {
   it('prints no warning for a clean file', async () => {
     const warnings = await lint('a { color: #fff; }\n', config);
     expect(warnings).toHaveLength(0);
+  });
+
+  it('fails when Stylelint throws, here because no file matches', async () => {
+    await expect(lint(undefined, config)).rejects.toThrow('No files matching the pattern');
   });
 });
