@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { setTimeout as wait } from 'node:timers/promises';
 import { readTarget, type ITarget } from './target.js';
 
 // The app catalog's REST API:
@@ -10,6 +9,10 @@ const TRIES: number = 4;
 const LONGEST_WAIT: number = 120;
 const DEFAULT_WAIT: number = 10;
 const TIMEOUT: number = 5 * 60_000;
+/** SharePoint can need a moment before it says that a package is deployed. */
+const CONFIRM_TRIES: number = 4;
+/** In seconds. */
+const CONFIRM_WAIT: number = 5;
 const GUID: RegExp = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 interface IRequest {
@@ -37,6 +40,9 @@ class RefusedError extends Error {
     super(message);
   }
 }
+
+// The global timer, so that a test can shorten a wait.
+const wait = (seconds: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 
 /** An address in a form that can be compared. */
 function plain(url: string): string {
@@ -98,7 +104,7 @@ export class AppCatalog {
 
     if (scope === 'tenant') {
       if (!tenantCatalog) {
-        throw new Error(`There is no tenant app catalog at ${origin}. A SharePoint administrator must create one first.`);
+        throw new Error(`There is no tenant app catalog at ${origin}. A SharePoint administrator must create one first. If it is new, wait a few minutes.`);
       }
       if (!isTenantCatalog) {
         // Print the address only if it is one.
@@ -155,25 +161,45 @@ export class AppCatalog {
 
   /** Asks SharePoint whether the package is deployed, and throws if not. */
   public async confirm(id: string): Promise<void> {
-    const app = await this._send(`${this._api}/AvailableApps/GetById('${id}')`);
-    const wrong = ['IsValidAppPackage', 'Deployed', 'CurrentVersionDeployed'].filter((field) => app[field] !== true);
-    if (wrong.length > 0) throw new Error(`SharePoint does not say that this is true: ${wrong.join(', ')}.`);
+    for (let attempt = 1; ; attempt++) {
+      const app = await this._send(`${this._api}/AvailableApps/GetById('${id}')`);
+      const wrong = ['IsValidAppPackage', 'Deployed', 'CurrentVersionDeployed'].filter((field) => app[field] !== true);
+      if (wrong.length === 0) return;
+      if (attempt === CONFIRM_TRIES) throw new Error(`SharePoint does not say that this is true: ${wrong.join(', ')}.`);
+      this._log(`SharePoint does not confirm the deploy yet. Asking again in ${CONFIRM_WAIT} seconds`);
+      await wait(CONFIRM_WAIT);
+    }
   }
 
   /** The address of the tenant app catalog, or nothing when there is none. */
   private async _readTenantCatalog(): Promise<string | undefined> {
-    const { origin } = this._target;
+    // Every site answers this. Ask the target, because the account may have
+    // no access to another site, such as the root site:
+    // https://learn.microsoft.com/sharepoint/dev/sp-add-ins/retrieve-tenant-app-catalog-url-rest
+    const { site } = this._target;
+    let found: unknown;
     try {
-      const { CorporateCatalogUrl: found } = await this._send(`${origin}/_api/SP_TenantSettings_Current`);
-      return typeof found === 'string' && found ? found : undefined;
+      ({ CorporateCatalogUrl: found } = await this._send(`${site}/_api/SP_TenantSettings_Current`));
     } catch (error) {
-      if (!(error instanceof RefusedError) || error.status !== 403) throw error;
+      if (!(error instanceof RefusedError)) throw error;
+      if (error.status === 404) {
+        throw new Error(`There is no site at ${site} (${error.what}). Correct the "siteUrl" option in config/heft.json.`);
+      }
+      if (error.status !== 403) throw error;
       // Going on would mean uploading to a target that nobody checked.
       throw new Error(
-        `The account that is signed in may not read which site has the tenant app catalog (${error.what}), so the plugin cannot ` +
-          `check the target. ${PERMISSIONS}`
+        `The account that is signed in may not read at ${site} which site has the tenant app catalog (${error.what}), so the plugin ` +
+          'cannot check the target. The rights of the person can be the cause: they need access to that site, and perhaps the role ' +
+          `of a SharePoint administrator. Or it is the permissions of the app. ${PERMISSIONS}`
       );
     }
+    // Only null means that there is none. Any other answer without an
+    // address leaves the target unchecked.
+    if (found === null) return undefined;
+    if (typeof found !== 'string' || !found) {
+      throw new Error(`SharePoint did not say at ${site} which site has the tenant app catalog, so the plugin cannot check the target.`);
+    }
+    return found;
   }
 
   private get _api(): string {
@@ -209,7 +235,7 @@ export class AppCatalog {
         const seconds = header !== null && /^\d+$/.test(header) ? Number(header) : DEFAULT_WAIT;
         if (attempt < TRIES && seconds <= LONGEST_WAIT) {
           this._log(`SharePoint is busy. Trying again in ${seconds} seconds`);
-          await wait(seconds * 1000);
+          await wait(seconds);
           continue;
         }
         throw new RefusedError(`SharePoint is limiting requests (${what}). Wait ${seconds} seconds or more, and run this again.`, status, what);

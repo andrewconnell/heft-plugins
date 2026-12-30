@@ -114,7 +114,7 @@ describe('--deploy', () => {
       ]);
       expect(sharePoint.commands()).toEqual([`util accesstoken get --resource ${HOST} --new --output text`]);
       expect(paths(sharePoint)).toEqual([
-        'GET /_api/SP_TenantSettings_Current',
+        'GET /sites/appcatalog/_api/SP_TenantSettings_Current',
         `POST ${TENANT_API}/Add(overwrite=true, url='my-app.sppkg')`,
         `POST ${TENANT_API}/AvailableApps/GetById('${APP_ID}')/Deploy`,
         `GET ${TENANT_API}/AvailableApps/GetById('${APP_ID}')`
@@ -131,7 +131,8 @@ describe('--deploy', () => {
     await run({ options: { ...SITE, skipFeatureDeployment: true } }, ({ error, sharePoint }) => {
       expect(error).toBe('');
       expect(paths(sharePoint)).toEqual([
-        'GET /_api/SP_TenantSettings_Current',
+        // Never the root site, which the fake server refuses.
+        'GET /sites/marketing/_api/SP_TenantSettings_Current',
         "GET /sites/marketing/_api/web/GetFolderByServerRelativePath(DecodedUrl='AppCatalog')?$select=Exists",
         `POST ${SITE_API}/Add(overwrite=true, url='my-app.sppkg')`,
         `POST ${SITE_API}/AvailableApps/GetById('${APP_ID}')/Deploy`,
@@ -395,8 +396,24 @@ describe('SharePoint refuses', () => {
   for (const options of [TENANT, SITE]) {
     it(`uploads nothing to ${options.siteUrl} when the account may not read where the tenant app catalog is`, async () => {
       await run({ options, sharePoint: failOn('SP_Tenant', 403) }, ({ error, sharePoint }) => {
-        expect(error).toMatch(/may not read which site has the tenant app catalog \(HTTP 403\).*Nothing was uploaded/);
+        expect(error).toMatch(/may not read at .* which site has the tenant app catalog \(HTTP 403\).*rights of the person.*Nothing was uploaded/);
         expect(uploads(sharePoint)).toBe(0);
+      });
+    });
+
+    it(`uploads nothing to ${options.siteUrl} when SharePoint does not say where the tenant app catalog is`, async () => {
+      for (const body of [{}, 'not JSON', { CorporateCatalogUrl: 1 }, { CorporateCatalogUrl: '' }]) {
+        await run({ options, sharePoint: failOn('SP_Tenant', 200, body) }, ({ error, sharePoint }) => {
+          expect(error).toMatch(/did not say at .* which site has the tenant app catalog.*Nothing was uploaded/);
+          expect(uploads(sharePoint)).toBe(0);
+        });
+      }
+    });
+
+    it(`says that there is no site at ${options.siteUrl}`, async () => {
+      await run({ options, sharePoint: failOn('SP_Tenant', 404) }, ({ error, sharePoint }) => {
+        expect(error).toMatch(/There is no site at .*\(HTTP 404\).*"siteUrl".*Nothing was uploaded/);
+        expect(sharePoint.requests).toHaveLength(1);
       });
     });
   }
@@ -405,9 +422,34 @@ describe('SharePoint refuses', () => {
     const app = { IsValidAppPackage: true, Deployed: false };
     const answer: IFakeSharePointSetup['answer'] = ({ method, url }) =>
       method === 'GET' && url.includes('AvailableApps') ? { body: app } : undefined;
-    await run({ sharePoint: { answer } }, ({ error, lines }) => {
-      expect(error).toMatch(/could not confirm that it is deployed: .*this is true: Deployed, CurrentVersionDeployed\./);
+    await run({ sharePoint: { answer } }, ({ error, lines, sharePoint }) => {
+      expect(error).toMatch(/accepted the deploy, but does not confirm it: .*this is true: Deployed, CurrentVersionDeployed\..*safe to run this again/);
       expect(lines.join()).not.toContain('Deployed');
+      expect(paths(sharePoint).filter((line) => line === `GET ${TENANT_API}/AvailableApps/GetById('${APP_ID}')`)).toHaveLength(4);
+      expect(sharePoint.shortened()).toBe(3);
+      // It asks again, and does not upload or deploy again.
+      expect(uploads(sharePoint)).toBe(2);
+    });
+  });
+
+  it('asks again when SharePoint confirms the deploy late', async () => {
+    let asked = 0;
+    const answer: IFakeSharePointSetup['answer'] = ({ method, url }) =>
+      method === 'GET' && url.includes('AvailableApps') && ++asked < 3 ? { body: { IsValidAppPackage: true, Deployed: false } } : undefined;
+    await run({ sharePoint: { answer } }, ({ error, lines, sharePoint }) => {
+      expect(error).toBe('');
+      expect(asked).toBe(3);
+      expect(sharePoint.shortened()).toBe(2);
+      expect(lines.at(-1)).toMatch(/^Deployed my-app\.sppkg/);
+    });
+  });
+
+  it('does not ask again when the question itself fails', async () => {
+    const answer: IFakeSharePointSetup['answer'] = ({ method, url }) =>
+      method === 'GET' && url.includes('AvailableApps') ? { status: 500 } : undefined;
+    await run({ sharePoint: { answer } }, ({ error, sharePoint }) => {
+      expect(error).toMatch(/does not confirm it: .*HTTP 500/);
+      expect(sharePoint.shortened()).toBe(0);
     });
   });
 

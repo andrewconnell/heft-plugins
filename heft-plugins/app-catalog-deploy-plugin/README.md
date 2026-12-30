@@ -74,7 +74,7 @@ The plugin then does this, and stops at the first step that fails:
 1. Asks the CLI for Microsoft 365 for a token for your tenant
 1. Checks that the site has the app catalog that `scope` names
 1. Uploads the package. It replaces a package with the same file name
-1. Deploys it, and asks SharePoint whether it is deployed
+1. Deploys it, and asks SharePoint whether it is deployed, up to four times in 15 seconds
 
 The last line is `Deployed my-app.sppkg to the tenant app catalog at …`.
 
@@ -106,9 +106,9 @@ An option with the wrong name, type or value fails every build, also without `--
 | Who can use the solution | Every site in the tenant | Only that site collection |
 | With `skipFeatureDeployment` | It is available in every site at once | It is available in that site collection at once |
 
-The plugin does not look for a catalog by itself, so that `config/heft.json` always says where a deploy goes. It asks SharePoint for the address of the tenant app catalog and compares. A `siteUrl` of another site with the default `scope` fails, and so does the site of the tenant app catalog with `"scope": "site"`. If the account may not read that address, the plugin uploads nothing, for both scopes, because it cannot check the target.
+The plugin does not look for a catalog by itself, so that `config/heft.json` always says where a deploy goes. It asks the site in `siteUrl` for the address of the tenant app catalog and compares. A `siteUrl` of another site with the default `scope` fails, and so does the site of the tenant app catalog with `"scope": "site"`. If the account may not read that address, the plugin uploads nothing, for both scopes, because it cannot check the target.
 
-`m365 spo tenant appcatalogurl get` prints the address of the tenant app catalog.
+`m365 spo tenant appcatalogurl get` prints the address of the tenant app catalog. Microsoft says that SharePoint can give no address (`null`) for a few minutes after the tenant app catalog is created.
 
 ### Sign in
 
@@ -123,7 +123,7 @@ The Entra app that the CLI signs in with needs these permissions of **Office 365
 
 Microsoft plans to require `SharePointTenantSettings.ReadWrite.All` from January 31, 2027. Grant it before that date, or uploads to the tenant app catalog from a build server can stop working. See [Microsoft's page about this permission](https://learn.microsoft.com/sharepoint/dev/spfx/tenant-app-catalog-app-only-permissions).
 
-- **The person** must be able to manage the app catalog
+- **The person** must be able to manage the app catalog, and to read the address of the tenant app catalog at the site in `siteUrl`. It is not confirmed that a site collection administrator who is not also a SharePoint administrator may read it. If they may not, they cannot deploy to the app catalog of their own site with this plugin
 - **The tenant** must be the one in `siteUrl`. `m365 status` shows who is signed in
 
 ## Examples
@@ -171,8 +171,10 @@ A message that ends with `Nothing was uploaded` changed nothing in the tenant.
 - **`Not signed in: there is no "m365" command`** Install the CLI for Microsoft 365. When it is a development dependency of the project, start the build with `npm run` or `npx`.
 - **`Not signed in: "m365" gave no token …`** Run `m365 login`, for the tenant in `siteUrl`. If the message has a code such as `AADSTS500011`, look it up in [Microsoft's list](https://learn.microsoft.com/entra/identity-platform/reference-error-codes).
 - **`SharePoint did not accept the sign-in`** Sign in again. On a build server, check that the app signs in with a certificate or a federated identity.
-- **`You have no rights to the app catalog …`, `The account that is signed in may not read which site has the tenant app catalog`** See [Sign in](#sign-in). On a build server that deploys to the tenant app catalog, check `SharePointTenantSettings.ReadWrite.All` first.
-- **`There is no tenant app catalog …`, `There is no app catalog at …`** A SharePoint administrator must create the catalog, or turn it on for the site. Or `siteUrl` is wrong.
+- **`You have no rights to the app catalog …`, `The account that is signed in may not read at … which site has the tenant app catalog`** The person can have too few rights, or the app too few permissions. See [Sign in](#sign-in). On a build server that deploys to the tenant app catalog, check `SharePointTenantSettings.ReadWrite.All` first.
+- **`There is no tenant app catalog …`, `There is no app catalog at …`** A SharePoint administrator must create the catalog, or turn it on for the site. Or `siteUrl` is wrong. If the tenant app catalog is new, wait a few minutes.
+- **`There is no site at …`** Correct `siteUrl`.
+- **`SharePoint did not say at … which site has the tenant app catalog`** The answer did not have the address, so the plugin stopped. Try again, and check `siteUrl`.
 - **`The site … does not have the tenant app catalog`** Correct `siteUrl`, or set `scope` to `"site"`.
 - **`The site … has the app catalog of the whole tenant`** Correct `siteUrl`, or remove `scope` if every site must get the solution.
 - **`The "siteUrl" option is not the address of a SharePoint Online site`** Use the address of the site itself. Pages, libraries, the admin center and SharePoint Server do not work.
@@ -181,7 +183,7 @@ A message that ends with `Nothing was uploaded` changed nothing in the tenant.
 - **`SharePoint is limiting requests`** The plugin waited as long as SharePoint asked, up to three times and two minutes each. Wait, and deploy again.
 - **`Could not upload …`** The package is not deployed. If the connection broke, the file can be in the app catalog. The app catalog of a site keeps its library when an administrator turns it off, so the plugin finds the library, and SharePoint can refuse the upload. Ask the administrator whether it is turned on.
 - **`Uploaded …, but could not deploy it`** The new package is in the app catalog and is not deployed. Deploy again, or open the app catalog and deploy or delete it there.
-- **`Uploaded … and deployed it, but could not confirm`** SharePoint accepted the deploy, and then did not say that the package is valid and deployed. Look at the package in the app catalog, which has a column for errors.
+- **`SharePoint accepted the deploy, but does not confirm it`** SharePoint did not say in time that the package is valid and deployed. Look at the package in the app catalog, which has a column for errors. It is safe to deploy again.
 - **Nothing happens with `npm run build --deploy`:** the `--` is missing. Use `npm run build -- --deploy`.
 - **`The connection to … failed`** Behind a proxy, set `NODE_USE_ENV_PROXY=1` and `HTTPS_PROXY`.
 - **`Unrecognized arguments: --deploy`** Only `heft package-solution` knows the flag.

@@ -16,7 +16,7 @@ Notes for work on `@andrewconnell/heft-app-catalog-deploy-plugin`. The rules for
 - **Nothing that came from outside is printed as it is.** Messages have a status, and a code or an id that matches a strict pattern. Never add the text of a response or what `m365` wrote
 - **Every check that needs no network comes first,** and each error says whether something was uploaded
 - **A development bundle needs two signs:** no hash in its name, and webpack's `!*** module ***!` comments. SPFx sets the hash with `--production` only, and webpack writes the comments in development mode only. Each sign alone can also be in a good package
-- **The address of the tenant app catalog is read for both scopes,** and an account that may not read it cannot deploy. Otherwise a wrong `scope` could write to a target that nobody checked
+- **The address of the tenant app catalog is read for both scopes,** from the site in `siteUrl`, because the account may have no access to the root site. An account that may not read it cannot deploy, and neither can anybody when the answer has no address and no `null`. Otherwise a wrong `scope` could write to a target that nobody checked
 - **No `runIncremental`.** In watch mode Heft uses `run`, which refuses `--deploy`
 
 ## Tests

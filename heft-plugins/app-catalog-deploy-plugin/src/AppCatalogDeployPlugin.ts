@@ -83,8 +83,8 @@ export default class AppCatalogDeployPlugin implements IHeftTaskPlugin<IAppCatal
       await explain(
         catalog.confirm(id),
         (reason) =>
-          `Uploaded ${name} to ${target.name} and deployed it, but could not confirm that it is deployed: ${reason} ` +
-          'Look at the package in the app catalog before you run this again.'
+          `Uploaded ${name} to ${target.name}. SharePoint accepted the deploy, but does not confirm it: ${reason} ` +
+          'Look at the package in the app catalog. It is safe to run this again.'
       );
       log(`Deployed ${name} to ${target.name}`);
     });

@@ -31,6 +31,8 @@ export interface IFakeSharePoint {
   requests: IFakeRequest[];
   /** What the plugin ran `m365` with, one line for each time. */
   commands(): string[];
+  /** How often the plugin waited 5 seconds. The fake does not wait. */
+  shortened(): number;
 }
 
 export interface IFakeSharePointSetup {
@@ -42,7 +44,9 @@ export interface IFakeSharePointSetup {
 }
 
 function normalAnswer({ url }: IFakeRequest, tenantCatalog: string | null): IFakeAnswer {
-  if (url === '/_api/SP_TenantSettings_Current') return { body: { CorporateCatalogUrl: tenantCatalog } };
+  // Many accounts have no access to the root site.
+  if (url.startsWith('/_api/')) return { status: 403, body: {} };
+  if (url.endsWith('/_api/SP_TenantSettings_Current')) return { body: { CorporateCatalogUrl: tenantCatalog } };
   if (url.includes('GetFolderByServerRelativePath')) return { body: { Exists: true } };
   if (url.includes('/Add(')) return { body: { UniqueId: APP_ID } };
   if (url.endsWith('/Deploy')) return { body: { 'odata.null': true } };
@@ -80,11 +84,17 @@ export async function withFakeSharePoint(
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
 
-  const { fetch } = globalThis;
+  const { fetch, setTimeout } = globalThis;
   const { connect } = Socket.prototype;
   const { PATH } = process.env;
   // Only the fake. noRealCli.spec.util.ts has taken the real PATH away.
   process.env.PATH = bin;
+  let shortened = 0;
+  globalThis.setTimeout = ((callback: () => void, delay?: number) => {
+    if (delay !== 5000) return setTimeout(callback, delay);
+    shortened++;
+    return setTimeout(callback, 0);
+  }) as typeof setTimeout;
   globalThis.fetch = (input, init) => {
     const url = String(input);
     if (url.startsWith(`${HOST}/`)) return fetch(`http://127.0.0.1:${port}${url.slice(HOST.length)}`, init);
@@ -103,10 +113,11 @@ export async function withFakeSharePoint(
 
   try {
     const commands = (): string[] => (existsSync(calls) ? readFileSync(calls, 'utf8').trim().split('\n') : []);
-    await use({ requests, commands });
+    await use({ requests, commands, shortened: () => shortened });
     if (refused.length > 0) throw new Error(`The plugin tried to reach ${refused.join(', ')}`);
   } finally {
     globalThis.fetch = fetch;
+    globalThis.setTimeout = setTimeout;
     Socket.prototype.connect = connect;
     process.env.PATH = PATH;
     server.closeAllConnections();

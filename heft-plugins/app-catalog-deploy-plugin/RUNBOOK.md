@@ -110,7 +110,7 @@ Do this only when the person asks for a deploy. Do all of it again for each depl
 
    Check: the last line of the task is `Deployed … to …`, with the target that the person approved.
 
-1. If it fails, do not run it again by yourself. Report the message. `Nothing was uploaded` means that the tenant did not change. `Uploaded …` means that it did: the rest of the message says whether the new package is deployed.
+1. If it fails, do not run it again by yourself, also when the message says that this is safe: a second run is a new deploy that needs its own approval. Report the message. `Nothing was uploaded` means that the tenant did not change. `Uploaded …` means that it did: the rest of the message says whether the new package is deployed.
 
 ## Undo
 

@@ -52,7 +52,9 @@ function start(): Promise<number> {
 
       let status = request.headers.authorization === 'Bearer fake-header.fake-payload.fake-signature' ? 200 : 401;
       let answer: object = {};
-      if (url === '/_api/SP_TenantSettings_Current') answer = { CorporateCatalogUrl: `${HOST}/sites/appcatalog` };
+      // Many accounts have no access to the root site.
+      if (url.startsWith('/_api/')) status = 403;
+      else if (url.endsWith('/_api/SP_TenantSettings_Current')) answer = { CorporateCatalogUrl: `${HOST}/sites/appcatalog` };
       else if (url.includes('GetFolderByServerRelativePath')) answer = { Exists: true };
       else if (isUpload) answer = { UniqueId: 'a8b2c5de-1111-4222-8333-444455556666' };
       else if (request.method === 'GET') answer = { IsValidAppPackage: true, Deployed: true, CurrentVersionDeployed: true };
