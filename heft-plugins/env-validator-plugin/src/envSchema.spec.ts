@@ -107,6 +107,23 @@ describe('readEnvSchema', () => {
     expect(check({ definitions, allOf: [{ $ref: '#/definitions/key' }], ...definitions.choice }, {})).toHaveLength(2);
   });
 
+  it('reports the same choice once for each variable that breaks it', () => {
+    const schema = { patternProperties: { '^KEY': { anyOf: [{ type: 'integer' }, { type: 'boolean' }] } } };
+    const problem = (name: string): string =>
+      `One of these must be fixed: ${name} must be integer (set in the environment); ${name} must be boolean (set in the environment)`;
+    expect(check(schema, { KEY_A: 'x', KEY_B: 'x' })).toEqual([problem('KEY_A'), problem('KEY_B')]);
+  });
+
+  it('does not copy a schema without limit', () => {
+    const definitions: Record<string, object> = { d20: { type: 'string', minLength: 2 } };
+    for (let i = 0; i < 20; i++) definitions[`d${i}`] = { anyOf: [{ $ref: `#/definitions/d${i + 1}` }, { $ref: `#/definitions/d${i + 1}` }] };
+    const start = performance.now();
+    const schema = { definitions, ...one({ $ref: '#/definitions/d0' }) };
+    expect(check(schema, { A: 'long enough' })).toEqual([]);
+    expect(check(schema, { A: 'x' })).toContain('A must NOT have fewer than 2 characters (set in the environment)');
+    expect(performance.now() - start).toBeLessThan(4000);
+  });
+
   it('still reads a $ref that leads back to itself, or to a schema with an $id', () => {
     const loop = { definitions: { a: { type: 'object', required: ['A'], allOf: [{ anyOf: [true, { $ref: '#/definitions/a' }] }] } }, $ref: '#/definitions/a' };
     expect(check(loop, {})).toEqual(['A is missing. Set it in the environment or in .env']);
@@ -138,10 +155,24 @@ describe('readEnvSchema', () => {
     ['dependentSchemas', { dependencies: { MODE: { patternProperties: { '^KEY': false } } } }]
   ])('does not show a name that only .env has, with %s', (_keyword, schema) => {
     for (const name of [`KEY: https://h/?tok${SECRET}`, 'KEYs3cr3t', `KEY ${SECRET}`]) {
-      const problems = checkFile(schema, { MODE: 'x', [name]: 'x' });
-      expect(problems).toHaveLength(1);
-      expect(problems.join()).not.toMatch(/s3cr3t|not-a-real|https/);
+      // also next to variables that the schema lists and that the pattern matches
+      for (const properties of [{}, { KEY: { type: 'string' }, KEY_A: { type: 'integer' }, MODE: { type: 'string' } }]) {
+        const problems = checkFile({ ...schema, properties }, { MODE: 'x', [name]: 'x' });
+        // MODE is a second one where the rule is for every variable
+        expect(problems.filter((problem) => !problem.startsWith('MODE '))).toHaveLength(1);
+        expect(problems.join()).not.toMatch(/s3cr3t|not-a-real|https/);
+      }
     }
+  });
+
+  it('names a variable that is in properties and also matches patternProperties', () => {
+    const uri = { type: 'string', format: 'uri' };
+    const schema = { properties: { CONTOSO_API_URL: { type: 'string' } }, patternProperties: { '^CONTOSO_': uri } };
+    expect(checkFile(schema, { CONTOSO_API_URL: 'https://example.com' })).toEqual([]);
+    expect(checkFile(schema, { CONTOSO_API_URL: SECRET, [`CONTOSO_KEY ${SECRET}`]: 'x', CONTOSO_KEYs3cr3t: 'x' })).toEqual([
+      'CONTOSO_API_URL must match format "uri" (set in .env)',
+      'A variable whose name is not in the schema must match format "uri" (set in .env)'
+    ]);
   });
 
   it('shows a name that the schema or the environment has', () => {

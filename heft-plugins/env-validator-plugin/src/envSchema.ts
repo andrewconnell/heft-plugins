@@ -26,6 +26,9 @@ export interface IEnvSchema {
 // others, such as PATH.
 const WHOLE_ENVIRONMENT: string[] = ['propertyNames', 'minProperties', 'maxProperties', 'unevaluatedProperties'];
 
+// A chain of definitions that use the next one twice doubles at each step.
+const MAX_INLINED: number = 1000;
+
 const TYPES: string[] = ['string', 'number', 'integer', 'boolean'];
 
 // The numbers that JSON knows. Number() also takes "", " 5 " and "0x1F".
@@ -72,10 +75,11 @@ function textsIn(value: unknown): string[] {
 /**
  * Puts the target of each local `$ref` in its place. Ajv's errors then say
  * which part of an `anyOf` they are in, which a `$ref` hides. A `$ref` that
- * leads back to itself stays.
+ * leads back to itself stays. Throws when there are too many: `count` has the
+ * number so far.
  */
-function inline(root: AnySchemaObject, schema: unknown, open: string[] = []): unknown {
-  if (Array.isArray(schema)) return schema.map((item) => inline(root, item, open));
+function inline(root: AnySchemaObject, schema: unknown, count: { inlined: number } = { inlined: 0 }, open: string[] = []): unknown {
+  if (Array.isArray(schema)) return schema.map((item) => inline(root, item, count, open));
   if (!isObject(schema)) return schema;
   const { $ref, ...own } = schema;
   const local = typeof $ref === 'string' && $ref.startsWith('#/') && !open.includes($ref) ? $ref : undefined;
@@ -83,11 +87,12 @@ function inline(root: AnySchemaObject, schema: unknown, open: string[] = []): un
     Object.entries(local ? own : schema).map(([key, value]) => [
       key,
       // These hold values, or the targets themselves.
-      ['const', 'enum', 'default', 'examples', 'definitions', '$defs'].includes(key) ? value : inline(root, value, open)
+      ['const', 'enum', 'default', 'examples', 'definitions', '$defs'].includes(key) ? value : inline(root, value, count, open)
     ])
   );
   if (!local) return rest;
-  const target = inline(root, lookUp(root, local), [...open, local]);
+  if (++count.inlined > MAX_INLINED) throw new Error('Too many $refs');
+  const target = inline(root, lookUp(root, local), count, [...open, local]);
   if (Object.keys(own).length === 0) return target;
   return { ...rest, allOf: [...(Array.isArray(rest.allOf) ? rest.allOf : []), target] };
 }
@@ -116,7 +121,7 @@ function parse(text: string): unknown {
 }
 
 function createValidator($schema: unknown): Ajv | Ajv2020 {
-  const options: Options = { allErrors: true, strict: true, allowUnionTypes: true, strictRequired: false, logger: false };
+  const options: Options = { allErrors: true, strict: true, allowUnionTypes: true, strictRequired: false, allowMatchingProperties: true, logger: false };
   const dialect = String($schema ?? 'http://json-schema.org/draft-07/schema').replace(/#$/, '').replace(/^https?:\/\//, '');
   let ajv: Ajv | Ajv2020;
   if (dialect === 'json-schema.org/draft-07/schema') ajv = new Ajv(options);
@@ -153,7 +158,8 @@ export function readEnvSchema(text: string, envFile: string): IEnvSchema {
     try {
       validate = compile(inline(root, root) as AnySchemaObject);
     } catch {
-      // Strict mode can refuse types side by side that a $ref kept apart.
+      // The copy got too large, or strict mode refuses types side by side
+      // that a $ref kept apart.
       // The schema is valid, so use it as it is.
     }
   }
@@ -207,10 +213,20 @@ export function readEnvSchema(text: string, envFile: string): IEnvSchema {
     validate(data);
     // "if" adds nothing to the problems that its "then" or "else" found.
     // The same goes for the parts of a nested "propertyNames".
-    const errors = (validate.errors ?? []).filter(({ keyword, propertyName }) => keyword !== 'if' && propertyName === undefined);
+    const found = (validate.errors ?? []).filter(({ keyword, propertyName }) => keyword !== 'if' && propertyName === undefined);
+    // A rule that is reached in many ways, through a $ref, fails in each.
+    const errors = [
+      ...new Map(
+        found.map((error) => [
+          JSON.stringify([error.instancePath, error.schemaPath, error.params.property, error.params.missingProperty]),
+          error
+        ])
+      ).values()
+    ];
     // One problem for a choice, and not one for each way to meet it.
     const choices = errors.filter(({ keyword }) => keyword === 'anyOf' || keyword === 'oneOf');
-    const inside = (error: ErrorObject, choice: ErrorObject): boolean => error.schemaPath.startsWith(`${choice.schemaPath}/`);
+    const inside = (error: ErrorObject, choice: ErrorObject): boolean =>
+      error.schemaPath.startsWith(`${choice.schemaPath}/`) && (!choice.instancePath || error.instancePath === choice.instancePath);
     const partsOf = (choice: ErrorObject): ErrorObject[] => errors.filter((error) => inside(error, choice));
     const problems = errors
       .filter((error) => !choices.some((choice) => inside(error, choice)))
