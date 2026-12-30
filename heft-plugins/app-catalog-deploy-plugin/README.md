@@ -100,7 +100,7 @@ An option with the wrong name, type or value fails every build, also without `--
 
 ### Which app catalog
 
-| | `"scope": "tenant"` | `"scope": "site"` |
+| Question | `"scope": "tenant"` | `"scope": "site"` |
 | --- | --- | --- |
 | `siteUrl` | The site of the tenant app catalog, often `/sites/appcatalog` | The site collection that has its own app catalog |
 | Who can use the solution | Every site in the tenant | Only that site collection |
