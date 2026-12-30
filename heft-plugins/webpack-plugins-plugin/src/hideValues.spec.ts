@@ -41,6 +41,37 @@ describe('hideValues', () => {
     expect(hideValues('got \ud800abc', '\ud800abc')).toBe('got [hidden]');
   });
 
+  it('hides the part of a value that Node.js shows in its own messages', () => {
+    const value = 'supersecrettokenvalue-0123456789';
+    const messageOf = (work: () => unknown): string => {
+      try {
+        work();
+      } catch (error) {
+        return (error as Error).message;
+      }
+      throw new Error('It did not fail');
+    };
+    const list = '[123456789012345,x23456789012345678]';
+    const cases: [value: string, text: string, shown: RegExp][] = [
+      [value, messageOf(() => Buffer.alloc(value as unknown as number)), /supe|secr/],
+      [value, messageOf(() => JSON.parse(value)), /supe|secr/],
+      [value, messageOf(() => JSON.parse(`[1, 2, 3, 4, 5, 6, ${value}]`)), /supe|secr/],
+      // shows a part from the middle
+      [list, messageOf(() => JSON.parse(list)), /345,|x234/]
+    ];
+    for (const [option, text, shown] of cases) {
+      expect(text).toMatch(shown);
+      expect(text).not.toContain(option);
+      expect(hideValues(text, { option })).not.toMatch(shown);
+      expect(hideValues(text, { option })).toContain('[hidden]');
+    }
+  });
+
+  it('hides a short start of a value before "...", and keeps other words there', () => {
+    expect(hideValues("got 'abc...' and abc", 'abcdef')).toBe("got '[hidden]...' and abc");
+    expect(hideValues('got abcd… after loading...', 'abcdef')).toBe('got [hidden]… after loading...');
+  });
+
   it('takes values as text, not as a pattern', () => {
     expect(hideValues('a.*b and axxb $& (x', ['a.*b', '$& (x'])).toBe('[hidden] and axxb [hidden]');
   });

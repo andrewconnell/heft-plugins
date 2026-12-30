@@ -406,6 +406,18 @@ describe('WebpackPluginsPlugin', () => {
         new RegExp(`The error was: Cannot find module 'webpack'\\. Run "npm install --save-dev --save-exact webpack@${WEBPACK_VERSION}", which is the webpack of this build\\.$`)
       ],
       [
+        'the package needs a file that this version of webpack does not have',
+        {},
+        { ...cjs('demo', 'require("webpack/lib/node/Gone");'), ...cjs('webpack', '') },
+        new RegExp(`Cannot find module 'webpack/lib/node/Gone'\\. This version of demo does not support webpack ${WEBPACK_VERSION}, .* Install another version of demo\\.$`)
+      ],
+      [
+        'a function returns a function, which inherits an apply method',
+        {},
+        cjs('demo', 'module.exports = function externals() { return () => {}; };'),
+        /what it creates has no "apply" method\. Set "export"/
+      ],
+      [
         'an ESM-only package needs webpack',
         {},
         esm('demo', 'import "webpack";'),

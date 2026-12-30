@@ -15,7 +15,7 @@
             "pattern": "^[^./\\\\\\s][^\\\\\\s]*$"
           },
           "export": {
-            "description": "Name of the plugin's export. Without it, the plugin is the package's default export, or its only webpack plugin.",
+            "description": "Name of the plugin's export. Without it, the plugin is the default export if that is a class with \"apply\", then the only such class among the other exports, then a default export that is another class or a function that returns the plugin.",
             "type": "string",
             "minLength": 1
           },

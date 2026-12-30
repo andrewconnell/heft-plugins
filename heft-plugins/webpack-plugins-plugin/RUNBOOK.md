@@ -66,7 +66,7 @@ It ends with a working build and an open pull request. It does not merge, deploy
    }
    ```
 
-   `export` is needed only when the package has several webpack plugins. "Which export it uses" in `node_modules/@andrewconnell/heft-webpack-plugins-plugin/README.md` shows how to translate `require` and `import`.
+   `export` is needed when the package has several webpack plugins, or when a named function creates the plugin and there is no default export that does. "Which export it uses" in `node_modules/@andrewconnell/heft-webpack-plugins-plugin/README.md` shows how to translate `require` and `import`.
 
    Check: the file is valid JSON, and every task that was there before is still there.
 

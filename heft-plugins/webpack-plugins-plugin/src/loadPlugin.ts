@@ -140,7 +140,7 @@ export function chooseExport(module: Members, wanted?: string): PluginFactory {
 }
 
 /** Whether the package is in a node_modules folder that `root` can see. */
-function isInstalled(root: string, name: string): boolean {
+export function isInstalled(root: string, name: string): boolean {
   const folders = createRequire(path.join(root, 'package.json')).resolve.paths(name) ?? [];
   return folders.some((folder) => existsSync(path.join(folder, packageName(name), 'package.json')));
 }

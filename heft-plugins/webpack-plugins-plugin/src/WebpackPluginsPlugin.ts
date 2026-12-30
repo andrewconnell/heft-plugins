@@ -4,7 +4,7 @@ import { isPromise } from 'node:util/types';
 import type { HeftConfiguration, IHeftTaskPlugin, IHeftTaskSession } from '@rushstack/heft';
 import type { IWebpackConfiguration, IWebpackPluginAccessor } from '@rushstack/heft-webpack5-plugin';
 import { hideValues } from './hideValues.js';
-import { loadPlugin, messageOf, packageName, type PluginFactory } from './loadPlugin.js';
+import { isInstalled, loadPlugin, messageOf, packageName, type PluginFactory } from './loadPlugin.js';
 
 export const PLUGIN_NAME: string = 'webpack-plugins-plugin';
 
@@ -32,14 +32,24 @@ const label = (entry: IWebpackPluginEntry): string => entry.package + (entry.exp
 const FIND_VERSION: string =
   'Remove this entry, build once, and install the version in "Using Webpack version …" with "npm install --save-dev --save-exact webpack@<version>"';
 
+async function readVersion(findWebpack: () => Promise<string>): Promise<string | undefined> {
+  try {
+    return (JSON.parse(await readFile(path.join(await findWebpack(), 'package.json'), 'utf-8')) as { version: string }).version;
+  } catch {
+    return undefined;
+  }
+}
+
 /** How to install the webpack that the build uses, and no other version. */
 async function installWebpack(findWebpack: () => Promise<string>): Promise<string> {
-  try {
-    const { version } = JSON.parse(await readFile(path.join(await findWebpack(), 'package.json'), 'utf-8')) as { version: string };
-    return `Run "npm install --save-dev --save-exact webpack@${version}", which is the webpack of this build`;
-  } catch {
-    return FIND_VERSION;
-  }
+  const version = await readVersion(findWebpack);
+  return version ? `Run "npm install --save-dev --save-exact webpack@${version}", which is the webpack of this build` : FIND_VERSION;
+}
+
+/** For a package that needs a file of webpack that is not there. */
+async function otherVersion(name: string, findWebpack: () => Promise<string>): Promise<string> {
+  const version = (await readVersion(findWebpack)) ?? 'as installed';
+  return `This version of ${name} does not support webpack ${version}, which is the webpack of this build. Install another version of ${name}`;
 }
 
 /** Creates one plugin. A plugin can change its options, so it gets a copy. */
@@ -52,7 +62,9 @@ function create(factory: PluginFactory, { options }: IWebpackPluginEntry): unkno
   }
   // An async function is no plugin. Its error must not end the process.
   if (isPromise(plugin)) plugin.catch(() => {});
-  if (typeof (plugin as { apply?: unknown } | null)?.apply !== 'function') {
+  const apply = (plugin as { apply?: unknown } | null | undefined)?.apply;
+  // Every function inherits that apply, which is not webpack's.
+  if (typeof apply !== 'function' || apply === Function.prototype.apply) {
     throw new Error('it is not a webpack plugin, because what it creates has no "apply" method. Set "export" to the name of the plugin');
   }
   return plugin;
@@ -73,7 +85,8 @@ export default class WebpackPluginsPlugin implements IHeftTaskPlugin<IWebpackPlu
         } catch (error) {
           // Common with pnpm, when a package does not declare webpack.
           if (!/Cannot find (module|package) 'webpack['/]/.test(messageOf(error))) throw error;
-          throw new Error(`${messageOf(error)}. ${await installWebpack(findWebpack)}`);
+          const help = isInstalled(heft.buildFolderPath, 'webpack') ? otherVersion(name, findWebpack) : installWebpack(findWebpack);
+          throw new Error(`${messageOf(error)}. ${await help}`);
         }
       }
       // webpack's own plugins work only with the webpack that they belong
