@@ -1,0 +1,164 @@
+# @andrewconnell/heft-source-maps-plugin
+
+Creates source maps for production builds of SharePoint Framework projects, and can add them to the package.
+
+[Documentation](https://heftplugins.andrewconnell.com/plugins/source-maps/) · [Runbook for AI agents](https://heftplugins.andrewconnell.com/plugins/source-maps/llms.txt) · [All plugins](https://heftplugins.andrewconnell.com/)
+
+Production builds of SharePoint Framework (SPFx) projects have no source maps, so an error in a deployed web part shows a position in minified code. This plugin turns on the maps that SPFx can create, but has no setting for. With them, the browser and error reports can show your TypeScript. It collects no data.
+
+**Source maps contain your source code.** Without options, they stay in `dist` on the computer that builds. Read [Who can read the source code](#who-can-read-the-source-code) before you turn on an option.
+
+## Install
+
+The project must build with Heft, as new projects do from SPFx 1.22 on. A project that builds with gulp cannot use this plugin.
+
+```bash
+npm install --save-dev @andrewconnell/heft-source-maps-plugin
+```
+
+## Configure
+
+Add the task to `config/heft.json`. A new SPFx project does not have this file, so create it:
+
+```json
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+  "phasesByName": {
+    "build": {
+      "tasksByName": {
+        "source-maps": {
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-source-maps-plugin"
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+If the file exists, add only the `source-maps` task to `phasesByName.build.tasksByName`.
+
+Then run `npx heft build --clean --production`. The output has the line `[build:source-maps] Created source maps in dist: 1. The bundles do not point to them.` The number is the number of bundles, and each one has a map next to it, such as `hello-world-web-part_88f7….js.map`.
+
+| Build | What the plugin does |
+| --- | --- |
+| `heft build --production` | Creates the maps in `dist` |
+| `heft build`, `heft build-watch`, `heft start` | Nothing. SPFx creates maps in development builds itself |
+| `heft start --production` | Creates the maps, and points the bundles to them on the dev server. `sourceMappingUrl` is not used |
+| `heft package-solution --production` | Adds the maps to the package, if `includeInPackage` is on for [a second task](#add-the-maps-to-the-package) |
+
+SPFx leaves the maps out of the `release` folder, and the plugin keeps it that way, because `heft deploy-azure-storage` publishes `release/assets`.
+
+## Options
+
+Options go in `options`, next to `pluginPackage`. Each one belongs to the task of one phase, because `heft build` and `heft package-solution` are separate commands.
+
+| Option | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `sourceMappingUrl` | `string` | none | For the task in the `build` phase. The `http` or `https` address of the folder that you publish the source maps to. The bundles of a production build then point to their maps in that folder. Without it, they do not point to a map |
+| `includeInPackage` | `boolean` | `false` | For the task in the `package-solution` phase. Whether to add the source maps to the `.sppkg` file, next to the bundles |
+
+An option with the wrong name or type fails the build, and so does an option on the task of the other phase.
+
+### Where the bundles point to
+
+A browser finds a map through a comment in the last line of the bundle, `//# sourceMappingURL=…`:
+
+| Setup | The comment |
+| --- | --- |
+| No options | None. Browsers do not look for a map, and users see no failed requests |
+| `sourceMappingUrl` | The address of the folder and the name of the map: `https://maps.example.com/my-solution/hello-world-web-part_88f7….js.map` |
+| `includeInPackage` | The name of the map, which is next to the bundle. Only the bundles in the package get this comment, and those in `dist` and `release` do not |
+| Both | The address from `sourceMappingUrl` |
+
+**With `sourceMappingUrl`, you publish the maps.** The plugin does not upload them. Until the `.map` files from `dist` are in that folder, the bundles point to files that nobody can load. The web parts work, but the browser's developer tools show a warning.
+
+The address must not have a user name, a password, or a `?` with a token, because everyone who uses the solution can read it.
+
+## Who can read the source code
+
+A map has the full text of your TypeScript files with their comments, your compiled styles, and the paths of the files in the project.
+
+| Where the maps are | Who can read them |
+| --- | --- |
+| `dist` only, the default | Those who can read the build's files. Do not publish the whole `dist` folder |
+| At `sourceMappingUrl` | Everyone who can open that address, which is in every bundle. Limit who can open it, for example to your company's network |
+| In the package | Those who get the `.sppkg` file, and everyone who can load the bundles after it is deployed |
+
+**In a package, that can be everyone on the internet.** SharePoint Online serves the files of a deployed package from the `ClientSideAssets` library. If the tenant uses the [public Microsoft 365 CDN](https://learn.microsoft.com/microsoft-365/enterprise/use-microsoft-365-cdn-with-spo), that library is one of its default origins, `.map` is one of its default file types, and it needs no sign-in. Do not use `includeInPackage` for code that must stay private, or in packages that you give or sell to others.
+
+## Examples
+
+### Publish the maps to your own server
+
+```json
+"taskPlugin": {
+  "pluginPackage": "@andrewconnell/heft-source-maps-plugin",
+  "options": {
+    "sourceMappingUrl": "https://maps.example.com/my-solution/"
+  }
+}
+```
+
+After each production build, copy `dist/*.map` to that folder. Keep the maps of older versions there: the names have a hash, so they do not replace each other.
+
+### Add the maps to the package
+
+Keep the task in the `build` phase, and add one to the `package-solution` phase:
+
+```json
+"phasesByName": {
+  "build": {
+    "tasksByName": {
+      "source-maps": {
+        "taskPlugin": {
+          "pluginPackage": "@andrewconnell/heft-source-maps-plugin"
+        }
+      }
+    }
+  },
+  "package-solution": {
+    "tasksByName": {
+      "source-maps": {
+        "taskDependencies": ["package-solution"],
+        "taskPlugin": {
+          "pluginPackage": "@andrewconnell/heft-source-maps-plugin",
+          "options": {
+            "includeInPackage": true
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+`taskDependencies` is required, because the task changes the package after SPFx wrote it. Then run `npx heft build --clean --production` and `npx heft package-solution --production`, which `npm run build` does in a new project. The output has a line that starts with `[package-solution:source-maps] Added source maps to sharepoint/solution/`.
+
+The package gets larger, because a map is often several times the size of its bundle. The copy in `sharepoint/solution/debug` does not get the maps.
+
+### Use a map without publishing it
+
+With no options, open the bundle in the Sources panel of the developer tools in Edge or Chrome, right-click in the code, select **Add source map**, and enter the address of the `.map` file on your computer, such as `file:///…/dist/hello-world-web-part_88f7….js.map`. Use the map of the same build: the file names must match.
+
+## Troubleshooting
+
+- **`The "sourceMappingUrl" option …`** The address is not one that the plugin can use. The message has the reason.
+- **`The "includeInPackage" option does nothing in the phase that runs webpack`,** or **`The "sourceMappingUrl" option does nothing in a phase without webpack`:** Move the option to the task of the other phase.
+- **`The "includeInPackage" option is on, and there are no source maps`:** The `build` phase has no `source-maps` task, or the last build was not a production build. The build fails, but the package that SPFx wrote is still there, without maps.
+- **`The "includeInPackage" option is on, and … has no bundles`:** `includeClientSideAssets` is `false` in `config/package-solution.json`, so SPFx leaves the bundles out. Publish the maps where your bundles are, or use `sourceMappingUrl`.
+- **`SPFx did not write … before this task ran`:** `taskDependencies` is missing, or SPFx's own task failed. Its messages are above.
+- **`Could not add the source maps to …`** The package is not one that the plugin can change. The message has the reason.
+- **`Added no source maps: SPFx packs the bundles only with --production`:** The build passes. Add `--production` to `heft package-solution`.
+- **`Files without a source map: …`** The build passes. SPFx creates no maps for the files with localized strings, such as `HelloWorldWebPartStrings_en-us_….js`, because they have no code.
+- **`Webpack created no source maps`:** The build passes. `config/spfx-customize-webpack.js` or a webpack patch changes `devtool`. Remove that change.
+- **`Changed nothing: SPFx creates source maps in development builds`:** This is normal without `--production`.
+- **`Nothing to do …`** The task is in a phase where it has nothing to change. The message says where it belongs.
+- **The browser still uses the old address after you change `sourceMappingUrl`.** The hash in a bundle's name does not depend on it, so the browser or the CDN can have the old bundle. Change the code or clear the cache.
+
+## Supported versions
+
+- SPFx 1.22 to 1.24
+- Node.js 22.22.2 or later, and 24.15.0 or later. SPFx 1.22 supports Node.js 22 only

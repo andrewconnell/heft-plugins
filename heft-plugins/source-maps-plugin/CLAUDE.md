@@ -1,0 +1,22 @@
+# CLAUDE.md
+
+Notes for work on `@andrewconnell/heft-source-maps-plugin`. The rules for every plugin are in [`PLUGIN.md`](../../.claude/rules/PLUGIN.md), and the options are in [`README.md`](README.md).
+
+## Files
+
+- `src/SourceMapsPlugin.ts`: decides by the phase what to do, and connects to SPFx's webpack config and to webpack
+- `src/addMaps.ts`: adds the maps to a `.sppkg` file
+- `src/comment.ts`: the `sourceMappingURL` comment, and the check of the `sourceMappingUrl` option
+- `src/schemas/`: the options, which Heft checks before the plugin runs
+
+## Decisions
+
+- **Why SPFx creates the maps, and why the package is changed after SPFx packs it,** is in ADR [0011](../../docs/adrs/0011-source-maps-go-into-the-package-after-spfx-packs-it.md)
+- **The phase decides what the task does.** A plugin cannot read the options of a task in another phase, so an option in the wrong phase is an error, and not ignored
+- **The comment for a map in the package is added in the package.** Only there is it certain that the map is next to the bundle. The build cannot know
+- **Maps never go to `release`.** `heft deploy-azure-storage` publishes `release/assets`, so SPFx's `releaseMapFiles` stays off
+- **`sourceMappingUrl` refuses a user name, a password and a `?`,** and the message does not repeat the value. The address ends up in every bundle
+
+## Tests
+
+The tests run Microsoft's own webpack task, from `@rushstack/heft-webpack5-plugin`, on a `webpack.config.js` in a temporary folder. The switch of SPFx is a stand-in there. The test project proves the rest: `project/checks/check-maps.mts` runs as a Heft task, follows names in the real minified bundle to the TypeScript on disk, and checks the parts of the `.sppkg` file.

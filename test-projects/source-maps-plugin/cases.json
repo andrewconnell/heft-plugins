@@ -1,0 +1,101 @@
+{
+  "cases": [
+    {
+      "name": "a production build has maps that lead to the TypeScript, and does not point to them",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:source-maps\\] Created source maps in dist: 1\\. The bundles do not point to them\\.",
+          "check: 4 positions in dist lead to the right line",
+          "check: the bundle points to no map$",
+          "check: release has 0 maps"
+        ]
+      }
+    },
+    {
+      "name": "the bundles point to the folder in sourceMappingUrl",
+      "files": "with-url",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "check: 4 positions in dist lead to the right line",
+          "check: the bundle points to https://maps\\.example\\.com/spfx-base/BUNDLE\\.map$",
+          "check: release has 0 maps"
+        ]
+      }
+    },
+    {
+      "name": "a development build keeps the maps of SPFx",
+      "files": "with-url",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:source-maps\\] Changed nothing: SPFx creates source maps in development builds\\.",
+          "check: 4 positions in dist lead to the right line",
+          "check: the bundle points to BUNDLE\\.map$"
+        ]
+      }
+    },
+    {
+      "name": "includeInPackage adds the maps, and the package stays valid",
+      "files": "in-package",
+      "command": [
+        "package-solution",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[package-solution:source-maps\\] Added source maps to sharepoint/solution/spfx-base\\.sppkg: hello-world-web-part_\\w+\\.js\\.map\\.",
+          "check: the package is valid, with 19 parts",
+          "check: 4 positions in package lead to the right line",
+          "check: the bundle points to BUNDLE\\.map$"
+        ]
+      }
+    },
+    {
+      "name": "includeInPackage without maps fails the build",
+      "files": "no-maps",
+      "command": [
+        "package-solution",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\\\"includeInPackage\\\" option is on, and there are no source maps\\. dist has no \\.map file for .*hello-world-web-part_\\w+\\.js"
+        ]
+      }
+    },
+    {
+      "name": "a misspelled option fails the build and names it",
+      "files": "misspelled",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "sourceMapingUrl"
+        ]
+      }
+    }
+  ]
+}

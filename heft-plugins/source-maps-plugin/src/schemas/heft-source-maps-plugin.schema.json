@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Options for heft-source-maps-plugin",
+  "type": "object",
+  "properties": {
+    "sourceMappingUrl": {
+      "description": "For the task in the \"build\" phase. The http or https address of the folder that you publish the source maps to. The bundles of a production build then point to their maps in that folder. Without it, they do not point to a map.",
+      "type": "string",
+      "minLength": 1
+    },
+    "includeInPackage": {
+      "description": "For the task in the \"package-solution\" phase. Whether to add the source maps to the .sppkg file, next to the bundles. The default is false.",
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

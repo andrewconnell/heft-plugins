@@ -41,6 +41,9 @@
     },
     "heft-plugins/bundle-size-plugin": {
       "component": "heft-bundle-size-plugin"
+    },
+    "heft-plugins/source-maps-plugin": {
+      "component": "heft-source-maps-plugin"
     }
   }
 }
