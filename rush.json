@@ -62,6 +62,11 @@
       "packageName": "@andrewconnell/heft-webpack-plugins-plugin",
       "projectFolder": "heft-plugins/webpack-plugins-plugin",
       "reviewCategory": "plugins"
+    },
+    {
+      "packageName": "@andrewconnell/heft-bundle-size-plugin",
+      "projectFolder": "heft-plugins/bundle-size-plugin",
+      "reviewCategory": "plugins"
     }
   ]
 }
