@@ -16,7 +16,7 @@ const WEBPACK_PLUGIN: string = 'webpack5-plugin';
 export interface IBundleSizePluginOptions {
   limits?: Record<string, number>;
   baselineFile?: string;
-  runIn?: 'production' | 'development' | 'both';
+  runIn?: 'production' | 'development' | 'all' | 'none';
 }
 
 export default class BundleSizePlugin implements IHeftTaskPlugin<IBundleSizePluginOptions> {
@@ -37,7 +37,7 @@ export default class BundleSizePlugin implements IHeftTaskPlugin<IBundleSizePlug
     let printed = '';
 
     /** Reports the sizes, and returns what must fail the build. */
-    const check = (sizes: Sizes): string[] => {
+    const check = (sizes: Sizes, hasErrors: boolean): string[] => {
       const errors: string[] = [];
       let baseline: Baseline | undefined;
       if (baselineFile !== undefined) {
@@ -83,8 +83,9 @@ export default class BundleSizePlugin implements IHeftTaskPlugin<IBundleSizePlug
 
       // Only sizes that pass are worth comparing with, and only all of them.
       if (baselineFile !== undefined && baseline && !before && errors.length === 0) {
-        if (isPartial) {
-          print(`Did not save the baseline ${baselineFile}, because this build has only some locales`);
+        if (isPartial || hasErrors) {
+          const reason = isPartial ? 'only some locales' : 'errors';
+          print(`Did not save the baseline ${baselineFile}, because this build has ${reason}`);
         } else {
           try {
             writeBaseline(path.resolve(root, baselineFile), { ...baseline, [mode]: sizes });
@@ -101,11 +102,15 @@ export default class BundleSizePlugin implements IHeftTaskPlugin<IBundleSizePlug
     };
 
     session.requestAccessToPluginByName(WEBPACK_PACKAGE, WEBPACK_PLUGIN, (webpack: IWebpackPluginAccessor) => {
+      if (runIn === 'none') {
+        skipped = 'Turned off: the "runIn" option is "none".';
+        return;
+      }
       if (webpack.parameters.isServeMode) {
         skipped = 'Skipped: "heft start" adds the code of the dev server to the bundles.';
         return;
       }
-      if (runIn !== 'both' && runIn !== mode) {
+      if (runIn !== 'all' && runIn !== mode) {
         skipped = `Skipped: this is a ${mode} build, and the "runIn" option is "${runIn}".`;
         return;
       }
@@ -114,7 +119,7 @@ export default class BundleSizePlugin implements IHeftTaskPlugin<IBundleSizePlug
       webpack.hooks.onConfigure.tap(PLUGIN_NAME, (config) => {
         const configs = [config].flat();
         // One config is one compiler. The check needs the result of each.
-        const results = new Map<object, Compilation>();
+        const results = new Map<object, { compilation: Compilation; failed: boolean }>();
         const running = new Set<object>(configs);
         const added = new WeakSet<Error>();
 
@@ -122,18 +127,26 @@ export default class BundleSizePlugin implements IHeftTaskPlugin<IBundleSizePlug
           const plugin = {
             apply: ({ hooks: compiler }: Compiler): void => {
               compiler.compile.tap(PLUGIN_NAME, () => void running.add(one));
+              // Other plugins can add errors in this hook too, and those do
+              // not mean that files are missing. So look before any of them.
+              compiler.done.tap({ name: PLUGIN_NAME, stage: -Infinity }, ({ compilation }) => {
+                results.set(one, { compilation, failed: compilation.errors.length > 0 });
+              });
               // Heft taps this hook later than plugins do, and reports the
               // errors it finds. The accessor's onEmitStats would be simpler,
               // but does not run in watch mode.
               compiler.done.tap(PLUGIN_NAME, ({ compilation }) => {
                 running.delete(one);
-                results.set(one, compilation);
                 const all = [...results.values()];
                 // In watch mode, a config that did not change keeps its old result.
-                for (const result of all) result.errors = result.errors.filter((error) => !added.has(error));
-                // After an error, the files are not complete.
-                if (running.size > 0 || all.some(({ errors }) => errors.length > 0)) return;
-                for (const text of check(readSizes(all.flatMap((result) => result.getAssets())))) {
+                for (const result of all) {
+                  result.compilation.errors = result.compilation.errors.filter((error) => !added.has(error));
+                }
+                // After an error of webpack, the files are not complete.
+                if (running.size > 0 || all.some(({ failed }) => failed)) return;
+                const sizes = readSizes(all.flatMap((result) => result.compilation.getAssets()));
+                const hasErrors = all.some((result) => result.compilation.errors.length > 0);
+                for (const text of check(sizes, hasErrors)) {
                   const error = new Error(text) as Compilation['errors'][number];
                   added.add(error);
                   compilation.errors.push(error);

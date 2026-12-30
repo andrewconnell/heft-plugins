@@ -172,6 +172,39 @@
       }
     },
     {
+      "name": "runIn none turns the plugin off, limits included",
+      "files": "turned-off",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:bundle-size\\] Turned off: the \"runIn\" option is \"none\""
+        ],
+        "noOutput": [
+          "Bundle sizes"
+        ]
+      }
+    },
+    {
+      "name": "a value that runIn does not have fails the build and names the option",
+      "files": "wrong-run-in",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "runIn.*"
+        ]
+      }
+    },
+    {
       "name": "a misspelled option fails the build and names it",
       "files": "misspelled",
       "command": [

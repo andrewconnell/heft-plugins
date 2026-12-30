@@ -14,9 +14,9 @@
       "minLength": 1
     },
     "runIn": {
-      "description": "The builds to run in: \"production\", \"development\" or \"both\". The default is \"production\".",
+      "description": "The builds to run in: \"production\", \"development\", \"all\" or \"none\". With \"none\", the plugin is off. The default is \"production\".",
       "type": "string",
-      "enum": ["production", "development", "both"]
+      "enum": ["production", "development", "all", "none"]
     }
   },
   "additionalProperties": false

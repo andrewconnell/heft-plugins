@@ -9,7 +9,7 @@
             "pluginPackage": "@andrewconnell/heft-bundle-size-plugin",
             "options": {
               "baselineFile": "config/bundle-sizes.json",
-              "runIn": "both"
+              "runIn": "all"
             }
           }
         }

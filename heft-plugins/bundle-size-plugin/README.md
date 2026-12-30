@@ -56,7 +56,7 @@ Options go in `options`, next to `pluginPackage`.
 | --- | --- | --- | --- |
 | `limits` | `object` | none | The largest size of each bundle: its name in the report, and a whole number of bytes. The build fails when a bundle is larger |
 | `baselineFile` | `string` | none | JSON file with the sizes to compare with, relative to the project folder. The first build writes it, and later builds only read it |
-| `runIn` | `"production"`, `"development"` or `"both"` | `"production"` | The builds to run in. The others print one line that says they are skipped |
+| `runIn` | `"production"`, `"development"`, `"all"` or `"none"` | `"production"` | The builds to run in. The others print one line that says they are skipped. `"none"` turns the plugin off |
 
 An option with the wrong name or type fails the build.
 
@@ -83,7 +83,7 @@ Sizes are the bytes of the file, before the server compresses it. A browser down
 
 A limit for a name that the build does not have fails the build, and the message lists the names. Otherwise a typo, or a bundle with a new name, would turn the limit off and nobody would notice. A build with `--locales` has the files of some languages only, so there it is a line in the report.
 
-A development build is not minified, and its bundles are several times larger. A limit applies to every kind of build that `runIn` allows, so with `"both"` it must fit the larger one.
+A development build is not minified, and its bundles are several times larger. A limit applies to every kind of build that `runIn` allows, so with `"all"` it must fit the larger one.
 
 ### The baseline
 
@@ -93,8 +93,8 @@ A development build is not minified, and its bundles are several times larger. A
 
 A build never changes sizes that are already in the file, so it leaves nothing to commit. The change from the baseline never fails the build. Only `limits` does.
 
-- Production and development sizes have their own part of the file. With `runIn` set to `"both"`, each kind of build adds its part the first time. Run both before you commit
-- A build that fails does not save sizes. Neither does a build with `--locales`
+- Production and development sizes have their own part of the file. With `runIn` set to `"all"`, each kind of build adds its part the first time. Run both before you commit
+- A build with errors does not save sizes. Neither does a build with `--locales`
 - Choose a file that Git tracks. In `temp`, `dist` or `lib` the file is not shared, and `--clean` can delete it
 - If the file is not in Git, a build server writes a new one each time and has nothing to compare with
 
@@ -141,8 +141,9 @@ Errors are about the result of webpack, so they start with `[build:webpack]`.
 - **`The "limits" option … names "…", and this … build has no such bundle`** Copy a name from the list in the message. It has no hash and no `.js`.
 - **`Could not read the baseline …`** The file is damaged, for example by a merge conflict. Restore it from Git, or delete it and build again.
 - **`Could not write the baseline …`** The build cannot write to `baselineFile`. The message has the reason.
-- **`Did not save the baseline …, because this build has only some locales`** Build once without `--locales`.
+- **`Did not save the baseline …, because this build has …`** Build once without `--locales`, or fix the errors first.
 - **`Skipped: this is a … build …`** Set `runIn` if you want to check this kind of build too.
+- **`Turned off: the "runIn" option is "none"`** The plugin checks nothing, limits included. Remove `runIn` to check production builds.
 - **`Nothing to check: this phase has no webpack task …`** The build passes. Move the task to the phase that runs webpack, which is `build` in SPFx projects.
 - **No report, and other errors:** the plugin does not check a build that webpack could not finish. Fix those errors first.
 

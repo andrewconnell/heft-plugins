@@ -212,7 +212,7 @@ describe('BundleSizePlugin', () => {
 
   it('keeps the sizes of each kind of build apart', async () => {
     const files = { ...PROJECT, 'sizes.json': '{ "production": { "main": 1 } }' };
-    const setup = { options: { baselineFile: 'sizes.json', runIn: 'both' as const }, production: false };
+    const setup = { options: { baselineFile: 'sizes.json', runIn: 'all' as const }, production: false };
     await withWebpack(files, setup, async ({ heft, build, read }) => {
       await build();
       expect(JSON.parse(read('sizes.json'))).toEqual({
@@ -268,8 +268,8 @@ describe('BundleSizePlugin', () => {
     ['production', false, false],
     ['development', true, false],
     ['development', false, true],
-    ['both', true, true],
-    ['both', false, true]
+    ['all', true, true],
+    ['all', false, true]
   ] as const)('with runIn %s and production %s, runs: %s', async (runIn, production, runs) => {
     const options = { limits: { main: 1 }, ...(runIn && { runIn }) };
     await withWebpack(PROJECT, { options, production }, async ({ heft, build, errors }) => {
@@ -282,6 +282,19 @@ describe('BundleSizePlugin', () => {
       // Watch mode runs it again, and says it once.
       await heft.run();
       expect(heft.lines).toEqual([]);
+    });
+  });
+
+  it.each([true, false])('does nothing but say so with runIn none and production %s', async (production) => {
+    const files = { ...PROJECT, 'sizes.json': 'damaged' };
+    const options = { limits: { main: 1 }, baselineFile: 'sizes.json', runIn: 'none' as const };
+    await withWebpack(files, { options, production }, async ({ heft, build, errors, read }) => {
+      await build();
+      expect(errors).toEqual([]);
+      expect(heft.lines).toEqual([]);
+      await heft.run();
+      expect(heft.lines).toEqual(['Turned off: the "runIn" option is "none".']);
+      expect(read('sizes.json')).toBe('damaged');
     });
   });
 
@@ -310,8 +323,43 @@ describe('BundleSizePlugin', () => {
     });
   });
 
+  it('still checks when another plugin has added an error before it, in every round of watch mode', async () => {
+    const other = `{ apply: (compiler) => compiler.hooks.done.tap('other', ({ compilation }) => compilation.errors.push(new Error('other error'))) }`;
+    const files = { ...PROJECT, 'webpack.config.js': CONFIG.replace("mode: 'none',", `mode: 'none', plugins: [${other}],`) };
+    const options = { limits: { 'chunk.lazy': 1 }, baselineFile: 'sizes.json', runIn: 'all' as const };
+    await withWebpack(files, { options, production: false }, async ({ heft, watch, changed, errors }) => {
+      await watch();
+      expect(errors).toEqual(['other error', expect.stringContaining('The bundle "chunk.lazy" has')]);
+      expect(heft.lines).toHaveLength(3);
+
+      // Now webpack itself fails, and then recovers.
+      for (const [text, count] of [['import "./missing";', 0], ['export const text = "longer than before";', 3]] as const) {
+        const change = changed();
+        heft.write('src/lazy.js', `${text}\n`);
+        await change;
+        await watch();
+        expect(errors).toHaveLength(2);
+        expect(heft.lines).toHaveLength(count);
+        expect(errors.some((error) => error.includes('The bundle "chunk.lazy" has'))).toBe(count > 0);
+      }
+    });
+  }, 60_000);
+
+  it('does not save the baseline when another plugin has added an error', async () => {
+    const other = `{ apply: (compiler) => compiler.hooks.done.tap('other', ({ compilation }) => compilation.errors.push(new Error('other error'))) }`;
+    const files = { ...PROJECT, 'webpack.config.js': CONFIG.replace("mode: 'none',", `mode: 'none', plugins: [${other}],`) };
+    await withWebpack(files, { options: { baselineFile: 'sizes.json' } }, async ({ heft, build, errors }) => {
+      await build();
+      expect(errors).toEqual(['other error']);
+      expect(heft.lines.at(-1)).toBe('Did not save the baseline sizes.json, because this build has errors');
+      expect(existsSync(path.join(heft.root, 'sizes.json'))).toBe(false);
+    });
+  });
+
+  // The time limit is long, because a busy computer can take many seconds to
+  // report a changed file. The rounds themselves are fast.
   it('checks again in watch mode when a file changes, and recovers', async () => {
-    const options = { limits: { 'chunk.lazy': 1_000 }, runIn: 'both' as const };
+    const options = { limits: { 'chunk.lazy': 1_000 }, runIn: 'all' as const };
     await withWebpack(PROJECT, { options, production: false }, async ({ heft, watch, changed, errors }) => {
       await watch();
       expect(errors).toEqual([]);
@@ -341,13 +389,13 @@ describe('BundleSizePlugin', () => {
       expect(errors).toEqual([]);
       expect(heft.lines).toEqual([]);
     });
-  });
+  }, 60_000);
 
   it('does not check what heft start serves', async () => {
     const accessor = { parameters: { isServeMode: true }, hooks: {} };
     await withFakeHeft(
       new BundleSizePlugin(),
-      { runIn: 'both' },
+      { runIn: 'all' },
       {},
       async (heft) => {
         await heft.run();

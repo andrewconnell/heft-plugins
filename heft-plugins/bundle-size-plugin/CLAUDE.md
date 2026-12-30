@@ -12,7 +12,7 @@ Notes for work on `@andrewconnell/heft-bundle-size-plugin`. The rules for every 
 
 ## Decisions
 
-- **It reads the sizes in webpack's `done` hook, and adds errors to `compilation.errors`.** The accessor's `onEmitStats` does not run in watch mode, and an error that is thrown in `done` makes watch mode wait forever. How it connects to webpack is in ADR [0008](../../docs/adrs/0008-webpack-plugins-use-the-heft-accessor-hooks.md)
+- **It reads the sizes in webpack's `done` hook, and adds errors to `compilation.errors`.** The accessor's `onEmitStats` does not run in watch mode, and an error that is thrown in `done` makes watch mode wait forever. An earlier tap of the same hook notes whether webpack itself failed, because other plugins can add errors there too. How it connects to webpack is in ADR [0008](../../docs/adrs/0008-webpack-plugins-use-the-heft-accessor-hooks.md)
 - **Two ways to find a hash in a name.** Webpack reports its own hashes with each file. SPFx adds localized files itself, with a hash of 32 characters that webpack does not know, so a pattern finds that one
 - **SPFx adds every file twice,** in `dist` and as `../release/assets/…`. The second one is left out
 - **Raw bytes, not gzip.** Node.js versions compress differently, so a gzip baseline would change with the computer that builds
