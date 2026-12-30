@@ -1,5 +1,5 @@
 ---
-number: "0009"
+number: "0012"
 title: Errors after a webpack build go on the compilation
 status: Proposed
 ---

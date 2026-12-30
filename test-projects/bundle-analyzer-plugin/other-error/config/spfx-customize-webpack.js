@@ -1,4 +1,4 @@
-// Another plugin that fails the build after webpack, as ADR 0009 describes. It
+// Another plugin that fails the build after webpack, as ADR 0012 describes. It
 // is first in the list, so its error is there before the report is written.
 const guard = {
   apply: (compiler) =>

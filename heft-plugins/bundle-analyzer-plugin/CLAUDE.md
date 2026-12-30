@@ -12,7 +12,7 @@ Notes for work on `@andrewconnell/heft-bundle-analyzer-plugin`. The rules for ev
 
 ## Decisions
 
-- **How it connects to webpack** is in ADR [0008](../../docs/adrs/0008-webpack-plugins-use-the-heft-accessor-hooks.md), and how it reports an error after the build is in ADR [0009](../../docs/adrs/0009-errors-after-a-webpack-build-go-on-the-compilation.md)
+- **How it connects to webpack** is in ADR [0008](../../docs/adrs/0008-webpack-plugins-use-the-heft-accessor-hooks.md), and how it reports an error after the build is in ADR [0012](../../docs/adrs/0012-errors-after-a-webpack-build-go-on-the-compilation.md)
 - **`analyzerMode: 'static'` and `openAnalyzer: false` are both needed.** The defaults of `webpack-bundle-analyzer` start a server and open a browser
 - **`webpack-bundle-analyzer` gets a stand-in for the compiler,** with only what its `apply` uses. Its errors and messages then come back to this plugin. Its version is exact because of that: run the tests after you change it
 - **`runIn` has the same values as in the other plugins that have it:** `production`, `development`, `all` and `none`. Keep them the same

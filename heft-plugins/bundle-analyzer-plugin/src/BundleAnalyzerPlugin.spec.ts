@@ -227,7 +227,7 @@ describe('BundleAnalyzerPlugin', () => {
   });
 
   describe('when another plugin adds an error after the build', () => {
-    // What ADR 0009 tells plugins to do. It taps before this plugin does.
+    // What ADR 0012 tells plugins to do. It taps before this plugin does.
     const guard = `const guard = { apply: (compiler) => compiler.hooks.done.tap('guard', (stats) => {
       stats.compilation.errors.push(new Error('bundle too big')); }) };\n`;
 
