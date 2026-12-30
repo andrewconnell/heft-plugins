@@ -1,10 +1,10 @@
 # Test projects
 
-Each plugin is tested in a real SPFx project that installs the packed plugin with npm, as a user would.
+Each plugin, and each package in `packages/`, is tested in a real SPFx project that installs it packed with npm, as a user would.
 
 ```text
 _base/spfx-<version>/     an SPFx project from Microsoft's generator, with a lockfile
-<plugin folder name>/
+<package folder name>/
   cases.json              the builds to run, and what each one must do
   project/                files that every case copies over the base project
   <other folders>/        files that one case adds

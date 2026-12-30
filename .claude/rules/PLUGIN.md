@@ -4,7 +4,7 @@ Every plugin in this repo meets these rules. They apply when you create a plugin
 
 `scripts/plugin-rules.mts` checks the rules marked **(checked)** on every pull request. Run it with `node scripts/plugin-rules.mts`. Review covers the rest. A rule that does not fit is changed here, in the pull request that needs it, with the reason. It is never quietly skipped.
 
-Packages that are not Heft plugins, in `packages/`, meet the rules that apply to them.
+Packages that are not Heft plugins, in `packages/`, meet every rule except those about `heft-plugin.json`, the options schema, `heft.json` and Heft as a peer dependency. Such a package is `@andrewconnell/<name>`, in `packages/<name>`, and has a test project and a page on the site like a plugin.
 
 ## Before code
 

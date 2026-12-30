@@ -22,7 +22,7 @@ export interface Category {
 
 /** What the home page shows and searches. */
 export interface PluginSummary {
-  /** The folder name without `-plugin`, and the page's path. */
+  /** The page's path. The folder name, without `-plugin` for a Heft plugin. */
   slug: string;
   name: string;
   description: string;
