@@ -94,7 +94,24 @@ GitHub Pages cannot answer with Markdown when a client asks for it with an `Acce
 
 ## Analytics
 
-The deployed site has [Ahrefs Web Analytics](https://ahrefs.com/web-analytics), which sets no cookie. It counts page views, with the referrer, country, language, browser, device and screen size, and two events:
+The deployed site has the same analytics as `www.andrewconnell.com`, under the same rules. Each system has its own repository variable. A variable that is not set, or is `REPLACE_THIS`, leaves its system off.
+
+| System | Follows the visitor's choice | Loaded by | Variable |
+| --- | --- | --- | --- |
+| Ahrefs Web Analytics | no, it stores nothing on the device | its tag in the page | `AHREFS_ANALYTICS_ID` |
+| Cloudflare Web Analytics | no, it stores nothing on the device | its tag in the page | `CLOUDFLARE_WEB_ANALYTICS_TOKEN` |
+| Google Analytics 4 | yes | the shared consent script | `GOOGLE_ANALYTICS_ID` |
+| Microsoft Clarity | yes | the shared consent script | `MICROSOFT_CLARITY_ID` |
+| Application Insights | only its cookies | the shared consent script | `AZURE_APPINSIGHTS_CONNECTION_STRING` |
+
+The shared consent script is `https://www.andrewconnell.com/shared/v1/consent.js` (ADR [0009](adrs/0009-the-site-uses-the-shared-consent-script.md)). It shows the cookie banner and the preferences, and one choice counts on every `andrewconnell.com` site that has it.
+
+- Analytics are on until the visitor says no, in every region. Visitors in the EU, the EEA and the UK, and visitors whose region is not known, see the banner
+- After a no, Google Analytics 4 and Clarity do not load, and Application Insights sets no cookies
+- The script does nothing on a host that it does not list, such as `localhost`
+- The **Cookie Preferences** link in the footer opens the preferences in place. That works only for exactly `https://www.andrewconnell.com/#cookie-preferences`
+
+The site sends two events, to Ahrefs and to the consent script. Google Analytics 4 shows the names with `_` in place of `/`.
 
 | Event | When |
 | --- | --- |
@@ -103,7 +120,9 @@ The deployed site has [Ahrefs Web Analytics](https://ahrefs.com/web-analytics), 
 
 Ahrefs would also report every click on a link and every form. The script tag turns both off.
 
-Only a build with `SITE_ANALYTICS=on` has it, and only `site.yml` sets that. The key in `src/generate/page.ts` is the one for every site under `andrewconnell.com`. It is public. If you deploy a copy of this site, remove it.
+Only a build with `SITE_ANALYTICS=on` has analytics, and only `site.yml` sets that, only in `andrewconnell/heft-plugins`. A fork's site has none. The ids are public, because they ship in the page, but they stay out of the repo. The build fails when one is malformed, and prints the systems that are on. The footer note appears only when something runs.
+
+A build with `SITE_TEST=on` also writes a copy of the site with placeholder ids to `site/.build/analytics-dist`. `e2e/analytics.spec.ts` tests the banner, the choice and the events on it. It loads the live consent script, so it needs a network, and it fails while that script does not list this site.
 
 This is about the site only. The plugins collect nothing: ADR [0002](adrs/0002-no-telemetry-or-install-scripts.md).
 
