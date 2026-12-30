@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
 import type { Sizes } from './sizes.js';
 
@@ -47,5 +47,13 @@ export function writeBaseline(file: string, baseline: Baseline): void {
     return sizes ? [[mode, Object.fromEntries([...sizes].sort(([a], [b]) => (a < b ? -1 : 1)))]] : [];
   });
   mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify(Object.fromEntries(json), null, 2)}\n`);
+  // Another build can read the file at the same time, and must not see half of it.
+  const temporary = `${file}.${process.pid}.tmp`;
+  try {
+    writeFileSync(temporary, `${JSON.stringify(Object.fromEntries(json), null, 2)}\n`);
+    renameSync(temporary, file);
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    throw error;
+  }
 }

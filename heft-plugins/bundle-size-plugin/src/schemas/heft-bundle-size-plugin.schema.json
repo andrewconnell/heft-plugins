@@ -4,7 +4,7 @@
   "type": "object",
   "properties": {
     "limits": {
-      "description": "The largest size of each bundle, in bytes, by the bundle's name in the report. The build fails when a bundle is larger. There are no limits by default.",
+      "description": "The largest size of each bundle, in bytes before compression, by the bundle's name in the report. The build fails when a bundle is larger. There are no limits by default.",
       "type": "object",
       "additionalProperties": { "type": "integer", "minimum": 1 }
     },

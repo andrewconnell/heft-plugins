@@ -18,7 +18,7 @@ It ends with a working build and an open pull request. It does not merge, deploy
 ## Ask the person first
 
 - Save a baseline in `config/bundle-sizes.json`, and commit it? Suggest yes. It never fails the build
-- Set limits? Suggest one for each web part, about 10% above the size that step 4 reports. A bundle over its limit fails the production build, also on the build server
+- Set limits? Suggest one for each web part, about 10% above the size that step 4 reports, rounded up to a whole 1,000 bytes. Sizes and limits are bytes before compression, so a browser downloads less. A bundle over its limit fails the production build, also on the build server
 - Later, when a limit fails the build: make the bundle smaller, or raise the limit? Never raise a limit or replace the baseline without asking
 
 If nobody can answer, add the task without options, and put these questions in the pull request.
@@ -92,6 +92,7 @@ Only when the person asks. Delete the file, run `npx heft build --clean --produc
    - If it is a commit of its own, revert the commit, and install again with the project's package manager (`npm install`)
    - Otherwise, remove the `bundle-size` task from `config/heft.json`, delete `config/bundle-sizes.json`, and run `npm uninstall @andrewconnell/heft-bundle-size-plugin`. Delete `config/heft.json` if you created it and nothing else is in it
 1. `npx heft build --clean --production`. Check: it passes, with no `[build:bundle-size]` lines.
+1. If you removed it by hand, commit `package.json`, the lockfile, `config/heft.json` and, if there was one, the deleted `config/bundle-sizes.json`. Push, and open a pull request.
 
 ## Hand back
 

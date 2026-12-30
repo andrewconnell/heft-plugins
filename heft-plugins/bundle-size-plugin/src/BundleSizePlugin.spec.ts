@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, symlinkSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import type { HeftConfiguration, IHeftTaskSession } from '@rushstack/heft';
@@ -62,7 +62,7 @@ async function withWebpack(
       return task.accessor;
     }
   };
-  let compiler: { close(callback: () => void): void } | undefined;
+  const compilers: { close(callback: () => void): void }[] = [];
   await withFakeHeft(
     new BundleSizePlugin(),
     options,
@@ -77,8 +77,9 @@ async function withWebpack(
         await hooks.get(name)?.({ requestRun: () => seen() });
       };
       task.accessor.hooks.onConfigure.tap('test', (config) => {
-        const first = [config].flat()[0];
-        (first.plugins ??= []).push({ apply: (created) => void (compiler = created) });
+        for (const one of [config].flat()) {
+          one.plugins = [...(one.plugins ?? []), { apply: (created) => void compilers.push(created) }];
+        }
       });
       try {
         await use({
@@ -93,7 +94,7 @@ async function withWebpack(
           read: (file) => readFileSync(path.join(heft.root, file), 'utf-8')
         });
       } finally {
-        if (parameters.watch) await new Promise<void>((resolve) => (compiler ? compiler.close(resolve) : resolve()));
+        if (parameters.watch) await Promise.all(compilers.map((one) => new Promise<void>((resolve) => one.close(resolve))));
       }
     },
     { accessors, production, locales }
@@ -239,10 +240,14 @@ describe('BundleSizePlugin', () => {
   });
 
   it('fails when it cannot write the baseline', async () => {
-    const files = { ...PROJECT, blocked: 'a file' };
-    await withWebpack(files, { options: { baselineFile: 'blocked/sizes.json' } }, async ({ build, errors }) => {
+    await withWebpack(PROJECT, { options: { baselineFile: 'blocked/sizes.json' } }, async ({ heft, build, errors }) => {
+      // Reading finds no file here, and the folder cannot be created.
+      symlinkSync(path.join(heft.root, 'nowhere/folder'), path.join(heft.root, 'blocked'), 'dir');
       await build();
-      expect(errors).toEqual([expect.stringMatching(/^Could not (read|write) the baseline blocked\/sizes\.json: .*"baselineFile" option/)]);
+      expect(errors).toEqual([
+        expect.stringMatching(/^Could not write the baseline blocked\/sizes\.json: .*Set the "baselineFile" option .* to a file that the build can write to\.$/)
+      ]);
+      expect(heft.lines).toHaveLength(3);
     });
   });
 
@@ -311,6 +316,19 @@ describe('BundleSizePlugin', () => {
     });
   });
 
+  it('says so when two files have the same name, and counts both', async () => {
+    const files = {
+      'src/index.js': '',
+      'webpack.config.js': `module.exports = ['a', 'b'].map((folder) => ({ mode: 'none', context: __dirname, entry: './src/index.js', output: { path: __dirname + '/dist/' + folder, filename: 'same.js' } }));\n`
+    };
+    await withWebpack(files, {}, async ({ build, errors, heft }) => {
+      await build();
+      expect(errors).toEqual([]);
+      expect(heft.lines).toHaveLength(3);
+      expect(heft.lines[2]).toBe('  same is the name of 2 files, and has the size of all of them: same.js, same.js');
+    });
+  });
+
   it('checks once when configs share a list of plugins', async () => {
     const files = {
       'src/index.js': '',
@@ -344,6 +362,111 @@ describe('BundleSizePlugin', () => {
       }
     });
   }, 60_000);
+
+  it('checks files that webpack wrote although it has an error about their size', async () => {
+    const files = {
+      ...PROJECT,
+      'webpack.config.js': CONFIG.replace("mode: 'none',", "mode: 'none', performance: { hints: 'error', maxAssetSize: 1, maxEntrypointSize: 1e9 },")
+    };
+    const options = { limits: { main: 1 }, baselineFile: 'sizes.json' };
+    await withWebpack(files, { options }, async ({ heft, build, errors }) => {
+      await build();
+      expect(errors).toContainEqual(expect.stringContaining('asset size limit'));
+      expect(errors).toContainEqual(expect.stringContaining('The bundle "main" has'));
+      expect(heft.lines).toHaveLength(3);
+    });
+    await withWebpack(files, { options: { baselineFile: 'sizes.json' } }, async ({ heft, build }) => {
+      await build();
+      expect(heft.lines).toHaveLength(4);
+      expect(heft.lines[3]).toBe('Did not save the baseline sizes.json, because this build has errors');
+      expect(existsSync(path.join(heft.root, 'sizes.json'))).toBe(false);
+    });
+  });
+
+  it('checks once for each round of watch mode when there are several configs', async () => {
+    const files = {
+      'src/shared.js': "export const text = 'shared';\n",
+      'src/a.js': `import { text } from './shared';\nconsole.log(text, '${'x'.repeat(5_000)}');\n`,
+      'src/b.js': "import { text } from './shared';\nconsole.log(text);\n",
+      'webpack.config.js': `module.exports = ['a', 'b'].map((name) => ({ name, mode: 'none', context: __dirname, entry: './src/' + name + '.js', output: { path: __dirname + '/dist', filename: name + '.js' } }));\n`
+    };
+    const options = { limits: { a: 5_000, b: 50_000 }, runIn: 'all' as const };
+    await withWebpack(files, { options, production: false }, async ({ heft, watch, changed, errors }) => {
+      const edit = async (file: string, text: string): Promise<void> => {
+        const change = changed();
+        heft.write(file, text);
+        await change;
+        await watch();
+      };
+      await watch();
+      expect(new Set(errors)).toEqual(new Set([expect.stringContaining('The bundle "a" has')]));
+      expect(errors.length).toBeGreaterThan(0);
+      expect(heft.lines).toHaveLength(3);
+
+      await edit('src/a.js', "import { text } from './shared';\nconsole.log(text);\n");
+      expect(errors).toEqual([]);
+      expect(heft.lines).toHaveLength(3);
+
+      // Both compile, and there is one report when both are done.
+      await edit('src/shared.js', "export const text = 'shared, and longer';\n");
+      expect(errors).toEqual([]);
+      expect(heft.lines).toHaveLength(3);
+    });
+  }, 60_000);
+
+  it('forgets its error on the old result of a config that does not compile again', async () => {
+    // Stand-ins for webpack's compilers, because a real watcher does not
+    // always leave the second config alone.
+    interface IFakeConfig { plugins?: { apply(compiler: object): void }[] }
+    let configure: ((configs: IFakeConfig[]) => void) | undefined;
+    const accessor = {
+      parameters: { isServeMode: false },
+      hooks: { onConfigure: { tap: (_name: string, callback: typeof configure) => (configure = callback) } }
+    };
+    const setup = { production: true, accessors: { [WEBPACK_TASK]: accessor } };
+    await withFakeHeft(new BundleSizePlugin(), { limits: { a: 5 } }, {}, async () => {
+      const configs: IFakeConfig[] = [{}, {}];
+      configure?.(configs);
+      const compile = configs.map(({ plugins = [] }, index) => {
+        const taps: Record<string, (value: object) => void> = {};
+        const hook = (name: string): object => ({ tap: (_tap: unknown, callback: (value: object) => void) => (taps[name] = callback) });
+        plugins[0].apply({ hooks: { compile: hook('compile'), afterEmit: hook('afterEmit'), done: hook('done') } });
+        return (size: number) => {
+          const compilation = {
+            errors: [] as Error[],
+            getAssets: () => [{ name: `${'ab'[index]}.js`, info: {}, source: { size: () => size } }],
+            getStats: () => ({ hasErrors: () => compilation.errors.length > 0 })
+          };
+          taps.compile({});
+          taps.afterEmit(compilation);
+          taps.done({ compilation });
+          return compilation;
+        };
+      });
+      const [a, b] = compile;
+      expect(a(6).errors).toEqual([]);
+      const old = b(1);
+      expect(old.errors).toEqual([expect.objectContaining({ message: expect.stringContaining('The bundle "a" has') })]);
+      expect(a(5).errors).toEqual([]);
+      expect(old.errors).toEqual([]);
+    }, setup);
+  });
+
+  it('says that it does not check when a child compilation of webpack has an error', async () => {
+    const child = `{ apply: (compiler) => compiler.hooks.make.tapAsync('parent', (compilation, done) => {
+      const child = compilation.createChildCompiler('child', {});
+      child.hooks.thisCompilation.tap('child', (inner) => inner.errors.push(new Error('child error')));
+      child.runAsChild(() => done());
+    }) }`;
+    const files = { ...PROJECT, 'webpack.config.js': CONFIG.replace("mode: 'none',", `mode: 'none', plugins: [${child}],`) };
+    await withWebpack(files, { options: { limits: { main: 1 }, baselineFile: 'sizes.json' } }, async ({ heft, build, errors }) => {
+      await build();
+      // The webpack task does not report this error, and lets the build pass.
+      expect(errors).toEqual([]);
+      expect(heft.lines).toEqual(['Did not check the bundle sizes: a child compilation of webpack has an error, which Heft does not report: child error']);
+      expect(existsSync(path.join(heft.root, 'sizes.json'))).toBe(false);
+    });
+  });
 
   it('does not save the baseline when another plugin has added an error', async () => {
     const other = `{ apply: (compiler) => compiler.hooks.done.tap('other', ({ compilation }) => compilation.errors.push(new Error('other error'))) }`;

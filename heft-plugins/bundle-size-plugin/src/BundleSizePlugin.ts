@@ -4,7 +4,7 @@ import type { IWebpackPluginAccessor } from '@rushstack/heft-webpack5-plugin';
 import type { Compilation, Compiler } from 'webpack';
 import { readBaseline, writeBaseline, type Baseline, type Mode } from './baseline.js';
 import { formatBytes, report } from './report.js';
-import { readSizes, type Sizes } from './sizes.js';
+import { readSizes, type IAsset } from './sizes.js';
 
 export const PLUGIN_NAME: string = 'bundle-size-plugin';
 
@@ -37,7 +37,8 @@ export default class BundleSizePlugin implements IHeftTaskPlugin<IBundleSizePlug
     let printed = '';
 
     /** Reports the sizes, and returns what must fail the build. */
-    const check = (sizes: Sizes, hasErrors: boolean): string[] => {
+    const check = (assets: IAsset[], hasErrors: boolean): string[] => {
+      const { sizes, shared } = readSizes(assets, parameters.production);
       const errors: string[] = [];
       let baseline: Baseline | undefined;
       if (baselineFile !== undefined) {
@@ -53,6 +54,9 @@ export default class BundleSizePlugin implements IHeftTaskPlugin<IBundleSizePlug
       const before = baseline?.[mode];
 
       const lines = [`Bundle sizes in bytes, ${mode} build:`, ...report(sizes, limits, before)];
+      for (const [name, files] of shared) {
+        lines.push(`  ${name} is the name of ${files.length} files, and has the size of all of them: ${files.join(', ')}`);
+      }
       if (before && !isPartial) {
         for (const [name, size] of before) {
           if (!sizes.has(name)) lines.push(`  ${name} is in the baseline with ${formatBytes(size)}, and is no longer in the build`);
@@ -118,35 +122,43 @@ export default class BundleSizePlugin implements IHeftTaskPlugin<IBundleSizePlug
 
       webpack.hooks.onConfigure.tap(PLUGIN_NAME, (config) => {
         const configs = [config].flat();
-        // One config is one compiler. The check needs the result of each.
-        const results = new Map<object, { compilation: Compilation; failed: boolean }>();
-        const running = new Set<object>(configs);
+        // One config is one compiler. The check needs the result of each, so
+        // one that compiles again or failed has none.
+        const results = new Map<object, Compilation>();
+        const written = new WeakSet<Compilation>();
         const added = new WeakSet<Error>();
 
         for (const one of configs) {
           const plugin = {
             apply: ({ hooks: compiler }: Compiler): void => {
-              compiler.compile.tap(PLUGIN_NAME, () => void running.add(one));
-              // Other plugins can add errors in this hook too, and those do
-              // not mean that files are missing. So look before any of them.
-              compiler.done.tap({ name: PLUGIN_NAME, stage: -Infinity }, ({ compilation }) => {
-                results.set(one, { compilation, failed: compilation.errors.length > 0 });
+              compiler.compile.tap(PLUGIN_NAME, () => void results.delete(one));
+              // webpack skips this hook when an error keeps it from writing
+              // files. Look before other plugins add errors, here or in
+              // "done": those do not mean that files are missing. One is
+              // webpack's own, for "performance.hints". The stats also know the
+              // errors of child compilations.
+              compiler.afterEmit.tap({ name: PLUGIN_NAME, stage: Number.MIN_SAFE_INTEGER }, (compilation) => {
+                if (!compilation.getStats().hasErrors()) written.add(compilation);
               });
               // Heft taps this hook later than plugins do, and reports the
               // errors it finds. The accessor's onEmitStats would be simpler,
               // but does not run in watch mode.
               compiler.done.tap(PLUGIN_NAME, ({ compilation }) => {
-                running.delete(one);
+                if (written.has(compilation)) results.set(one, compilation);
+                else if (compilation.errors.length === 0) {
+                  // Heft shows errors of the compilation itself, and not these.
+                  const [error] = compilation.children.flatMap(({ errors }) => errors);
+                  print(`Did not check the bundle sizes: a child compilation of webpack has an error, which Heft does not report: ${message(error)}`);
+                }
                 const all = [...results.values()];
                 // In watch mode, a config that did not change keeps its old result.
                 for (const result of all) {
-                  result.compilation.errors = result.compilation.errors.filter((error) => !added.has(error));
+                  result.errors = result.errors.filter((error) => !added.has(error));
                 }
-                // After an error of webpack, the files are not complete.
-                if (running.size > 0 || all.some(({ failed }) => failed)) return;
-                const sizes = readSizes(all.flatMap((result) => result.compilation.getAssets()));
-                const hasErrors = all.some((result) => result.compilation.errors.length > 0);
-                for (const text of check(sizes, hasErrors)) {
+                if (results.size < configs.length) return;
+                const assets = all.flatMap((result) => result.getAssets());
+                const hasErrors = all.some((result) => result.getStats().hasErrors());
+                for (const text of check(assets, hasErrors)) {
                   const error = new Error(text) as Compilation['errors'][number];
                   added.add(error);
                   compilation.errors.push(error);

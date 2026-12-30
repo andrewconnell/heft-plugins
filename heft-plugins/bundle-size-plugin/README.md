@@ -54,7 +54,7 @@ Options go in `options`, next to `pluginPackage`.
 
 | Option | Type | Default | What it does |
 | --- | --- | --- | --- |
-| `limits` | `object` | none | The largest size of each bundle: its name in the report, and a whole number of bytes. The build fails when a bundle is larger |
+| `limits` | `object` | none | The largest size of each bundle: its name in the report, and a whole number of bytes before compression. The build fails when a bundle is larger |
 | `baselineFile` | `string` | none | JSON file with the sizes to compare with, relative to the project folder. The first build writes it, and later builds only read it |
 | `runIn` | `"production"`, `"development"`, `"all"` or `"none"` | `"production"` | The builds to run in. The others print one line that says they are skipped. `"none"` turns the plugin off |
 
@@ -73,6 +73,7 @@ Each `.js`, `.mjs` and `.css` file that webpack writes to `dist` is a bundle of 
 - **Names have no hash and no `.js`,** so they stay the same when the content changes. A `.css` file keeps its extension
 - **Each language is a separate bundle.** The plugin does not add them up, because a page loads only one
 - **A chunk is code that the web part loads later, with `import()`.** Name it, as in `import(/* webpackChunkName: 'charts' */ './charts')`. A chunk without a name gets a number, such as `chunk.393`, which can change with the code and is different in development builds
+- **Files with the same name,** which one project rarely has, share a line with their total size. The report then lists the files
 - **Libraries that SharePoint provides,** such as React, are not in your bundles and do not count
 
 Sizes are the bytes of the file, before the server compresses it. A browser downloads less than that. Compressed sizes are not used, because they differ between Node.js versions.
@@ -94,7 +95,8 @@ A development build is not minified, and its bundles are several times larger. A
 A build never changes sizes that are already in the file, so it leaves nothing to commit. The change from the baseline never fails the build. Only `limits` does.
 
 - Production and development sizes have their own part of the file. With `runIn` set to `"all"`, each kind of build adds its part the first time. Run both before you commit
-- A build with errors does not save sizes. Neither does a build with `--locales`
+- A build that has errors when the check runs does not save sizes. Neither does a build with `--locales`
+- When two first builds run at the same time, the file has the sizes of the one that ends last. If the other was another kind of build, its next build adds its sizes
 - Choose a file that Git tracks. In `temp`, `dist` or `lib` the file is not shared, and `--clean` can delete it
 - If the file is not in Git, a build server writes a new one each time and has nothing to compare with
 
@@ -145,6 +147,7 @@ Errors are about the result of webpack, so they start with `[build:webpack]`.
 - **`Skipped: this is a … build …`** Set `runIn` if you want to check this kind of build too.
 - **`Turned off: the "runIn" option is "none"`** The plugin checks nothing, limits included. Remove `runIn` to check production builds.
 - **`Nothing to check: this phase has no webpack task …`** The build passes. Move the task to the phase that runs webpack, which is `build` in SPFx projects.
+- **`Did not check the bundle sizes: a child compilation of webpack has an error …`** A webpack plugin of the project ran a compilation of its own, and it failed. Fix the error in the message. The build can pass without this, and without writing all files.
 - **No report, and other errors:** the plugin does not check a build that webpack could not finish. Fix those errors first.
 
 ## Supported versions

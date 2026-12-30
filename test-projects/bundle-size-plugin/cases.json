@@ -66,6 +66,45 @@
       }
     },
     {
+      "name": "chunks whose own names look like hashes stay apart in a production build",
+      "files": "hash-like",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:bundle-size\\]   chunk\\.part_0123456789abcdef0123 +\\d+$",
+          "\\[build:bundle-size\\]   chunk\\.part_fedcba98765432100000 +\\d+$",
+          "\\[build:bundle-size\\]   HelloWorldWebPartStrings_en-us +\\d+$"
+        ],
+        "noOutput": [
+          "is the name of"
+        ]
+      }
+    },
+    {
+      "name": "and in a development build",
+      "files": "hash-like",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:bundle-size\\]   chunk\\.part_0123456789abcdef0123 +\\d+$",
+          "\\[build:bundle-size\\]   chunk\\.part_fedcba98765432100000 +\\d+$",
+          "\\[build:bundle-size\\]   HelloWorldWebPartStrings_en-us +\\d+$"
+        ],
+        "noOutput": [
+          "is the name of"
+        ]
+      }
+    },
+    {
       "name": "a build with one locale does not miss the limits of the others",
       "files": "compared",
       "command": [
