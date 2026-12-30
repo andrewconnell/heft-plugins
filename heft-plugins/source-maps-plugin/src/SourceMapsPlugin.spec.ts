@@ -249,26 +249,44 @@ describe('SourceMapsPlugin in the phase that runs webpack', () => {
       await build();
       expect(read(written()[0]!)).toContain('sourceMappingURL=app_');
       expect(heft.lines).toEqual([
-        'Created source maps in dist: 1. The bundles point to the maps next to them, because webpack\'s "devtool" setting is "source-map".'
+        'Created source maps in dist: 1. The bundles point to the maps next to them, because webpack\'s "devtool" setting is "source-map". SPFx does not deploy the maps.'
       ]);
     });
   });
 
-  it.each(['inline-source-map', 'eval-source-map'])('warns when the maps are in the bundles (%s)', async (devtool) => {
-    for (const options of [undefined, { sourceMappingUrl: URL }]) {
-      await withWebpack(
-        config(`'${devtool}'`),
-        async ({ heft, build, written }) => {
-          await build();
-          expect(heft.lines).toEqual([
-            `These bundles contain their source map, so everyone who can load them can read the source code: ${written()[0]}. ` +
-              `Webpack's "devtool" setting is "${devtool}". If config/spfx-customize-webpack.js or a webpack patch changes it, ` +
-              'remove that change.'
-          ]);
-        },
-        { options }
-      );
+  it.each(['inline-source-map', 'inline-cheap-module-source-map', 'eval-source-map', 'eval-cheap-source-map'])(
+    'fails and writes nothing when the maps are in the bundles (%s)',
+    async (devtool) => {
+      const files = config(`'${devtool}'`);
+      files['webpack.config.js'] = files['webpack.config.js']!.replace('entry', 'optimization: { emitOnErrors: true }, entry');
+      for (const options of [undefined, { sourceMappingUrl: URL }]) {
+        await withWebpack(
+          files,
+          async ({ heft, build, written, errors }) => {
+            await build();
+            expect(errors).toHaveLength(1);
+            expect(errors[0]).toMatch(/These bundles contain their source map, .*: app_\w+\.js\. They were not written\./);
+            expect(errors[0]).toContain(`Webpack's "devtool" setting is "${devtool}". In config/spfx-customize-webpack.js or`);
+            expect(written()).toEqual([]);
+            expect(heft.lines).toEqual([]);
+          },
+          { options }
+        );
+      }
     }
+  );
+
+  it('leaves the maps in the bundles of a development build', async () => {
+    await withWebpack(
+      config("'inline-source-map'"),
+      async ({ heft, build, read, errors }) => {
+        await build();
+        expect(errors).toEqual([]);
+        expect(read('app.js')).toContain('sourceMappingURL=data:');
+        expect(heft.lines).toEqual(['Changed nothing: SPFx creates source maps in development builds.']);
+      },
+      { production: false }
+    );
   });
 
   it('names the version of SPFx as a cause when it has no such switch', async () => {

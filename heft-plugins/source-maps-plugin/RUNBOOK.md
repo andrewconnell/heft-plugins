@@ -13,7 +13,8 @@ It ends with a working build and an open pull request. It does not merge, deploy
 1. `package.json` lists `@microsoft/spfx-web-build-rig`. If it does not, stop: the project does not build with Heft, and this plugin does not work with gulp.
 1. `node --version` fits `engines` in `package.json`, and is 22.22.2 or later, or 24.15.0 or later.
 1. `npx heft build --clean --production` passes before you change anything. If it fails, stop and report the error.
-1. `ls dist/*.map` and `grep -o "sourceMappingURL=.\{0,80\}" dist/*.js` find nothing. If one of them finds something, the project already creates maps. A `data:` address means that the source code is in the bundles: tell the person at once. The setting is usually in `config/spfx-customize-webpack.js` or a file in `config/webpack-patch.json`. Ask the person, as below.
+1. `ls dist/*.map` and `grep -o "sourceMappingURL=.\{0,80\}" dist/*.js` find nothing. If one of them finds something, the project already creates maps. A `data:` address means that the source code is in the bundles that are deployed now: tell the person at once.
+1. `grep -ns "devtool\|SourceMapDevToolPlugin" config/spfx-customize-webpack.js config/webpack-patch.json` finds nothing. If `config/webpack-patch.json` exists, search each file in its `patchFiles` too, and every file that these files load. Do this also when the check before found nothing: SPFx drops the maps of a setting such as `inline-source-map`, and this plugin makes the setting take effect. If you find a setting for production builds, ask the person, as below.
 1. `config/heft.json`: note whether it exists, and whether it already has a task that uses this package. If it does, check its options and go to step 4.
 1. `git check-ignore dist release sharepoint/solution/debug` prints all three paths. If it does not, tell the person: the maps in `dist` must not be committed.
 
@@ -25,9 +26,9 @@ It ends with a working build and an open pull request. It does not merge, deploy
 - **In a folder on a server?** Everyone who can open the address can read the code, and the address is in every bundle. Ask for the address, and who copies the maps there after each build. Never put a password or a token in the address
 - **In the package?** Everyone who gets the `.sppkg` file or can load the bundles can read the code. If the tenant uses the public Microsoft 365 CDN, that is everyone on the internet, without a sign-in. Do this only when the person says that it is acceptable
 
-Ask this only if the project already creates maps:
+Ask this only if the project sets `devtool` or already creates maps:
 
-- Remove the project's own setting? Suggest yes, so that there is one place for it
+- Remove the project's own setting? Suggest yes. With this plugin, a setting that puts the map in the bundles, such as `inline-source-map` or `eval-source-map`, fails the production build. With `source-map`, the deployed bundles point to maps that are not there. If the person needs the setting in development builds, set it only when `config.mode` is not `production`
 
 ## Steps
 
@@ -94,7 +95,7 @@ Ask this only if the project already creates maps:
    npx heft build --clean --production
    ```
 
-   Check: the build passes, the output has a line that starts with `[build:source-maps] Created source maps in dist:`, and `ls dist/*.map` finds the files.
+   Check: the build passes, the output has a line that starts with `[build:source-maps] Created source maps in dist:`, and `ls dist/*.map` finds the files. If it fails with `These bundles contain their source map`, the project sets `devtool` itself: ask the person, as above. Do not try to get past this error in another way.
 
 1. Check where the bundles point to:
 

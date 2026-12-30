@@ -5,7 +5,7 @@ import type { HeftConfiguration, IHeftTaskPlugin, IHeftTaskSession } from '@rush
 import type { IWebpackPluginAccessor } from '@rushstack/heft-webpack5-plugin';
 import type { Compiler, WebpackPluginInstance } from 'webpack';
 import { addMaps, type IPackageWithMaps } from './addMaps.js';
-import { commentOf, hasInlineMap, readFolderUrl, setComment, urlOf } from './comment.js';
+import { commentOf, hasOwnMap, readFolderUrl, setComment, urlOf } from './comment.js';
 
 export const PLUGIN_NAME: string = 'source-maps-plugin';
 
@@ -46,12 +46,10 @@ interface IResult {
   maps: number;
   /** For each bundle with a .map file, where it says that the map is. */
   comments: (string | undefined)[];
-  /** The bundles that contain their map. */
-  inline: string[];
   devtool: unknown;
 }
 
-/** Points the bundles to their maps, and says what the build created. */
+/** Points the bundles to their maps, and refuses bundles that contain them. */
 class SourceMapsWebpackPlugin implements WebpackPluginInstance {
   public constructor(
     private readonly _pickUrl: ((map: string) => string) | undefined,
@@ -59,11 +57,14 @@ class SourceMapsWebpackPlugin implements WebpackPluginInstance {
   ) {}
 
   public apply(compiler: Compiler): void {
-    const { Compilation, sources } = compiler.webpack;
+    const { Compilation, WebpackError, sources } = compiler.webpack;
+    const { devtool } = compiler.options;
     let result: IResult | undefined;
+    let refused = false;
 
     compiler.hooks.thisCompilation.tap(PLUGIN_NAME, (compilation) => {
       result = undefined;
+      refused = false;
       const mapOf = (info: { related?: { sourceMap?: string | string[] } }): string | undefined =>
         [info.related?.sourceMap ?? []].flat()[0];
 
@@ -90,22 +91,44 @@ class SourceMapsWebpackPlugin implements WebpackPluginInstance {
       compilation.hooks.afterProcessAssets.tap(PLUGIN_NAME, () => {
         // SPFx's copies in release/ are assets outside of the folder.
         const bundles = compilation.getAssets().filter(({ name }) => BUNDLE.test(name) && !name.startsWith('..'));
-        result = { maps: 0, comments: [], inline: [], devtool: compiler.options.devtool };
+        result = { maps: 0, comments: [], devtool };
+        const inline: string[] = [];
         for (const { name, source, info } of bundles) {
           const text = source.source().toString();
-          if (hasInlineMap(text)) result.inline.push(name);
+          if (hasOwnMap(name, text, devtool)) inline.push(name);
           if (!mapOf(info)) continue;
           result.maps += 1;
-          result.comments.push(commentOf(text));
+          result.comments.push(commentOf(name, text));
         }
+        if (inline.length === 0) return;
+        refused = true;
+        compilation.errors.push(
+          new WebpackError(
+            `These bundles contain their source map, so everyone who can load them could read the source code: ` +
+              `${inline.join(', ')}. They were not written. Webpack's "devtool" setting is ${JSON.stringify(devtool)}. In ` +
+              'config/spfx-customize-webpack.js or the webpack patch that changes it, remove that change, or make it only ' +
+              'in development builds.'
+          )
+        );
       });
     });
 
-    // Never throw here: Heft's watch mode would wait forever. The stage puts
-    // this first, because other plugins can add their own errors in this hook,
-    // and only those of webpack mean that there are no bundles.
-    compiler.hooks.done.tap({ name: PLUGIN_NAME, stage: Number.NEGATIVE_INFINITY }, (stats) => {
-      if (result && !stats.hasErrors()) this._onDone(result);
+    // Whatever "optimization.emitOnErrors" is, a later command must not find
+    // these bundles in release/ and pack or deploy them.
+    compiler.hooks.shouldEmit.tap(PLUGIN_NAME, () => (refused ? false : undefined));
+
+    // Other plugins can add their own errors in `done`, and only those of
+    // webpack mean that there are no bundles. Without bundles, `afterEmit`
+    // does not run.
+    let webpackFailed = true;
+    compiler.hooks.compile.tap(PLUGIN_NAME, () => {
+      webpackFailed = true;
+    });
+    compiler.hooks.afterEmit.tap({ name: PLUGIN_NAME, stage: Number.MIN_SAFE_INTEGER }, (compilation) => {
+      webpackFailed = compilation.getStats().hasErrors();
+    });
+    compiler.hooks.done.tap(PLUGIN_NAME, () => {
+      if (result && !webpackFailed) this._onDone(result);
     });
   }
 }
@@ -156,39 +179,32 @@ export default class SourceMapsPlugin implements IHeftTaskPlugin<ISourceMapsPlug
       hasWebpack = true;
       if (!parameters.production || wrong) return;
 
-      const report = ({ maps, comments, inline, devtool }: IResult): string[] => {
+      const report = ({ maps, comments, devtool }: IResult): string => {
         const setting = `"devtool" setting is ${JSON.stringify(devtool)}`;
-        const remove = 'If config/spfx-customize-webpack.js or a webpack patch changes it, remove that change.';
-        const lines: string[] = [];
-        if (maps > 0) {
-          const where = comments.map((url) => {
-            if (url === undefined) return 'The bundles do not point to them.';
-            if (folder && url.startsWith(folder)) return `The bundles point to ${folder}. Publish the .map files there.`;
-            const reason = webpack.parameters.isServeMode ? '' : `, because webpack's ${setting}`;
-            return `The bundles point to ${/^https?:/.test(url) ? url : 'the maps next to them'}${reason}.`;
-          });
-          lines.push(`Created source maps in dist: ${maps}. ${[...new Set(where)].join(' ')}`);
-        }
-        if (inline.length > 0) {
-          lines.push(
-            'These bundles contain their source map, so everyone who can load them can read the source code: ' +
-              `${inline.join(', ')}. Webpack's ${setting}. ${remove}`
+        if (maps === 0) {
+          return (
+            `Webpack created no source maps. Its ${setting}. If config/spfx-customize-webpack.js or a webpack patch ` +
+            `changes it, remove that change. ${UNSUPPORTED}`
           );
         }
-        if (lines.length === 0) lines.push(`Webpack created no source maps. Its ${setting}. ${remove} ${UNSUPPORTED}`);
-        return lines;
+        const where = comments.map((url) => {
+          if (url === undefined) return 'The bundles do not point to them.';
+          if (folder && url.startsWith(folder)) return `The bundles point to ${folder}. Publish the .map files there.`;
+          const target = /^https?:/.test(url) ? url : 'the maps next to them';
+          if (webpack.parameters.isServeMode) return `The bundles point to ${target}.`;
+          return `The bundles point to ${target}, because webpack's ${setting}. SPFx does not deploy the maps.`;
+        });
+        return `Created source maps in dist: ${maps}. ${[...new Set(where)].join(' ')}`;
       };
       const createOnDone = (): ((result: IResult) => void) => {
         let last = '';
         return (result) => {
-          const lines = report(result);
+          const line = report(result);
           // In watch mode, say it once.
-          if (lines.join() === last) return;
-          last = lines.join();
-          for (const line of lines) {
-            if (line.startsWith('Created')) say(line);
-            else logger.terminal.writeWarningLine(line);
-          }
+          if (line === last) return;
+          last = line;
+          if (result.maps > 0) say(line);
+          else logger.terminal.writeWarningLine(line);
         };
       };
       // The dev server has the maps, and the folder has those of a release.

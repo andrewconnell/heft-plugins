@@ -55,7 +55,7 @@ export async function addMaps(
     }
     zip.file(`${name}.map`, map, { createFolders: false });
     const text = await read(name);
-    if (commentOf(text) === undefined) {
+    if (commentOf(name, text) === undefined) {
       zip.file(name, setComment(name, text, `${urlOf(bundle.split('/').pop()!)}.map`), { createFolders: false });
     }
     added.push(`${bundle}.map`);

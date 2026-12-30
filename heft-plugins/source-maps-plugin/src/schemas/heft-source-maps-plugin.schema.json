@@ -4,7 +4,7 @@
   "type": "object",
   "properties": {
     "sourceMappingUrl": {
-      "description": "For the task in the \"build\" phase. The http or https address of the folder that you publish the source maps to. The bundles of a production build then point to their maps in that folder. Without it, they do not point to a map.",
+      "description": "For the task in the \"build\" phase. The http or https address of the folder that you publish the source maps to. The bundles of a production build then point to their maps in that folder. Without it, they do not point to a map, unless the project sets webpack's devtool to source-map.",
       "type": "string",
       "minLength": 1
     },

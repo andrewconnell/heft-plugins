@@ -44,7 +44,7 @@ Then run `npx heft build --clean --production`. The output has the line `[build:
 
 | Build | What the plugin does |
 | --- | --- |
-| `heft build --production` | Creates the maps in `dist` |
+| `heft build --production` | Creates the maps in `dist`. Fails if a bundle [contains its map](#if-the-project-sets-devtool) |
 | `heft build`, `heft build-watch`, `heft start` | Nothing. SPFx creates maps in development builds itself |
 | `heft start --production` | Creates the maps, and points the bundles to them on the dev server. `sourceMappingUrl` is not used |
 | `heft package-solution --production` | Adds the maps to the package, if `includeInPackage` is on for [a second task](#add-the-maps-to-the-package) |
@@ -57,7 +57,7 @@ Options go in `options`, next to `pluginPackage`. Each one belongs to the task o
 
 | Option | Type | Default | What it does |
 | --- | --- | --- | --- |
-| `sourceMappingUrl` | `string` | none | For the task in the `build` phase. The `http` or `https` address of the folder that you publish the source maps to. The bundles of a production build then point to their maps in that folder. Without it, they do not point to a map |
+| `sourceMappingUrl` | `string` | none | For the task in the `build` phase. The `http` or `https` address of the folder that you publish the source maps to. The bundles of a production build then point to their maps in that folder. Without it, they do not point to a map, unless the project sets webpack's `devtool` to `source-map` |
 | `includeInPackage` | `boolean` | `false` | For the task in the `package-solution` phase. Whether to add the source maps to the `.sppkg` file, next to the bundles |
 
 An option with the wrong name or type fails the build, and so does an option on the task of the other phase.
@@ -68,20 +68,26 @@ A browser finds a map through a comment in the last line of the bundle, `//# sou
 
 | Setup | The comment |
 | --- | --- |
-| No options | None, unless the project changes webpack's `devtool` setting, as below. Browsers do not look for a map, and users see no failed requests |
+| No options | None, unless the project [sets `devtool`](#if-the-project-sets-devtool). Browsers do not look for a map, and users see no failed requests |
 | `sourceMappingUrl` | The address of the folder and the name of the map: `https://maps.example.com/my-solution/hello-world-web-part_88f7….js.map` |
 | `includeInPackage` | The name of the map, which is next to the bundle. Only the bundles in the package get this comment, and those in `dist` and `release` do not |
 | Both | The address from `sourceMappingUrl` |
 
-**The project's own `devtool` setting comes last.** If `config/spfx-customize-webpack.js` or a webpack patch sets it, the bundles can say something else, and the plugin's message in the build says what:
-
-- With `source-map`, the bundles in `dist` and `release` point to a map next to them. SPFx does not deploy that map. `sourceMappingUrl` replaces the comment
-- With a setting such as `inline-source-map`, the whole source code is in each bundle that you deploy, and the plugin warns about it. No option changes that. Remove the setting
-- With `false`, there are no maps. The build passes with a warning, also when `sourceMappingUrl` is set
-
 **With `sourceMappingUrl`, you publish the maps.** The plugin does not upload them. Until the `.map` files from `dist` are in that folder, the bundles point to files that nobody can load. The web parts work, but the browser's developer tools show a warning.
 
 The address must not have a user name, a password, or a `?` with a token, because everyone who uses the solution can read it.
+
+### If the project sets `devtool`
+
+`config/spfx-customize-webpack.js` or a file in `config/webpack-patch.json` can set webpack's `devtool`. **The plugin makes such a setting take effect in production builds.** Without the plugin, SPFx's minifier drops the maps, so settings such as `source-map` and `inline-source-map` change nothing in what you deploy. With it, the minifier keeps them:
+
+| `devtool` | Production builds with the plugin |
+| --- | --- |
+| `inline-source-map`, `eval-source-map` and others that put the map in the bundle | The build fails and writes no bundles, because everyone who can load them could read your source code. `eval-source-map` puts it there without the plugin too |
+| `source-map` | The build passes. The bundles in `dist` and `release` point to a map next to them, which SPFx does not deploy, so developer tools show a failed request. `sourceMappingUrl` replaces the comment |
+| `false`, `eval` | There are no maps. The build passes with a warning, also when `sourceMappingUrl` is set |
+
+Remove the setting before you install the plugin, which needs none. If you want it in development builds, set it only when `config.mode` is not `production`. The plugin does not check development builds: never deploy one.
 
 ## Who can read the source code
 
@@ -160,8 +166,8 @@ With no options, open the bundle in the Sources panel of the developer tools in 
 - **`Added no source maps: SPFx packs the bundles only with --production`:** The build passes. Add `--production` to `heft package-solution`.
 - **`Files without a source map: …`** The build passes. SPFx creates no maps for the files with localized strings, such as `HelloWorldWebPartStrings_en-us_….js`, because they have no code. If a bundle with code is in the list, it has no map: `dist` or `release` has files of different builds, or the `build` phase has no `source-maps` task. Add the task, run `npx heft build --clean --production`, and package again.
 - **`Webpack created no source maps`:** The build passes, also with `sourceMappingUrl`. `config/spfx-customize-webpack.js` or a webpack patch changes `devtool`: remove that change. If nothing changes it, this version of SPFx is not [supported](#supported-versions).
-- **`The bundles point to the maps next to them, because webpack's "devtool" setting is …`** The project sets `devtool` itself. Users can see failed requests for maps in the developer tools. Remove that setting, or set `sourceMappingUrl`.
-- **`These bundles contain their source map …`** The build passes, but do not deploy it: everyone who can load the bundles can read the source code. Remove the project's `devtool` setting.
+- **`The bundles point to the maps next to them, because webpack's "devtool" setting is …`** The project [sets `devtool` itself](#if-the-project-sets-devtool). Users can see failed requests for maps in the developer tools. Remove that setting, or set `sourceMappingUrl`.
+- **`These bundles contain their source map …`** The build fails, and `dist` and `release` get no bundles. The message has the `devtool` setting. Remove it from `config/spfx-customize-webpack.js` or the webpack patch, or [set it only in development builds](#if-the-project-sets-devtool). If neither file sets it, look there for a plugin that creates source maps.
 - **`Changed nothing: SPFx creates source maps in development builds`:** This is normal without `--production`.
 - **`Nothing to do …`** The task is in a phase where it has nothing to change. The message says where it belongs.
 - **The browser still uses the old address after you change `sourceMappingUrl`.** The hash in a bundle's name does not depend on it, so the browser or the CDN can have the old bundle. Change the code or clear the cache.

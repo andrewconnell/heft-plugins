@@ -61,13 +61,13 @@
       "expect": {
         "build": "passes",
         "output": [
-          "\\[build:source-maps\\] Created source maps in dist: 1\\. The bundles point to the maps next to them, because webpack's \"devtool\" setting is \"source-map\"\\.",
+          "\\[build:source-maps\\] Created source maps in dist: 1\\. The bundles point to the maps next to them, because webpack's \"devtool\" setting is \"source-map\"\\. SPFx does not deploy the maps\\.",
           "check: the bundle points to BUNDLE\\.map$"
         ]
       }
     },
     {
-      "name": "it warns when the project puts the maps in the bundles",
+      "name": "it fails when the project puts the maps in the bundles",
       "files": "inline-maps",
       "command": [
         "build",
@@ -75,9 +75,9 @@
         "--production"
       ],
       "expect": {
-        "build": "passes",
+        "build": "fails",
         "output": [
-          "These bundles contain their source map, so everyone who can load them can read the source code: hello-world-web-part_\\w+\\.js\\."
+          "These bundles contain their source map, so everyone who can load them could read the source code: hello-world-web-part_\\w+\\.js\\. They were not written\\. Webpack's \"devtool\" setting is \"inline-source-map\"\\."
         ]
       }
     },

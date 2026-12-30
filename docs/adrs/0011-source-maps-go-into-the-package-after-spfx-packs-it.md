@@ -20,7 +20,7 @@ The source maps plugin (#29) creates source maps in production builds, and can a
 **Option 1: SPFx's own switch (chosen)**
 
 - Pros: one property. SPFx keeps its three settings in step
-- Cons: not documented, so a new SPFx version can rename it
+- Cons: not documented, so a new SPFx version can rename it. It also makes a `devtool` that the project sets take effect: without it, the minifier drops those maps
 
 **Option 2: change `devtool`, the minifier and the loaders in `onConfigure`**
 
@@ -49,6 +49,7 @@ The source maps plugin (#29) creates source maps in production builds, and can a
 Options 1 and A.
 
 - Set `properties.buildSourceMaps` when Heft gives access, which is before SPFx creates the config
+- Fail a production build when webpack put a map in a bundle, such as with `inline-source-map` or `eval-source-map`, and write no bundles. The error is added before webpack writes, so nothing in `release` can be packed or deployed. `source-map` passes, with a message that the maps are not deployed
 - Add the maps in a task that depends on SPFx's `package-solution` task. Fail when SPFx did not write the package in this run: the time and size of the file are the same as when the plugin loaded
 - Add for each map the file in `ClientSideAssets/`, a `clientsideasset` relationship, and the content type that SPFx uses for extensions that it does not know
 - Use `jszip`, the library that SPFx writes the package with
@@ -63,6 +64,7 @@ Options 1 and A.
 **Trade-offs**
 
 - The feature needs two tasks in `heft.json`
+- A project whose `devtool` had no effect in production can fail when it installs the plugin. The other choice, a warning, would let its source code be deployed
 - The file in `sharepoint/solution/debug` does not have the maps
 
 **Follow-up**
