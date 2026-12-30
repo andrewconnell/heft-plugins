@@ -45,6 +45,7 @@
         ],
         "noOutput": [
           "docs\\.example\\.com",
+          "fonts\\.example\\.com",
           "never\\.example\\.com"
         ]
       }
@@ -68,6 +69,7 @@
         ],
         "noOutput": [
           "docs\\.example\\.com",
+          "fonts\\.example\\.com",
           "never\\.example\\.com"
         ]
       }
@@ -106,6 +108,7 @@
           "https://tags\\.example\\.net\\s+(?:\\[build:csp\\])?\\s+Add it to \"Trusted script sources\" in the SharePoint admin center: src/libraries/scripts/ScriptsLibrary\\.ts$"
         ],
         "noOutput": [
+          "fonts\\.example\\.com",
           "not in the \"declared\" option",
           "not found in the bundles"
         ]
@@ -126,6 +129,7 @@
           "The bundles load scripts from https://tags\\.example\\.net, which is not in the \"declared\" option: src/libraries/scripts/ScriptsLibrary\\.ts"
         ],
         "noOutput": [
+          "fonts\\.example\\.com",
           "load scripts from https://chart"
         ]
       }

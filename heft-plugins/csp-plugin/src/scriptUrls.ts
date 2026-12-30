@@ -8,6 +8,7 @@ import {
   type FunctionDeclaration,
   type FunctionExpression,
   type NewExpression,
+  type ObjectExpression,
   type Options,
   type Program
 } from 'acorn';
@@ -23,6 +24,8 @@ export interface IScriptUrl {
 interface IText {
   text: string;
   probe?: string;
+  /** It comes from a call of a function that uses it for more than scripts. */
+  isMixed?: boolean;
 }
 
 /** Code that a name can stand for, and where that code is. */
@@ -35,6 +38,14 @@ interface IBinding {
   values: IValue[];
   /** What calls give to a parameter. One function can get very different things, so only addresses use this. */
   passed: IValue[];
+  /** Whether the code uses this for a link, an image or a style sheet too. */
+  isMixed: boolean;
+}
+
+/** The properties in the code of an object, each with its place, and the places of `...other`. */
+interface IProperties {
+  last: Map<string, number>;
+  spreads: number[];
 }
 
 type Members = Map<string, IValue[]>;
@@ -48,6 +59,14 @@ const MOST_STEPS: number = 2000;
 // loadScript of SPComponentLoader, getScript of jQuery, importScripts of
 // workers, and helpers with such a name.
 const LOADER: RegExp = /^(?:load|get|import|inject|add|append|insert|require)(?:[A-Z]\w*?)?Scripts?(?:Async)?$/;
+// Functions that get an address for something else.
+const OTHER_LOADER: RegExp = /^(?:fetch|open)$|css|style|image|json/i;
+// HTML and CSS that load something else.
+const OTHER_TAG: RegExp = /<(?:link|img|a|iframe)\b|\burl\(/i;
+const CREATE_ELEMENT: RegExp = /^(?:createElement|_?jsxs?|_?jsxDEV)$/;
+// These find an element that is there, which says nothing about its tag.
+const FIND_ELEMENT: RegExp = /^(?:getElementById|querySelector)$/;
+const SET_ATTRIBUTE: RegExp = /^(?:setAttribute|attr|prop)$/;
 // A helper that loads scripts can load these too.
 const NOT_SCRIPT: RegExp = /^[^?#]*\.(?:css|json|html?|map|png|jpe?g|gif|svg|webp|ico|woff2?|ttf)(?:[?#]|$)/i;
 const SCRIPT_TAG: RegExp = /<script\b[^>]*?\ssrc\s*=\s*["']?((?:https?:)?\/\/[^"'\s>]+)/gi;
@@ -71,7 +90,7 @@ class Scope {
   public declare(name: string, value: AnyNode | null | undefined, isVar: boolean = false, from: Scope = this): void {
     if (isVar && !this.isFunction && this.parent) return this.parent.declare(name, value, true, from);
     let binding = this._names.get(name);
-    if (!binding) this._names.set(name, (binding = { values: [], passed: [] }));
+    if (!binding) this._names.set(name, (binding = { values: [], passed: [], isMixed: false }));
     if (value) binding.values.push({ node: value, scope: from });
   }
 
@@ -136,11 +155,12 @@ function calledFunction({ callee }: CallExpression): FunctionNode | undefined {
   return isFunction(inner) ? inner : undefined;
 }
 
-/** What a function returns in its last line. */
+/** What a function returns in its last line. Minified code has `return a.b = c, a`. */
 function resultOf({ body }: FunctionNode): AnyNode | undefined {
   if (body.type !== 'BlockStatement') return body;
   const last = body.body.at(-1);
-  return last?.type === 'ReturnStatement' ? (last.argument ?? undefined) : undefined;
+  const result = last?.type === 'ReturnStatement' ? last.argument : undefined;
+  return (result?.type === 'SequenceExpression' ? result.expressions.at(-1) : result) ?? undefined;
 }
 
 /**
@@ -171,10 +191,48 @@ function isJoinedText(node: AnyNode): boolean {
   return first?.type === 'TemplateLiteral' || (first?.type === 'Literal' && typeof first.value === 'string');
 }
 
+/** Whether a text is joined from parts, and one of them is HTML or CSS that loads something else. */
+function hasOtherTag(node: AnyNode): boolean {
+  return (partsOf(node) ?? [node]).some((part) => {
+    if (part.type === 'TemplateLiteral') return part.expressions.length > 0 && part.quasis.some(({ value }) => OTHER_TAG.test(value.raw));
+    return part !== node && part.type === 'Literal' && typeof part.value === 'string' && OTHER_TAG.test(part.value);
+  });
+}
+
+function isNode(value: unknown): value is AnyNode {
+  return typeof (value as { type?: unknown } | null | undefined)?.type === 'string';
+}
+
 function childrenOf(node: AnyNode): AnyNode[] {
-  return Object.values(node)
-    .flat()
-    .filter((value): value is AnyNode => typeof (value as { type?: unknown } | null)?.type === 'string');
+  // This runs for each piece of code in the solution, so it makes one list only.
+  const children: AnyNode[] = [];
+  for (const value of Object.values(node) as unknown[]) {
+    if (Array.isArray(value)) children.push(...value.filter(isNode));
+    else if (isNode(value)) children.push(value);
+  }
+  return children;
+}
+
+/** The scope for a function: a function expression knows its own name, and nothing around it does. */
+function scopeAround(node: FunctionNode, outer: Scope): Scope {
+  if (node.type !== 'FunctionExpression' || !node.id) return outer;
+  const scope = new Scope(outer, false);
+  scope.declare(node.id.name, node);
+  return scope;
+}
+
+function propertiesOf(node: ObjectExpression): IProperties {
+  const last: Map<string, number> = new Map();
+  const spreads: number[] = [];
+  for (const [index, item] of node.properties.entries()) {
+    if (item.type === 'SpreadElement') {
+      spreads.unshift(index);
+    } else if (item.kind === 'init') {
+      const key = keyOf(item);
+      if (key !== undefined) last.set(key, index);
+    }
+  }
+  return { last, spreads };
 }
 
 /** The names that a parameter or the left side of a declaration creates. */
@@ -213,11 +271,15 @@ class Reader {
   private readonly _classes: Members[] = [];
   /** What the code adds to an object, function or class after it made it. */
   private readonly _members: Map<AnyNode, Members> = new Map();
+  private readonly _properties: Map<AnyNode, IProperties> = new Map();
+  /** The code whose value goes to something other than a script. */
+  private readonly _mixed: Set<AnyNode> = new Set();
 
   // Each step needs what the one before it finds in the whole file.
   private readonly _assignments: (() => void)[] = [];
   private readonly _memberAssignments: (() => void)[] = [];
   private readonly _calls: (() => void)[] = [];
+  private readonly _otherUses: (() => void)[] = [];
   private readonly _uses: (() => void)[] = [];
 
   private _steps: number = 0;
@@ -226,7 +288,7 @@ class Reader {
 
   public read(program: Program): IScriptUrl[] {
     this._visit(program, new Scope(undefined, true, this._newClass()));
-    for (const work of [this._assignments, this._memberAssignments, this._calls, this._uses].flat()) {
+    for (const work of [this._assignments, this._memberAssignments, this._calls, this._otherUses, this._uses].flat()) {
       this._steps = 0;
       work();
     }
@@ -246,7 +308,9 @@ class Reader {
 
   /** `node` is what a script is loaded from. */
   private _addLoaded(node: AnyNode, scope: Scope): void {
-    for (const text of this._texts(node, scope)) if (!NOT_SCRIPT.test(text.text)) this._add(text);
+    for (const text of this._texts(node, scope)) {
+      if (!NOT_SCRIPT.test(text.text) && (!text.isMixed || isScriptFile(text.text))) this._add(text);
+    }
   }
 
   private _visit(node: AnyNode, outer: Scope): void {
@@ -257,7 +321,7 @@ class Reader {
       case 'ArrowFunctionExpression':
         if (node.type === 'FunctionDeclaration' && node.id) outer.declare(node.id.name, node);
         // Already there for a function that is called where it is written.
-        scope = this._scopes.get(node) ?? new Scope(outer, true);
+        scope = this._scopes.get(node) ?? new Scope(scopeAround(node, outer), true);
         this._scopes.set(node, scope);
         for (const param of node.params) {
           if (param.type === 'AssignmentPattern') this._declare(param.left, param.right, scope);
@@ -296,10 +360,16 @@ class Reader {
       case 'AssignmentExpression':
         this._visitAssignment(node, scope);
         // A link is not a script, also when it is a link to one.
-        if (nameOf(node.left) === 'href') return;
+        if (nameOf(node.left) === 'href') {
+          this._otherUses.push(() => this._markMixed(node.right, scope));
+          return;
+        }
         break;
       case 'Property':
-        if (keyOf(node) === 'href') return;
+        if (keyOf(node) === 'href') {
+          this._otherUses.push(() => this._markMixed(node.value, scope));
+          return;
+        }
         break;
       case 'NewExpression':
         this._calls.push(() => this._pass(node, node.callee, node.arguments, scope));
@@ -308,7 +378,7 @@ class Reader {
         if (isJoinedText(node)) return this._visitText(node, scope);
         const name = node.callee.type === 'MemberExpression' ? nameOf(node.callee) : undefined;
         const [first] = node.arguments;
-        const isLink = /^(?:setAttribute|attr|prop)$/.test(name ?? '') && first?.type === 'Literal' && first.value === 'href';
+        const isLink = SET_ATTRIBUTE.test(name ?? '') && first?.type === 'Literal' && first.value === 'href';
         this._visitCall(node, scope);
         // Not the address in window.open(page) and setAttribute('href', page)
         if (name === 'open' || isLink) {
@@ -344,10 +414,13 @@ class Reader {
 
   /** Looks at a text as a whole, and not at the parts it is made of. */
   private _visitText(node: AnyNode, scope: Scope): void {
+    if (hasOtherTag(node)) this._otherUses.push(() => this._markMixed(node, scope));
     this._uses.push(() => {
-      for (const { text, probe } of this._texts(node, scope)) {
+      for (const { text, probe, isMixed } of this._texts(node, scope)) {
         if (isScriptFile(text)) this._add({ text, probe });
-        for (const [, address = ''] of text.matchAll(SCRIPT_TAG)) this._add({ text: address, probe: probeOf(address) });
+        for (const [, address = ''] of text.matchAll(SCRIPT_TAG)) {
+          if (!isMixed || isScriptFile(address)) this._add({ text: address, probe: probeOf(address) });
+        }
       }
     });
     const visitParts = (part: AnyNode): void => {
@@ -384,6 +457,9 @@ class Reader {
       }
     });
     if (name === 'src') {
+      this._otherUses.push(() => {
+        if (!this._isOnlyScript(left.object, scope)) this._markMixed(right, scope);
+      });
       this._uses.push(() => {
         if (this._isScript(left.object, scope)) this._addLoaded(right, scope);
       });
@@ -396,7 +472,7 @@ class Reader {
       // This function runs once, so its parameters are what it gets here.
       // TypeScript writes classes and enums for ES5 in this way.
       const isClass = resultOf(called)?.type === 'Identifier';
-      const inner = new Scope(scope, true, isClass ? this._newClass() : undefined);
+      const inner = new Scope(scopeAround(called, scope), true, isClass ? this._newClass() : undefined);
       this._scopes.set(called, inner);
       called.params.forEach((param, index) => {
         const value = node.arguments[index];
@@ -424,15 +500,70 @@ class Reader {
     if (!first) return;
     this._calls.push(() => this._pass(node, target, args, scope));
     if (!name) return;
+    this._otherUses.push(() => this._visitOtherUse(target, name, args, scope));
     this._uses.push(() => {
       if (LOADER.test(name)) this._addLoaded(first, scope);
       // createElement('script', { src }) and jsx('script', { src }) of React
-      if (second && /^(?:createElement|_?jsxs?|_?jsxDEV)$/.test(name) && this._isScriptName(first, scope)) this._addSource(second, scope);
+      if (second && CREATE_ELEMENT.test(name) && this._isScriptName(first, scope)) this._addSource(second, scope);
       if (second && name === 'setAttribute' && first.type === 'Literal' && first.value === 'src') {
         if (target.type === 'MemberExpression' && this._isScript(target.object, scope)) this._addLoaded(second, scope);
       }
       if (name === 'assign' && this._isScript(first, scope)) args.slice(1).forEach((item) => this._addSource(item, scope));
     });
+  }
+
+  /** Marks what a call uses for something other than a script. */
+  private _visitOtherUse(callee: AnyNode, name: string, args: AnyNode[], scope: Scope): void {
+    const [first, second] = args;
+    if (!first) return;
+    if (OTHER_LOADER.test(name) && !LOADER.test(name)) args.forEach((item) => this._markMixed(item, scope));
+    if (!second) return;
+    if (SET_ATTRIBUTE.test(name) && first.type === 'Literal' && callee.type === 'MemberExpression') {
+      if (first.value === 'href' || (first.value === 'src' && !this._isOnlyScript(callee.object, scope))) this._markMixed(second, scope);
+    }
+    const isOther =
+      (CREATE_ELEMENT.test(name) && !this._isScriptName(first, scope)) || (name === 'assign' && first.type !== 'ObjectExpression' && !this._isOnlyScript(first, scope));
+    if (!isOther) return;
+    for (const item of args.slice(1)) {
+      for (const { node, scope: from } of this._property(item.type === 'SpreadElement' ? item.argument : item, scope, 'src')) this._markMixed(node, from);
+    }
+  }
+
+  /** Marks each name that a value comes from, also through the calls of a function. */
+  private _markMixed(node: AnyNode, scope: Scope): void {
+    if (this._mixed.has(node)) return;
+    this._mixed.add(node);
+    const next = (value: AnyNode): void => this._markMixed(value, scope);
+    const parts = partsOf(node);
+    if (parts) return parts.forEach(next);
+    switch (node.type) {
+      case 'Identifier': {
+        const binding = scope.find(node.name);
+        if (!binding) return;
+        binding.isMixed = true;
+        for (const value of [...binding.values, ...binding.passed]) this._markMixed(value.node, value.scope);
+        return;
+      }
+      case 'MemberExpression':
+        for (const value of this._property(node.object, scope, nameOf(node))) this._markMixed(value.node, value.scope);
+        return;
+      case 'CallExpression':
+      case 'NewExpression':
+        // url.trim(), encodeURI(url) and new URL(url)
+        if (node.callee.type === 'MemberExpression') next(node.callee.object);
+        return node.arguments.forEach(next);
+      case 'TemplateLiteral':
+      case 'ConditionalExpression':
+      case 'LogicalExpression':
+      case 'ChainExpression':
+      case 'ParenthesizedExpression':
+      case 'SpreadElement':
+        return childrenOf(node).forEach(next);
+      case 'SequenceExpression':
+        return next(node.expressions.at(-1)!);
+      case 'AssignmentExpression':
+        return next(node.right);
+    }
   }
 
   /** Gives the arguments of a call to the parameters of a function in this file. */
@@ -467,7 +598,7 @@ class Reader {
   private _follow<T>(values: IValue[], work: (value: IValue) => T[]): T[] {
     const results: T[] = [];
     for (const value of values) {
-      if (results.length >= MOST_VALUES) break;
+      if (results.length >= MOST_VALUES || this._steps > MOST_STEPS) break;
       if (this._open.has(value.node)) continue;
       this._open.add(value.node);
       try {
@@ -516,10 +647,17 @@ class Reader {
   private _property(node: AnyNode, scope: Scope, name: string | undefined): IValue[] {
     if (name === undefined) return [];
     if (node.type === 'Super' || isPrototype(node)) return this._field(scope, name);
-    return this._values(node, scope).flatMap((object) => {
-      if (object.node.type === 'ThisExpression') return this._field(object.scope, name);
-      return [...(this._members.get(object.node)?.get(name) ?? []), ...this._ownProperty(object, name)];
-    });
+    // Each part of a namespace is an object with the same members, so this
+    // adds a value once. Big files ask this a hundred thousand times.
+    const results: Set<IValue> = new Set();
+    for (const object of this._values(node, scope)) {
+      const isThis = object.node.type === 'ThisExpression';
+      const added = isThis ? this._field(object.scope, name) : this._members.get(object.node)?.get(name);
+      if (added) for (const value of added) results.add(value);
+      if (!isThis) for (const value of this._ownProperty(object, name)) results.add(value);
+      if (results.size >= MOST_VALUES) break;
+    }
+    return [...results];
   }
 
   /** What `this.name` can be: from the same class, or from the only other class in the file that has it. */
@@ -538,29 +676,45 @@ class Reader {
         return isValue && item.static && item.value && keyOf(item) === name ? [{ node: item.value, scope }] : [];
       });
     }
+    if (node.type === 'ObjectExpression' && node.properties.length === 0) return [];
     // The last one wins: { ...a, url }, and __assign(__assign({}, a), { url })
     let sources: AnyNode[] = [];
-    if (node.type === 'ObjectExpression') sources = node.properties;
-    else if (node.type === 'CallExpression' && /^(?:__)?assign$/.test(nameOf(node.callee) ?? '')) sources = node.arguments;
-    for (const source of sources.toReversed()) {
-      if (source.type === 'Property') {
-        if (source.kind === 'init' && keyOf(source) === name) return [{ node: source.value, scope }];
-        continue;
-      }
+    let own: AnyNode | undefined;
+    if (node.type === 'ObjectExpression') {
+      let properties = this._properties.get(node);
+      if (!properties) this._properties.set(node, (properties = propertiesOf(node)));
+      const place = properties.last.get(name) ?? -1;
+      own = node.properties[place];
+      sources = properties.spreads.filter((index) => index > place).map((index) => node.properties[index]!);
+    } else if (node.type === 'CallExpression' && /^(?:__)?assign$/.test(nameOf(node.callee) ?? '')) {
+      sources = node.arguments.toReversed();
+    }
+    for (const source of sources) {
       const values = this._property(source.type === 'SpreadElement' ? source.argument : source, scope, name);
       if (values.length > 0) return values;
     }
-    return [];
+    return own?.type === 'Property' ? [{ node: own.value, scope }] : [];
   }
 
   /** Whether this is the element that `createElement('script')` returns. */
   private _isScript(node: AnyNode, scope: Scope): boolean {
-    return this._values(node, scope).some((value) => {
-      if (value.node.type !== 'CallExpression') return false;
-      const name = nameOf(value.node.callee);
-      const tag = value.node.arguments[name === 'createElementNS' ? 1 : 0];
-      return (name === 'createElement' || name === 'createElementNS') && tag !== undefined && this._isScriptName(tag, value.scope);
+    return this._values(node, scope).some((value) => this._isNewScript(value));
+  }
+
+  /** Whether this is always such an element, and never an image, for example. */
+  private _isOnlyScript(node: AnyNode, scope: Scope): boolean {
+    const elements = this._values(node, scope).filter(({ node: value }) => {
+      const isEmpty = (value.type === 'Literal' && value.value === null) || value.type === 'UnaryExpression';
+      return !isEmpty && !(value.type === 'CallExpression' && FIND_ELEMENT.test(nameOf(value.callee) ?? ''));
     });
+    return elements.length > 0 && elements.every((value) => this._isNewScript(value));
+  }
+
+  private _isNewScript({ node, scope }: IValue): boolean {
+    if (node.type !== 'CallExpression') return false;
+    const name = nameOf(node.callee);
+    const tag = node.arguments[name === 'createElementNS' ? 1 : 0];
+    return (name === 'createElement' || name === 'createElementNS') && tag !== undefined && this._isScriptName(tag, scope);
   }
 
   /** Whether this is the text "script", and never something else. */
@@ -571,8 +725,9 @@ class Reader {
   /** Every text that a value can be, as far as this module shows. */
   private _texts(node: AnyNode, scope: Scope): IText[] {
     const next = (value: AnyNode): IText[] => this._texts(value, scope);
+    const textsOf = (value: IValue): IText[] => this._texts(value.node, value.scope);
     const follow = (values: IValue[]): IText[] => {
-      const texts = this._follow(values, (value) => this._texts(value.node, value.scope));
+      const texts = this._follow(values, textsOf);
       return texts.length > 0 ? texts : [{ text: UNKNOWN }];
     };
     if (++this._steps > MOST_STEPS) return [{ text: UNKNOWN }];
@@ -602,7 +757,10 @@ class Reader {
         return next(node.right);
       case 'Identifier': {
         const binding = scope.find(node.name);
-        return follow(binding ? [...binding.values, ...binding.passed] : []);
+        if (!binding) return [{ text: UNKNOWN }];
+        const passed = this._follow(binding.passed, textsOf).map((text) => ({ ...text, isMixed: binding.isMixed || text.isMixed }));
+        const texts = [...this._follow(binding.values, textsOf), ...passed];
+        return texts.length > 0 ? texts.slice(0, MOST_VALUES) : [{ text: UNKNOWN }];
       }
       case 'MemberExpression':
         return follow(this._property(node.object, scope, nameOf(node)));
@@ -633,7 +791,7 @@ function probeOf(text: string): string | undefined {
 
 function join(left: IText[], right: IText[]): IText[] {
   return left
-    .flatMap((a) => right.map((b) => ({ text: a.text + b.text, probe: a.probe ?? b.probe })))
+    .flatMap((a) => right.map((b) => ({ text: a.text + b.text, probe: a.probe ?? b.probe, isMixed: a.isMixed || b.isMixed })))
     .slice(0, MOST_VALUES);
 }
 

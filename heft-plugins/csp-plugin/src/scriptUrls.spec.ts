@@ -3,6 +3,10 @@ import { findScriptUrls, originOf } from './scriptUrls.js';
 const origins = (code: string): string[] => [...new Set(findScriptUrls(code).map(({ origin }) => origin))].sort();
 const CDN = 'https://cdn.example.com';
 
+const FONT = 'https://fonts.example.com/css?family=Roboto';
+const LINK = `const link = document.createElement('link'); link.href`;
+const SCRIPT = `const script = document.createElement('script'); script.src`;
+
 describe('originOf', () => {
   it.each([
     ['https://cdn.example.com/a.js?key=1', CDN],
@@ -96,6 +100,16 @@ describe('findScriptUrls finds', () => {
     expect(origins(`function add(url) { loadScript(url); } ${calls.join(' ')}`)).toHaveLength(40);
   });
 
+  it.each([
+    ['a script file of a helper for more than scripts', `function load(url, type) { if (type === 'css') { ${LINK} = url; } else { ${SCRIPT} = url; } } load('${FONT}', 'css'); load('${CDN}/a.js?v=1', 'js');`],
+    ['a helper that takes an element which is there', `function add(url, id) { let e = document.getElementById(id); if (e) return; e = document.createElement('script'); e.src = url; } add('${CDN}/lib', 'a');`],
+    ['a variable that is cleared', `function add(url) { let e = document.createElement('script'); e.src = url; e = null; e = void 0; e = undefined; } add('${CDN}/lib');`],
+    ['a helper for scripts next to one for style sheets', `function css(url) { ${LINK} = url; } function js(url) { ${SCRIPT} = url; } css('${FONT}'); js('${CDN}/lib');`],
+    ['a function expression that calls itself', `var q = function t(u) { loadScript(u); t('${CDN}/a'); };`]
+  ])('%s', (_, code) => {
+    expect(origins(code)).toEqual([CDN]);
+  });
+
   it('the host as the code has it', () => {
     expect(findScriptUrls(`loadScript('https://CDN.' + 'example.com/a')`)).toEqual([{ origin: CDN, probe: 'CDN.' }]);
   });
@@ -125,7 +139,29 @@ describe('findScriptUrls leaves out', () => {
     ['a function with the same name elsewhere', `function f() { function add(url) { loadScript(url); } } function g(add) { add('${CDN}/a'); }`],
     ['getTranscript', `getTranscript('${CDN}/a'); getSubscription('${CDN}/a');`],
     ['a host that is not known', `loadScript('https://' + host + '/a.js'); loadScript(\`https://\${region}.example.com/a.js\`); loadScript(url);`],
-    ['a file of the solution', `loadScript('/sites/a/b.js'); import('./chunk.js');`]
+    ['a file of the solution', `loadScript('/sites/a/b.js'); import('./chunk.js');`],
+    ['a style sheet of a helper for both', `function load(url, type) { if (type === 'css') { ${LINK} = url; } else { ${SCRIPT} = url; } } load('${FONT}', 'css');`],
+    ['a style sheet in a template string', `function load(url, type) { if (type === 'css') { ${LINK} = \`\${url}&v=1\`; } else { ${SCRIPT} = \`\${url}&v=1\`; } } load('${FONT}', 'css');`],
+    ['a style sheet in a template string for ES5', `function load(url, type) { if (type === 'css') { ${LINK} = "".concat(url, "&v=1"); } else { ${SCRIPT} = "".concat(url, "&v=1"); } } load('${FONT}', 'css');`],
+    ['a style sheet in a local variable', `function load(url, type) { const full = url + '&v=1'; if (type === 'css') { ${LINK} = full; } else { ${SCRIPT} = full; } } load('${FONT}', 'css');`],
+    ['a style sheet in a local variable of one branch', `function load(url, type) { if (type === 'css') { const a = url; ${LINK} = a; } else { const b = url; ${SCRIPT} = b; } } load('${FONT}', 'css');`],
+    ['a style sheet that a method changes', `function load(url, type) { if (type === 'css') { ${LINK} = url.trim(); } else { ${SCRIPT} = url; } } load('${FONT}', 'css');`],
+    ['a style sheet as an attribute', `function load(url, type) { if (type === 'css') { l.setAttribute('href', url); } else { ${SCRIPT} = url; } } load('${FONT}', 'css');`],
+    ['a style sheet in settings', `function load(url, css) { return css ? h.createElement('link', { href: url }) : h.createElement('script', { src: url }); } load('${FONT}', true);`],
+    ['a style sheet of a class', `class A { constructor(url) { this.url = url; } css() { ${LINK} = this.url; } js() { ${SCRIPT} = this.url; } } new A('${FONT}').css();`],
+    ['a style sheet of a helper that calls two others', `function css(a) { ${LINK} = a; } function js(b) { ${SCRIPT} = b; } function load(url, isCss) { isCss ? css(url) : js(url); } load('${FONT}', true);`],
+    ['a style sheet of a helper that calls a package', `function load(url, isCss) { if (isCss) SPComponentLoader.loadCss(url); else SPComponentLoader.loadScript(url); } load('${FONT}', true);`],
+    ['a style sheet as HTML', `function load(url, css) { document.write(css ? '<link rel="stylesheet" href="' + url + '">' : '<script src="' + url + '"><\\/script>'); } load('${FONT}', true);`],
+    ['a style sheet as HTML in a template string', `function load(url, css) { if (css) a.innerHTML = \`<link href="\${url}">\`; else { ${SCRIPT} = url; } } load('${FONT}', true);`],
+    ['a style sheet as CSS', `function load(url, css) { if (css) a.textContent = "@import url(".concat(url, ")"); else { ${SCRIPT} = url; } } load('${FONT}', true);`],
+    ['an image of a helper for both', `function add(url, isImage) { if (isImage) { new Image().src = url; } else { ${SCRIPT} = url; } } add('${CDN}/pixel?id=1', true);`],
+    ['an image in a template string', `function add(url, isImage) { if (isImage) { const i = new Image(); i.src = \`\${url}&v=1\`; } else { ${SCRIPT} = \`\${url}&v=1\`; } } add('${CDN}/pixel?id=1', true);`],
+    ['an image in a local variable', `function add(url, isImage) { const full = url; if (isImage) { const i = document.createElement('img'); i.setAttribute('src', full); } else { ${SCRIPT} = full; } } add('${CDN}/pixel?id=1', true);`],
+    ['one variable for an image or a script', `function add(url, isImage) { const e = isImage ? document.createElement('img') : document.createElement('script'); e.src = url; } add('${CDN}/pixel?id=1', true);`],
+    ['one variable for both, in a template string', `function add(url, isImage) { let e; if (isImage) e = new Image(); else e = document.createElement('script'); e.src = \`\${url}&v=1\`; } add('${CDN}/pixel?id=1', true);`],
+    ['one variable for both, and a local variable', `function add(url, isImage) { const full = url; const e = document.createElement(isImage ? 'img' : 'script'); e.src = full; } add('${CDN}/pixel?id=1', true);`],
+    ['a field of another minified class', `var A=function(){function e(){this.url="${CDN}/api"}return e.prototype.a=function(){},e}(),B=function(){function e(){this.url="/lib"}return e.prototype.f=function(){loadScript(this.url)},e}();`],
+    ['a function expression with the name of another function', `function t(u) { loadScript(u); } var q = function t(u) { fetch(u); t('${CDN}/a'); }; (function t(u) { fetch(u); t('${CDN}/b'); })('/c');`]
   ])('%s', (_, code) => {
     expect(origins(code)).toEqual([]);
   });

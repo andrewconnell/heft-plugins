@@ -99,7 +99,9 @@ Some origins belong to Microsoft, and are in the policy that its documentation s
 ### What it cannot find
 
 - An address that comes from a web part property, a list, a service or another file, or whose host is put together at run time
-- Many addresses that are passed through a function or an object: `loadScript(id, url)` and `loadScript({ url })` of a package, `$.ajax({ dataType: 'script' })`, a list with `forEach`, what a function or a getter returns, or a helper that also makes other elements
+- Many addresses that are passed through a function or an object: `loadScript(id, url)` and `loadScript({ url })` of a package, `$.ajax({ dataType: 'script' })`, a list with `forEach`, or what a function or a getter returns
+- An address that a file passes to a helper in another file, such as `addTag('https://…')` where `addTag` comes from `./addTag`. The plugin reads each file on its own. It still finds an address that ends in `.js`, and one that goes to a function with a name such as `loadScript`
+- An address that is passed to a helper which uses it for a link, an image or a style sheet too, unless it ends in `.js`. The plugin cannot tell which one the call loads
 - Many addresses in a package's own loader, such as `@googlemaps/js-api-loader` and `@monaco-editor/loader`. Look in the documentation of a package that loads something from a CDN
 - Scripts that another script loads after it runs. A tag manager does that, for example
 - Code in the files of `externals`, and in files that webpack does not read, such as those in `loc`

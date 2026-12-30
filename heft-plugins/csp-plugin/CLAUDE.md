@@ -20,6 +20,7 @@ Notes for work on `@andrewconnell/heft-csp-plugin`. The rules for every plugin a
 - **Fewer reports rather than a complete list.** An address counts when code loads it, or when it ends in `.js`. Before you add a rule, run `findScriptUrls` on the `node_modules` of an SPFx project. In December 2026 it found something in 3 packages of 50,000 files
 - **SPFx compiles to ES5.** The reader sees `"…".concat(key)` and not a template string, and functions and not classes. Test a new form as TypeScript writes it for ES5 too
 - **What a call passes to a function counts only for addresses.** One helper can get images and scripts, so it never decides whether an element is a script
+- **A parameter that also goes to a link, an image or a style sheet is mixed.** What a call passes to it counts only when it ends in `.js`. `_markMixed()` follows the value back through local variables, joined texts and other helpers
 - **`declared` compares origins, and not paths.** The issue asks for origins, and a part of a path is often known only at run time
 
 ## Tests

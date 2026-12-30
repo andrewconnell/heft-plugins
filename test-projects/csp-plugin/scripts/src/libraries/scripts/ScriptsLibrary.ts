@@ -15,6 +15,7 @@ export class ScriptsLibrary {
     document.head.appendChild(script);
     this._add(ANALYTICS + encodeURIComponent(id));
     this._add(ScriptsLibrary._tags);
+    this._load('https://fonts.example.com/css?family=Roboto', 'css');
     chart.start();
   }
 
@@ -22,5 +23,19 @@ export class ScriptsLibrary {
     const script: HTMLScriptElement = document.createElement('script');
     script.src = url;
     document.head.appendChild(script);
+  }
+
+  // Its addresses can be style sheets, so the plugin does not list them.
+  private _load(url: string, type: 'css' | 'js'): void {
+    if (type === 'css') {
+      const link: HTMLLinkElement = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = url;
+      document.head.appendChild(link);
+    } else {
+      const script: HTMLScriptElement = document.createElement('script');
+      script.src = url;
+      document.head.appendChild(script);
+    }
   }
 }
