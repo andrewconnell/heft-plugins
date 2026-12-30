@@ -2,7 +2,7 @@
   "name": "@andrewconnell/heft-webpack-config-dump-plugin",
   "description": "Writes the final webpack config of a SharePoint Framework build to a JSON file.",
   "category": "webpack",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/andrewconnell/heft-plugins.git",
