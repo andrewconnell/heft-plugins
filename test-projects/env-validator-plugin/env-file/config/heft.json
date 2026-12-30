@@ -1,0 +1,23 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+  "phasesByName": {
+    "check-env": {
+      "tasksByName": {
+        "env-validator": {
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-env-validator-plugin",
+            "options": {
+              "writeExample": true
+            }
+          }
+        }
+      }
+    },
+    "build": {
+      "phaseDependencies": [
+        "check-env"
+      ]
+    }
+  }
+}
