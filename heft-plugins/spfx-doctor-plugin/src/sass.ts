@@ -9,10 +9,13 @@ export const SASS_FILES: string = 'src/**/*.scss';
 // Before this version, Sass does not call @import deprecated.
 const IMPORT_DEPRECATED: string = '1.80.0';
 
-// A comment or a string, so that neither is searched. `//` in an address
-// without quotes, as in url(https://…), does not start a comment.
-const COMMENT_OR_STRING: RegExp = /\/\*[^]*?(?:\*\/|$)|(?<!:)\/\/.*|"(?:\\[^]|[^"\\\n])*"|'(?:\\[^]|[^'\\\n])*'/g;
-const IMPORT: RegExp = /@import\s+([^;}]*)/g;
+// How many files to read at a time.
+const BATCH: number = 50;
+
+// A comment, an address without quotes or a string, so that none is
+// searched. `//` in an address, as in url(//…), does not start a comment.
+const COMMENT_OR_STRING: RegExp = /\burl\([^"'()\n]*\)|\/\*[^]*?(?:\*\/|$)|(?<!:)\/\/.*|"(?:\\[^]|[^"\\\n])*"|'(?:\\[^]|[^'\\\n])*'/g;
+const IMPORT: RegExp = /@import(?![\w-])\s*([^;}]*)/g;
 
 /** Whether one argument of `@import` stays an import in the CSS. */
 function isPlainCss(argument: string): boolean {
@@ -44,9 +47,13 @@ export async function checkSass(root: string, files: string[]): Promise<IFinding
   const version = sassVersion(root);
   if (!version || !semver.valid(version) || semver.lt(version, IMPORT_DEPRECATED)) return [];
   const places: string[] = [];
-  for (const file of [...files].sort()) {
+  const read = async (file: string): Promise<string[]> => {
     const name = path.relative(root, file).replaceAll('\\', '/');
-    places.push(...findImports(await readFile(file, 'utf-8')).map((line) => `${name}:${line}`));
+    return findImports(await readFile(file, 'utf-8')).map((line) => `${name}:${line}`);
+  };
+  const sorted = [...files].sort();
+  for (let start = 0; start < sorted.length; start += BATCH) {
+    places.push(...(await Promise.all(sorted.slice(start, start + BATCH).map(read))).flat());
   }
   if (places.length === 0) return [];
   return [

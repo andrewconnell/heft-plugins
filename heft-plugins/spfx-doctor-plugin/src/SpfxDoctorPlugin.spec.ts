@@ -16,8 +16,8 @@ const withSass = (version: string): Record<string, string> => ({
 
 const MISMATCH = {
   'package.json': JSON.stringify({ dependencies: { '@microsoft/sp-http': '1.24.2', '@microsoft/sp-loader': '1.24.2' } }),
-  'node_modules/@microsoft/sp-http/package.json': '{ "version": "1.24.2" }',
-  'node_modules/@microsoft/sp-loader/package.json': '{ "version": "1.23.0" }'
+  'node_modules/@microsoft/sp-http/package.json': '{ "version": "1.24.2", "license": "https://aka.ms/spfx/license" }',
+  'node_modules/@microsoft/sp-loader/package.json': '{ "version": "1.23.0", "license": "https://aka.ms/spfx/license" }'
 };
 
 const NO_BUNDLE = expect.stringContaining('The bundle is not checked: this phase has no webpack task');
@@ -65,6 +65,16 @@ describe('the packages and Sass files', () => {
     await withFakeHeft(new SpfxDoctorPlugin(), { ignore: [...FINDING_IDS] }, {}, async () => {});
   });
 
+  it('finds @import in many files, and lists them in order', async () => {
+    const names = Array.from({ length: 120 }, (_, index) => `src/${String(index).padStart(3, '0')}.scss`);
+    const files = { ...withSass('1.85.1'), ...Object.fromEntries(names.map((name) => [name, `@import 'b';`])) };
+    await withFakeHeft(new SpfxDoctorPlugin(), {}, files, async (heft) => {
+      await heft.run();
+      expect(heft.lines[1]).toContain('src/000.scss:1, src/001.scss:1, ');
+      expect(heft.lines[1]).toContain('src/009.scss:1 and 110 more');
+    });
+  });
+
   it('in watch mode, checks again only when a file changed, and keeps failing until then', async () => {
     const files = { ...withSass('1.85.1'), 'src/a.scss': `@import 'b';` };
     await withFakeHeft(new SpfxDoctorPlugin(), { strict: true }, files, async (heft) => {
@@ -78,8 +88,8 @@ describe('the packages and Sass files', () => {
       await heft.runIncremental();
       expect(heft.errors).toEqual([]);
       heft.write('package.json', MISMATCH['package.json']);
-      heft.write('node_modules/@microsoft/sp-http/package.json', '{ "version": "1.24.2" }');
-      heft.write('node_modules/@microsoft/sp-loader/package.json', '{ "version": "1.23.0" }');
+      heft.write('node_modules/@microsoft/sp-http/package.json', MISMATCH['node_modules/@microsoft/sp-http/package.json']);
+      heft.write('node_modules/@microsoft/sp-loader/package.json', MISMATCH['node_modules/@microsoft/sp-loader/package.json']);
       await heft.runIncremental();
       expect(heft.errors).toEqual([expect.stringContaining('spfx-version-mismatch')]);
     });
@@ -201,6 +211,63 @@ describe('the bundle', () => {
     expect(found[0]).toContain('node_modules/dates (2.0.0, 1 kB), imported by src/main.tsx');
   });
 
+  const TWO_DATES = {
+    ...library('node_modules/a', '1.0.0', `module.exports = require('dates');`),
+    ...library('node_modules/a/node_modules/dates', '1.5.0'),
+    ...library('node_modules/dates', '2.0.0')
+  };
+  const USES_DATES = `import a from 'a'; import dates from 'dates'; console.log(a, dates);`;
+
+  it('gives the form of "overrides" that npm accepts', async () => {
+    const [other] = await findings(project(USES_DATES, TWO_DATES));
+    expect(other).toContain('add "dates": "<version>" to "overrides" in package.json');
+    for (const field of ['dependencies', 'devDependencies']) {
+      const [direct] = await findings(project(USES_DATES, { ...TWO_DATES, 'package.json': JSON.stringify({ [field]: { dates: '2.0.0' } }) }));
+      expect(direct).toContain('add "dates": "$dates" to "overrides" in package.json');
+      expect(direct).toContain('npm update dates');
+    }
+  });
+
+  it('suggests npm dedupe for two copies of one version', async () => {
+    const [found] = await findings(project(USES_DATES, { ...TWO_DATES, ...library('node_modules/a/node_modules/dates', '2.0.0') }));
+    expect(found).toContain('npm dedupe');
+    expect(found).not.toContain('older version');
+  });
+
+  it.each([
+    ['no package.json', undefined],
+    ['a package.json without a version', '{ "type": "module", "sideEffects": false }']
+  ])('does not call files that a library ships inside itself a copy: %s', async (_name, nested) => {
+    const inside = 'node_modules/teams/dist/node_modules/.pnpm/dates@1.5.0/node_modules/dates';
+    const files = {
+      ...library('node_modules/teams', '1.0.0', `module.exports = require('./dist/node_modules/.pnpm/dates@1.5.0/node_modules/dates/index.js');`),
+      [`${inside}/index.js`]: '',
+      ...(nested && { [`${inside}/package.json`]: nested }),
+      ...library('node_modules/dates', '2.0.0')
+    };
+    expect(await findings(project(`import teams from 'teams'; import dates from 'dates'; console.log(teams, dates);`, files))).toEqual([]);
+  });
+
+  it('counts the files that a library ships inside itself as part of the library', async () => {
+    const inside = 'dist/node_modules/dates/index.js';
+    const files = {
+      ...library('node_modules/a', '1.0.0', `module.exports = [require('teams')];`),
+      ...library('node_modules/a/node_modules/teams', '1.0.0', `module.exports = require('./${inside}');`),
+      [`node_modules/a/node_modules/teams/${inside}`]: '1;'.repeat(2500),
+      ...library('node_modules/teams', '2.0.0')
+    };
+    const [found] = await findings(project(`import a from 'a'; import teams from 'teams'; console.log(a, teams);`, files));
+    expect(found).toContain('node_modules/a/node_modules/teams (1.0.0, 5 kB), imported by a;');
+  });
+
+  it('never writes "undefined" for a package without a version', async () => {
+    const files = { 'node_modules/react/index.js': 'module.exports = 1;' };
+    await withWebpack(project(`import React from './../node_modules/react/index.js'; console.log(React);`, files), async ({ heft, build }) => {
+      await build();
+      expect(heft.lines[1]).toContain('node_modules/react (no version, ');
+    });
+  });
+
   it('looks in the parts of a bundle that load later', async () => {
     const found = await findings(
       project(`import dates from 'dates'; import('a').then(console.log, dates);`, {
@@ -257,7 +324,7 @@ describe('the bundle', () => {
     const lodash = { 'node_modules/lodash/package.json': '{ "version": "4.0.0" }', 'node_modules/lodash/lodash.js': 'exports.pick = 1;' };
     const resolve = `resolve: { alias: { lodash$: __dirname + '/node_modules/lodash/lodash.js' } }`;
     const own = await findings(project(`import { pick } from 'lodash'; console.log(pick);`, lodash, resolve));
-    expect(own).toEqual([expect.stringMatching(/^whole-lodash: .* imported by lib\/main\.js/)]);
+    expect(own).toEqual([expect.stringMatching(/^whole-lodash: .* imported by lib\/main\.js.* if it has the function/)]);
     const other = { ...lodash, ...library('node_modules/a', '1.0.0', `module.exports = require('lodash');`) };
     expect(await findings(project(`import a from 'a'; console.log(a);`, other, resolve))).toEqual([]);
   });
@@ -317,7 +384,7 @@ describe('the bundle and other parts of the build', () => {
       async ({ heft, build, errors }) => {
         await build();
         expect(errors).toEqual([expect.stringContaining('missing')]);
-        expect(heft.lines).toEqual([]);
+        expect(heft.lines).toEqual(['The bundles are not checked: webpack has errors']);
       },
       { options: { strict: true } }
     );
@@ -386,6 +453,7 @@ describe('the bundle and other parts of the build', () => {
         await watch();
         expect(errors.join()).toContain('missing');
         expect(errors.join()).not.toContain('whole-lodash');
+        expect(heft.lines).toEqual(['The bundles are not checked: webpack has errors']);
         heft.write('lib/main.js', `${USES_LODASH} console.log(2);`);
         await watch();
         expect(errors.join()).toContain('whole-lodash');

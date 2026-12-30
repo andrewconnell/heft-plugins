@@ -30,11 +30,31 @@ interface ICopy {
   files: Map<string, number>;
 }
 
-/** The package that a file belongs to, or undefined for the project's own. */
-function packageOf(resource: string): IPackageFile | undefined {
-  const [, before, name, file] = /^(.*[\\/]node_modules[\\/])((?:@[^\\/]+[\\/])?[^\\/]+)[\\/](.*)$/.exec(resource) ?? [];
-  if (!before || !name || !file) return undefined;
-  return { name: name.replaceAll('\\', '/'), folder: before + name, file: file.replaceAll('\\', '/') };
+/** Finds the package that a file belongs to, or undefined for the project's own. */
+type PackageOf = (resource: string) => IPackageFile | undefined;
+
+// In "a/node_modules/b/node_modules/c/file.js", every package that the file
+// is in. The lookahead lets the matches overlap.
+const IN_PACKAGE: RegExp = /[\\/]node_modules[\\/](?=((?:@[^\\/]+[\\/])?[^\\/.][^\\/]*)[\\/](.+)$)/g;
+
+/** Remembers what it read, so use a new one for each check. */
+function createPackageOf(): PackageOf {
+  const versions = new Map<string, boolean>();
+  const hasVersion = (folder: string): boolean => {
+    const known = versions.get(folder) ?? typeof readPackage(folder).version === 'string';
+    versions.set(folder, known);
+    return known;
+  };
+  return (resource) => {
+    const candidates = [...resource.matchAll(IN_PACKAGE)].map(([, name, file]) => ({
+      name: name!.replaceAll('\\', '/'),
+      folder: resource.slice(0, -file!.length - 1),
+      file: file!.replaceAll('\\', '/')
+    }));
+    // Some libraries ship a node_modules folder inside themselves. What is
+    // in it was not installed, has no version, and is part of the library.
+    return candidates.findLast(({ folder }) => hasVersion(folder)) ?? candidates[0];
+  };
 }
 
 /** How messages name a file: the source, and not what was compiled from it. */
@@ -53,7 +73,7 @@ export function readGraph(modules: Iterable<Module>, moduleGraph: ModuleGraph): 
     if (!resource) continue;
     const importers = graph.importers.get(resource) ?? new Set();
     graph.importers.set(resource, importers);
-    const isOwnStyle = /\.css$/i.test(resource) && !packageOf(resource);
+    const isOwnStyle = /\.css$/i.test(resource) && !/[\\/]node_modules[\\/]/.test(resource);
     const provided = isOwnStyle && moduleGraph.getProvidedExports(module);
     for (const { originModule, dependency } of moduleGraph.getIncomingConnections(module)) {
       const importer = originModule?.nameForCondition();
@@ -89,7 +109,7 @@ function readBundles({ entrypoints, chunkGraph }: Compilation): Map<string, Map<
 }
 
 /** The copies of packages among `files`, by package name. */
-function readCopies(files: Map<string, number>): Map<string, ICopy[]> {
+function readCopies(files: Map<string, number>, packageOf: PackageOf): Map<string, ICopy[]> {
   const copies = new Map<string, ICopy>();
   for (const [resource, size] of files) {
     const found = packageOf(resource);
@@ -141,11 +161,13 @@ export function checkBundles(
 ): IFinding[] {
   const bundles = readBundles(compilation);
   const all = new Map([...bundles.values()].flatMap((files) => [...files]));
-  const copies = readCopies(all);
+  const packageOf = createPackageOf();
+  const copies = readCopies(all, packageOf);
   const findings: IFinding[] = [];
 
+  const versionOf = (copy: ICopy): string => String(readPackage(copy.folder).version ?? 'no version');
   const describe = (copy: ICopy): string =>
-    `${path.relative(root, copy.folder).replaceAll('\\', '/')} (${String(readPackage(copy.folder).version)}, ${kilobytes(copy)})`;
+    `${path.relative(root, copy.folder).replaceAll('\\', '/')} (${versionOf(copy)}, ${kilobytes(copy)})`;
   /** Who imports files of a copy, from outside it. */
   const importedBy = (copy: ICopy, files: Iterable<string>): string => {
     const names = [...files].flatMap((file) =>
@@ -186,16 +208,26 @@ export function checkBundles(
     }
   }
 
+  const { dependencies, devDependencies } = readPackage(root);
+  const direct = { ...(dependencies as object), ...(devDependencies as object) };
+  const advice = (name: string, found: ICopy[]): string => {
+    if (new Set(found.map(versionOf)).size === 1) {
+      return `The copies have the same version, so "npm dedupe" can often join them. It cannot when a package between them needs another version in the same place`;
+    }
+    // npm refuses another version than the project's own dependency has.
+    const [accepted, version] = name in direct ? ['the version in your package.json', `$${name}`] : ['one version', '<version>'];
+    return `Then update the packages that need the older version. Or, if they all accept ${accepted}, add "${name}": "${version}" to "overrides" in package.json and run "npm update ${name}"`;
+  };
   for (const [name, found] of copies) {
     if (found.length < 2 || PINNED_BY_SPFX.includes(name)) continue;
     // Two bundles can each have another copy. Neither loads both.
-    const where = [...bundles].filter(([, files]) => (readCopies(files).get(name)?.length ?? 0) > 1).map(([bundle]) => bundle);
+    const where = [...bundles].filter(([, files]) => (readCopies(files, packageOf).get(name)?.length ?? 0) > 1).map(([bundle]) => bundle);
     if (where.length === 0) continue;
     const details = found.map((copy) => `${describe(copy)}, imported by ${importedBy(copy, copy.files.keys())}`);
     findings.push({
       id: 'duplicate-package',
       problem: `There are ${found.length} copies of ${name} in ${list(where)}: ${details.join('; ')}`,
-      fix: `Find out why with "npm ls ${name}". Then update the packages that need the older version, or, if they all accept one version, set it in "overrides" in package.json`
+      fix: `Find out why with "npm ls ${name}". ${advice(name, found)}`
     });
   }
 
@@ -206,7 +238,7 @@ export function checkBundles(
     findings.push({
       id: 'whole-lodash',
       problem: `The bundle has all of lodash (${kilobytes(copy)}), imported by ${list(users.map((user) => nameOf(root, user)).sort())}`,
-      fix: 'Import from "@microsoft/sp-lodash-subset", which SharePoint loads anyway, or import one function: import debounce from "lodash/debounce"'
+      fix: 'Import from "@microsoft/sp-lodash-subset", which SharePoint loads anyway, if it has the function. Or import one function: import debounce from "lodash/debounce"'
     });
   }
   return findings;

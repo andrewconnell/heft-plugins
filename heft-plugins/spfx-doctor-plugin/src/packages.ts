@@ -5,15 +5,22 @@ import { list, type IFinding } from './findings.js';
 
 export const RIG: string = '@microsoft/spfx-web-build-rig';
 
-// Microsoft releases these together, all with one version.
+// Microsoft releases these together, all with one version. Some packages
+// have such a name and their own versions: a preview (spfx-cli), or one that
+// is no longer released (sp-polyfills). Only the ones that are released
+// together have SPFx's license address, since SPFx 1.16.
 const SPFX_PACKAGE: RegExp = /^@microsoft\/(?:sp-.+|spfx-.+|eslint-(?:config|plugin)-spfx|decorators)$/;
+const SPFX_LICENSE: string = 'https://aka.ms/spfx/license';
 
 // SharePoint supplies these at runtime. SPFx packages list them as normal
 // dependencies in some versions, and as peers in others.
 const FROM_SHAREPOINT: string[] = ['react', 'react-dom'];
 
+const COMPATIBILITY: string = 'https://learn.microsoft.com/sharepoint/dev/spfx/compatibility';
+
 interface IPackageJson {
   version?: string;
+  license?: unknown;
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
@@ -65,11 +72,13 @@ function checkSameVersion(spfx: IInstalled[]): IFinding[] {
   ];
 }
 
-function checkRequirements(root: string, spfx: IInstalled[]): IFinding[] {
+function checkRequirements(root: string, own: string[], spfx: IInstalled[]): IFinding[] {
   const needs = spfx.flatMap(({ name: by, version, json }) => {
     const provided = Object.entries(json.dependencies ?? {}).filter(([name]) => FROM_SHAREPOINT.includes(name));
     return [...provided, ...Object.entries(json.peerDependencies ?? {})]
-      .filter(([, range]) => semver.validRange(range) !== null)
+      // Only what the project chose. npm also puts other packages' versions
+      // in the root, and then SPFx has its own version inside.
+      .filter(([name, range]) => own.includes(name) && semver.validRange(range) !== null)
       .map(([name, range]) => ({ name, range, by: `${by} ${version}` }));
   });
   return [...groupBy(needs, ({ name }) => name)].flatMap(([name, all]): IFinding[] => {
@@ -82,7 +91,7 @@ function checkRequirements(root: string, spfx: IInstalled[]): IFinding[] {
       {
         id: 'unsupported-package-version',
         problem: `${name} ${version} is installed, and the SPFx packages need ${reasons.join(' and ')}`,
-        fix: `Set ${name} to a version that fits in package.json, and install again`
+        fix: `Set ${name} to a version that fits in package.json, and install again. ${COMPATIBILITY} has the version of React for each SPFx version`
       }
     ];
   });
@@ -112,9 +121,11 @@ export async function checkPackages(root: string, nodeVersion: string = process.
   const file = path.join(root, 'package.json');
   if (!existsSync(file)) return [];
   const { dependencies, devDependencies } = readJson(file);
-  const spfx = Object.keys({ ...dependencies, ...devDependencies })
+  const own = Object.keys({ ...dependencies, ...devDependencies });
+  const spfx = own
     .filter((name) => SPFX_PACKAGE.test(name))
     .sort()
-    .flatMap((name) => findInstalled(root, name) ?? []);
-  return [...checkSameVersion(spfx), ...checkRequirements(root, spfx), ...checkNode(spfx, nodeVersion)];
+    .flatMap((name) => findInstalled(root, name) ?? [])
+    .filter(({ json }) => json.license === SPFX_LICENSE);
+  return [...checkSameVersion(spfx), ...checkRequirements(root, own, spfx), ...checkNode(spfx, nodeVersion)];
 }

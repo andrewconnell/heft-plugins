@@ -11,6 +11,8 @@ export interface IBundlePluginOptions {
   report(findings: IFinding[], bundleCount: number): Error[];
   /** The same for a check that did not work. */
   cannotCheck(reason: unknown): Error[];
+  /** Says that webpack failed, so there are no bundles to check. */
+  webpackFailed(): void;
 }
 
 const NAME: string = 'heft-spfx-doctor-plugin';
@@ -49,7 +51,10 @@ export class BundlePlugin {
 
     // Heft's onEmitStats hook does not run in watch mode, and this one does.
     compiler.hooks.done.tap(NAME, (stats: Stats) => {
-      if (webpackFailed || !graph) return;
+      if (webpackFailed || !graph) {
+        this._options.webpackFailed();
+        return;
+      }
       // In watch mode, webpack also runs when a file was saved without a
       // change. The findings are the same, and must still fail the build.
       if (stats.hash !== lastHash) {

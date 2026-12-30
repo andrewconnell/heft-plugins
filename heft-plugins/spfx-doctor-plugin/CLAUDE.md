@@ -26,6 +26,10 @@ Notes for work on `@andrewconnell/heft-spfx-doctor-plugin`. The rules for every 
 - **Imports are read in `afterOptimizeDependencies`.** After that, webpack joins modules in production builds, and who imports what is lost
 - **Only the entry file of React counts as a copy of React.** `react-dom/server` and `react/jsx-runtime` are not in what SharePoint loads. For `@microsoft/sp-*` every file counts, because these packages keep state
 - **`@import` counts only when the installed Sass deprecates it.** Two templates of SPFx 1.22 use it, and the Sass of that version has no warning to hide
+- **SPFx packages are found by name and by license.** The name alone also matches packages with their own versions, such as `spfx-cli` and `sp-polyfills`. Only the packages that Microsoft releases together have `https://aka.ms/spfx/license`
+- **Only a React in the project's `package.json` is checked.** npm puts the React of other packages in the root, so a new project without React has one that SPFx does not accept. SPFx then has its own inside
+- **Test new projects with an install of their own.** With one shared `node_modules`, npm places packages differently, and a wrong finding does not show
+- **A copy of a package has a version in its `package.json`.** Some libraries ship a `node_modules` folder inside themselves, without a `package.json` or with one that has only `type`. These files count as part of the library around them
 - **Findings are lines, and not Heft warnings.** Heft clears a task's warnings when that task starts, which can be after webpack ran
 
 ## Tests

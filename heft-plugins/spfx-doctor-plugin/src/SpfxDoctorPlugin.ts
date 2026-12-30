@@ -60,7 +60,8 @@ export default class SpfxDoctorPlugin implements IHeftTaskPlugin<ISpfxDoctorPlug
             root,
             externals: [item.externals].flat().filter((external) => typeof external === 'string'),
             report: (findings, count) => report(count === 1 ? '1 bundle' : `${count} bundles`, findings),
-            cannotCheck: (reason) => cannotCheck('the bundle', reason)
+            cannotCheck: (reason) => cannotCheck('the bundle', reason),
+            webpackFailed: () => logger.terminal.writeLine('The bundles are not checked: webpack has errors')
           });
           // A new list, because configs can share one.
           item.plugins = [...(item.plugins ?? []), plugin];

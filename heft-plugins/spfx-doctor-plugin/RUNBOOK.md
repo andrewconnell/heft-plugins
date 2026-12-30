@@ -11,7 +11,7 @@ It ends with a working build and an open pull request. It does not merge or depl
 ## Check first
 
 1. `package.json` lists `@microsoft/spfx-web-build-rig`. If it does not, stop: the project does not build with Heft, and this plugin does not work with gulp.
-1. `node --version` fits `engines` in `package.json`, and is 22.22.2 or later, or 24.15.0 or later.
+1. `node --version` fits `engines` in `package.json`, and is 22.22.2 or later in 22.x, or 24.15.0 or later in 24.x. SPFx 1.24 also supports Node.js 26, on which this plugin is not tested yet: tell the person if the project uses it.
 1. `npx heft build --clean` passes before you change anything. If it fails, stop and report the error.
 1. `config/heft.json`: note whether it exists, and whether it already has a task that uses this package. If it does, check its options and go to step 4.
 
