@@ -46,6 +46,10 @@ The runbook's headings get ids that start with `runbook:`, because a README can 
 
 This also covers a plugin that is not released yet, so a problem fails the pull request that brings it. Pull requests test the site only when a file in `site/` or a file that the site shows or imports changes, as `scripts/affected.mts` lists.
 
+## The social image
+
+Link previews of every page show `site/public/social.png`. Its source is `site/social/card.html`, and the comment at the top of that file has the command that makes the PNG again. The tags come from `socialImage` in `site/src/content/site.ts`.
+
 ## Files for agents
 
 The build writes these from the same data as the pages, so a new plugin needs no change here either.

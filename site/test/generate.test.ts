@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { Page } from "../src/content/types.ts";
 import { renderPage, renderSitemap } from "../src/generate/page.ts";
 import { summary } from "./plugins.ts";
 
@@ -36,6 +39,18 @@ describe("renderPage", () => {
       expect(body).toContain(`href="https://heftplugins.andrewconnell.com/plugins/x/${file}"`);
     }
     expect(renderPage(TEMPLATE, "", { kind: "home", plugins: [] })).toContain('href="https://heftplugins.andrewconnell.com/index.md"');
+  });
+
+  it("gives link previews the social image, at its real size", () => {
+    const png = readFileSync(join(import.meta.dirname, "../public/social.png"));
+    const pages: Page[] = [{ kind: "home", plugins: [] }, { kind: "plugin", plugin }];
+    for (const page of pages) {
+      const html = renderPage(TEMPLATE, "", page);
+      expect(html).toContain('<meta property="og:image" content="https://heftplugins.andrewconnell.com/social.png" />');
+      expect(html).toContain(`<meta property="og:image:width" content="${png.readUInt32BE(16)}" />`);
+      expect(html).toContain(`<meta property="og:image:height" content="${png.readUInt32BE(20)}" />`);
+      expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />');
+    }
   });
 
   it("keeps the 404 page out of search engines", () => {

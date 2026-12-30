@@ -1,0 +1,50 @@
+<!doctype html>
+<!--
+  The source of public/social.png, the image that link previews show.
+  The horse is the artwork of the card on andrewconnell.com/projects/.
+  After a change, install the site's packages, then run in site/:
+
+    npx playwright screenshot --viewport-size=1200,630 \
+      "file://$PWD/social/card.html" public/social.png
+-->
+<html lang="en-US">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Heft Plugins for SPFx</title>
+    <link rel="stylesheet" href="../node_modules/@fontsource/sora/400.css" />
+    <link rel="stylesheet" href="../node_modules/@fontsource/sora/700.css" />
+    <style>
+      body { margin: 0; width: 1200px; height: 630px; overflow: hidden; position: relative; background: #0E1F43; color: #E6EBF6; font-family: "Sora", sans-serif; }
+      svg { position: absolute; inset: 0; }
+      main { position: absolute; left: 80px; top: 84px; width: 680px; }
+      h1 { margin: 0; font-size: 82px; line-height: 1.08; letter-spacing: -0.035em; font-weight: 700; }
+      p { margin: 28px 0 0; font-size: 31px; line-height: 1.35; }
+      .url { margin-top: 20px; font-size: 25px; color: #ED944B; }
+    </style>
+  </head>
+  <body>
+    <svg viewBox="0 0 1200 630" width="1200" height="630" aria-hidden="true">
+      <g transform="translate(386 75) scale(1.7)" fill="none" stroke="#ED944B" stroke-linecap="round" stroke-linejoin="round">
+        <g stroke-width="5" opacity=".45">
+          <rect x="-312" y="238" width="112" height="44" rx="12" />
+          <rect x="-120" y="238" width="112" height="44" rx="12" />
+          <rect x="72" y="238" width="112" height="44" rx="12" />
+          <rect x="456" y="238" width="112" height="44" rx="12" />
+          <path d="M-200 260h80M-8 260h80M184 260h48M408 260h48M-96 260h64M96 260h40M480 260h64" />
+        </g>
+        <rect x="232" y="238" width="176" height="44" rx="12" stroke-width="12" />
+        <path d="M288 196v32M344 196v32" stroke-width="12" />
+        <g transform="translate(224 14) scale(.76)">
+          <path d="M52 240C46 168 62 88 110 50L118 16 140 48C160 58 172 80 184 102L212 140C220 152 212 170 198 170 190 170 186 164 176 162 158 160 146 154 138 146 134 176 150 204 166 240Z" stroke-width="17" />
+          <circle cx="153" cy="86" r="7" fill="#ED944B" stroke="none" />
+          <path d="M76 92 44 82M61 130 26 122M54 172 18 170M51 212 16 218" stroke-width="13" />
+        </g>
+      </g>
+    </svg>
+    <main>
+      <h1>Heft Plugins<br />for SPFx</h1>
+      <p>Customize your SPFx build with JSON</p>
+      <p class="url">heftplugins.andrewconnell.com</p>
+    </main>
+  </body>
+</html>
