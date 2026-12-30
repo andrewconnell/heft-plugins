@@ -35,6 +35,8 @@ describe('setComment', () => {
   it.each([
     ['a.js', 'f(1);\n/*! lib, see //# sourceMappingURL=x.map */'],
     ['a.js', 'f(1);\n/*!\n * lib\n//# sourceMappingURL=x.map\n*/'],
+    ['a.js', 'f(1);\n/*!\n//# sourceMappingURL=x.map*/'],
+    ['a.js', 'f(1);\n/*!\n//# sourceMappingURL=*/'],
     ['a.js', 'f(/\\/*# sourceMappingURL=(.*)/.exec(u))'],
     ['a.js', 'f(/[*//# sourceMappingURL=]+/.exec(u))'],
     ['a.js', 'f(`\n//# sourceMappingURL=x.map`)'],

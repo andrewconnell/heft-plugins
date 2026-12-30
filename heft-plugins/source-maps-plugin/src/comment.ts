@@ -1,8 +1,9 @@
 // The last line of a bundle, which tells the browser where the map is. Code,
 // strings and other comments can have such text too, so this accepts only what
 // webpack writes: a comment on a line of its own. An address has no spaces or
-// quotes.
-const JS: string = String.raw`(?:^|\n)\/\/[#@] ?sourceMappingURL=([^\s'"\x60]*)`;
+// quotes, and no end of a block comment, which would mean that the line is
+// inside one.
+const JS: string = String.raw`(?:^|\n)\/\/[#@] ?sourceMappingURL=((?:(?!\*\/)[^\s'"\x60])*)`;
 const CSS: string = String.raw`(?:^|\n)\/\*[#@] ?sourceMappingURL=([^\s*'"\x60]*)[ \t]*\*\/`;
 // Comments that another plugin added below it, such as a license.
 const COMMENTS: string = String.raw`(?:\s*(?:\/\*[^*]*(?:\*(?!\/)[^*]*)*\*\/|\/\/[^\n]*(?![^\n])))*`;
@@ -21,13 +22,18 @@ const DATA: RegExp = /sourceMappingURL=data:[^\s'"`\\]{1,100},[\w+/=]{20}/;
 // What webpack's "eval" settings put in the text of each module.
 const EVAL: RegExp = /sourceMappingURL=data:[^\s'"`\\]{1,100},[\w+/=]{20,}\\n\/\/# sourceURL=webpack-internal:/;
 
+/** Whether a `devtool` setting puts the maps in the bundles. */
+export function putsMapsInBundles(devtool: unknown): boolean {
+  return typeof devtool === 'string' && /inline|eval-./.test(devtool);
+}
+
 /**
  * Whether webpack put the map in the bundle. The text of a library can have a
  * map of its own, which says nothing about this project. With a `devtool` that
  * puts maps in the bundles, every map counts, wherever another plugin moved it.
  */
 export function hasOwnMap(file: string, text: string, devtool?: unknown): boolean {
-  if (/inline|eval/.test(String(devtool)) && DATA.test(text)) return true;
+  if (putsMapsInBundles(devtool) && DATA.test(text)) return true;
   return commentOf(file, text)?.startsWith('data:') || EVAL.test(text);
 }
 

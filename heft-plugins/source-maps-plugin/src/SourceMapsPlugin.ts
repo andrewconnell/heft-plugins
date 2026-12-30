@@ -3,9 +3,9 @@ import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import type { HeftConfiguration, IHeftTaskPlugin, IHeftTaskSession } from '@rushstack/heft';
 import type { IWebpackPluginAccessor } from '@rushstack/heft-webpack5-plugin';
-import type { Compiler, WebpackPluginInstance } from 'webpack';
+import type { Compilation, Compiler, WebpackPluginInstance } from 'webpack';
 import { addMaps, type IPackageWithMaps } from './addMaps.js';
-import { commentOf, hasOwnMap, readFolderUrl, setComment, urlOf } from './comment.js';
+import { commentOf, hasOwnMap, putsMapsInBundles, readFolderUrl, setComment, urlOf } from './comment.js';
 
 export const PLUGIN_NAME: string = 'source-maps-plugin';
 
@@ -40,6 +40,15 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
 // SPFx does not document the switch, so a new version can rename it.
 const UNSUPPORTED: string = 'Otherwise, this version of SPFx is not supported: see "Supported versions" in the README.';
 
+/**
+ * The files that webpack built, also in the compilers that some loaders start.
+ * Files that the project only copies to dist are assets too, and not in here.
+ */
+function builtFiles({ chunks, children }: Compilation): Set<string> {
+  const files = [...chunks].flatMap((chunk) => [...chunk.files]).filter((file) => BUNDLE.test(file));
+  return new Set([...files, ...children.flatMap((child) => [...builtFiles(child)])]);
+}
+
 /** What a build created, read from the final text of its bundles. */
 interface IResult {
   /** The number of .map files. */
@@ -72,8 +81,9 @@ class SourceMapsWebpackPlugin implements WebpackPluginInstance {
       // bundles to release/ and creates the manifests.
       const stage = Compilation.PROCESS_ASSETS_STAGE_DEV_TOOLING + 1;
       compilation.hooks.processAssets.tap({ name: PLUGIN_NAME, stage }, () => {
+        const built = builtFiles(compilation);
         for (const { name, source, info } of compilation.getAssets()) {
-          if (!BUNDLE.test(name)) continue;
+          if (!built.has(name)) continue;
           const map = mapOf(info);
           const text =
             map && this._pickUrl
@@ -89,8 +99,8 @@ class SourceMapsWebpackPlugin implements WebpackPluginInstance {
       // The project can set another "devtool", so do not assume what the
       // bundles say. Later, webpack no longer has their text.
       compilation.hooks.afterProcessAssets.tap(PLUGIN_NAME, () => {
-        // SPFx's copies in release/ are assets outside of the folder.
-        const bundles = compilation.getAssets().filter(({ name }) => BUNDLE.test(name) && !name.startsWith('..'));
+        const built = builtFiles(compilation);
+        const bundles = compilation.getAssets().filter(({ name }) => built.has(name));
         result = { maps: 0, comments: [], devtool };
         const inline: string[] = [];
         for (const { name, source, info } of bundles) {
@@ -104,10 +114,15 @@ class SourceMapsWebpackPlugin implements WebpackPluginInstance {
         refused = true;
         compilation.errors.push(
           new WebpackError(
-            `These bundles contain their source map, so everyone who can load them could read the source code: ` +
-              `${inline.join(', ')}. They were not written. Webpack's "devtool" setting is ${JSON.stringify(devtool)}. In ` +
-              'config/spfx-customize-webpack.js or the webpack patch that changes it, remove that change, or make it only ' +
-              'in development builds.'
+            `These bundles contain their source map, which everyone who can load them could read: ${inline.join(', ')}. ` +
+              'They were not written. A source map has the names and paths of your source files, and most have the source ' +
+              `code too. The cause is ${
+                putsMapsInBundles(devtool)
+                  ? `webpack's "devtool" setting, "${devtool}"`
+                  : 'a webpack plugin, such as SourceMapDevToolPlugin'
+              }. Remove it from config/spfx-customize-webpack.js or the webpack patch that adds it, or use it only in ` +
+              'development builds. Then build again with --clean, and do not package or deploy before the build passes: the ' +
+              'release folder can have bundles of an earlier build.'
           )
         );
       });
@@ -180,19 +195,22 @@ export default class SourceMapsPlugin implements IHeftTaskPlugin<ISourceMapsPlug
       if (!parameters.production || wrong) return;
 
       const report = ({ maps, comments, devtool }: IResult): string => {
-        const setting = `"devtool" setting is ${JSON.stringify(devtool)}`;
         if (maps === 0) {
+          const code = devtool === 'eval' ? ' The bundles contain the compiled code with its comments, not minified.' : '';
           return (
-            `Webpack created no source maps. Its ${setting}. If config/spfx-customize-webpack.js or a webpack patch ` +
-            `changes it, remove that change. ${UNSUPPORTED}`
+            `Webpack created no source maps. Its "devtool" setting is ${JSON.stringify(devtool)}.${code} If ` +
+            `config/spfx-customize-webpack.js or a webpack patch changes it, remove that change. ${UNSUPPORTED}`
           );
         }
+        // SPFx's switch sets a "hidden" one, which adds no comment.
+        const own = typeof devtool === 'string' && !devtool.startsWith('hidden');
+        const reason = own ? `webpack's "devtool" setting is "${devtool}"` : 'a webpack plugin adds that comment';
         const where = comments.map((url) => {
           if (url === undefined) return 'The bundles do not point to them.';
           if (folder && url.startsWith(folder)) return `The bundles point to ${folder}. Publish the .map files there.`;
           const target = /^https?:/.test(url) ? url : 'the maps next to them';
           if (webpack.parameters.isServeMode) return `The bundles point to ${target}.`;
-          return `The bundles point to ${target}, because webpack's ${setting}. SPFx does not deploy the maps.`;
+          return `The bundles point to ${target}, because ${reason}. SPFx does not deploy the maps.`;
         });
         return `Created source maps in dist: ${maps}. ${[...new Set(where)].join(' ')}`;
       };

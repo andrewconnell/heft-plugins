@@ -49,7 +49,7 @@ The source maps plugin (#29) creates source maps in production builds, and can a
 Options 1 and A.
 
 - Set `properties.buildSourceMaps` when Heft gives access, which is before SPFx creates the config
-- Fail a production build when webpack put a map in a bundle, such as with `inline-source-map` or `eval-source-map`, and write no bundles. The error is added before webpack writes, so nothing in `release` can be packed or deployed. `source-map` passes, with a message that the maps are not deployed
+- Fail a production build when webpack put a map in a bundle, such as with `inline-source-map` or `eval-source-map`, and write no bundles. The error is added before webpack writes, so the bundles with the map never reach `release`. Without `--clean`, bundles of an earlier build stay there and can still be packed, so the message says to build again with `--clean` first. `source-map` passes, with a message that the maps are not deployed
 - Add the maps in a task that depends on SPFx's `package-solution` task. Fail when SPFx did not write the package in this run: the time and size of the file are the same as when the plugin loaded
 - Add for each map the file in `ClientSideAssets/`, a `clientsideasset` relationship, and the content type that SPFx uses for extensions that it does not know
 - Use `jszip`, the library that SPFx writes the package with

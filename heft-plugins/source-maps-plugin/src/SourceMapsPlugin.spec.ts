@@ -265,8 +265,9 @@ describe('SourceMapsPlugin in the phase that runs webpack', () => {
           async ({ heft, build, written, errors }) => {
             await build();
             expect(errors).toHaveLength(1);
-            expect(errors[0]).toMatch(/These bundles contain their source map, .*: app_\w+\.js\. They were not written\./);
-            expect(errors[0]).toContain(`Webpack's "devtool" setting is "${devtool}". In config/spfx-customize-webpack.js or`);
+            expect(errors[0]).toMatch(/^These bundles contain their source map, .*: app_\w+\.js\. They were not written\./);
+            expect(errors[0]).toContain(`The cause is webpack's "devtool" setting, "${devtool}".`);
+            expect(errors[0]).toContain('build again with --clean');
             expect(written()).toEqual([]);
             expect(heft.lines).toEqual([]);
           },
@@ -275,6 +276,80 @@ describe('SourceMapsPlugin in the phase that runs webpack', () => {
       }
     }
   );
+
+  // Adds a plugin that the project has in its own webpack files.
+  const withPlugin = (devtool: string, plugin: string): Record<string, string> => {
+    const files = config(devtool);
+    files['webpack.config.js'] = files['webpack.config.js']!.replace('entry', `plugins: [${plugin}], entry`);
+    return files;
+  };
+  const DATA = `data:application/json;base64,${'eyJ2'.repeat(20)}`;
+
+  it('ignores and keeps a file that the project only copies', async () => {
+    const copied = `v();\n//# sourceMappingURL=${DATA}`;
+    const copy = `{ apply: (compiler) => compiler.hooks.thisCompilation.tap('copy', (compilation) =>
+      compilation.hooks.processAssets.tap({ name: 'copy', stage: -2000 }, () =>
+        compilation.emitAsset('worker_vendor.js', new compiler.webpack.sources.RawSource(${JSON.stringify(copied)}),
+          { copied: true, minimized: true, related: { sourceMap: 'vendor.map' } }))) }`;
+    for (const options of [undefined, { sourceMappingUrl: URL }]) {
+      await withWebpack(
+        withPlugin("'hidden-source-map'", copy),
+        async ({ heft, build, read, errors }) => {
+          await build();
+          expect(errors).toEqual([]);
+          expect(read('worker_vendor.js')).toBe(copied);
+          expect(heft.lines).toEqual([
+            options
+              ? `Created source maps in dist: 1. The bundles point to ${URL}. Publish the .map files there.`
+              : 'Created source maps in dist: 1. The bundles do not point to them.'
+          ]);
+        },
+        { options }
+      );
+    }
+  });
+
+  it('refuses a map in a bundle that a loader builds in a compiler of its own', async () => {
+    const child = `{ apply: (compiler) => compiler.hooks.make.tapPromise('child', (compilation) => new Promise((resolve, reject) => {
+      const one = compilation.createChildCompiler('child', { filename: 'worker.js' }, [
+        new compiler.webpack.EntryPlugin(__dirname, './src/index.js', 'worker')
+      ]);
+      one.runAsChild((error) => (error ? reject(error) : resolve()));
+    })) }`;
+    await withWebpack(withPlugin("'inline-source-map'", child), async ({ build, errors, written }) => {
+      await build();
+      expect(errors.join()).toMatch(/^These bundles contain their source map, .*: .*\bworker\.js\b.*\. They were not written\./);
+      expect(written()).toEqual([]);
+    });
+  });
+
+  it('does not blame a "devtool" that is not the cause', async () => {
+    const plugin = 'new (require(' + JSON.stringify(load.resolve('webpack')) + ').SourceMapDevToolPlugin)';
+    await withWebpack(withPlugin("'hidden-source-map'", `${plugin}({})`), async ({ build, errors, written }) => {
+      await build();
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain('The cause is a webpack plugin, such as SourceMapDevToolPlugin.');
+      expect(errors[0]).not.toContain('devtool');
+      expect(written()).toEqual([]);
+    });
+    await withWebpack(withPlugin('false', `${plugin}({ filename: '[file].map' })`), async ({ heft, build }) => {
+      await build();
+      expect(heft.lines).toEqual([
+        'Created source maps in dist: 1. The bundles point to the maps next to them, because a webpack plugin adds that ' +
+          'comment. SPFx does not deploy the maps.'
+      ]);
+    });
+  });
+
+  it('says what "eval" puts in the bundles', async () => {
+    await withWebpack(config("'eval'"), async ({ heft, build, errors }) => {
+      await build();
+      expect(errors).toEqual([]);
+      expect(heft.lines).toEqual([
+        expect.stringMatching(/^Webpack created no source maps\. .* The bundles contain the compiled code with its comments, not minified\./)
+      ]);
+    });
+  });
 
   it('leaves the maps in the bundles of a development build', async () => {
     await withWebpack(

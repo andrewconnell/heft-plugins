@@ -83,9 +83,14 @@ The address must not have a user name, a password, or a `?` with a token, becaus
 
 | `devtool` | Production builds with the plugin |
 | --- | --- |
-| `inline-source-map`, `eval-source-map` and others that put the map in the bundle | The build fails and writes no bundles, because everyone who can load them could read your source code. `eval-source-map` puts it there without the plugin too |
+| `inline-source-map`, `eval-source-map` and others that put the map in the bundle | The build fails and writes no bundles, because everyone who can load them could read the map: the names and paths of your files, and with most settings your source code. `eval-source-map` puts it there without the plugin too |
 | `source-map` | The build passes. The bundles in `dist` and `release` point to a map next to them, which SPFx does not deploy, so developer tools show a failed request. `sourceMappingUrl` replaces the comment |
-| `false`, `eval` | There are no maps. The build passes with a warning, also when `sourceMappingUrl` is set |
+| `false` | There are no maps. The build passes with a warning, also when `sourceMappingUrl` is set |
+| `eval` | As with `false`. The bundles contain the compiled code with its comments, not minified. That is so without the plugin too |
+
+**After a failed build, run `npx heft build --clean --production` again, and do not package or deploy before it passes.** Without `--clean`, `release` can still have the bundles of an earlier build. Watch mode reads these files only when it starts, so stop it and start it again after you change them.
+
+The plugin looks only at the bundles that webpack builds. It does not check or change a file that the project copies to `dist`, such as with `copy-webpack-plugin`, also when that file contains a map of its own.
 
 Remove the setting before you install the plugin, which needs none. If you want it in development builds, set it only when `config.mode` is not `production`. The plugin does not check development builds: never deploy one.
 
@@ -151,6 +156,8 @@ Keep the task in the `build` phase, and add one to the `package-solution` phase:
 
 The package gets larger, because a map is often several times the size of its bundle. The copy in `sharepoint/solution/debug` does not get the maps.
 
+This task adds every map that has the name of a file in the package and is in `dist`. If the project copies a script and its `.map` file there, the package gets that map too, and the script gets a comment if it has none, because the map is then next to it.
+
 ### Use a map without publishing it
 
 With no options, open the bundle in the Sources panel of the developer tools in Edge or Chrome, right-click in the code, select **Add source map**, and enter the address of the `.map` file on your computer, such as `file:///…/dist/hello-world-web-part_88f7….js.map`. Use the map of the same build: the file names must match.
@@ -166,8 +173,8 @@ With no options, open the bundle in the Sources panel of the developer tools in 
 - **`Added no source maps: SPFx packs the bundles only with --production`:** The build passes. Add `--production` to `heft package-solution`.
 - **`Files without a source map: …`** The build passes. SPFx creates no maps for the files with localized strings, such as `HelloWorldWebPartStrings_en-us_….js`, because they have no code. If a bundle with code is in the list, it has no map: `dist` or `release` has files of different builds, or the `build` phase has no `source-maps` task. Add the task, run `npx heft build --clean --production`, and package again.
 - **`Webpack created no source maps`:** The build passes, also with `sourceMappingUrl`. `config/spfx-customize-webpack.js` or a webpack patch changes `devtool`: remove that change. If nothing changes it, this version of SPFx is not [supported](#supported-versions).
-- **`The bundles point to the maps next to them, because webpack's "devtool" setting is …`** The project [sets `devtool` itself](#if-the-project-sets-devtool). Users can see failed requests for maps in the developer tools. Remove that setting, or set `sourceMappingUrl`.
-- **`These bundles contain their source map …`** The build fails, and `dist` and `release` get no bundles. The message has the `devtool` setting. Remove it from `config/spfx-customize-webpack.js` or the webpack patch, or [set it only in development builds](#if-the-project-sets-devtool). If neither file sets it, look there for a plugin that creates source maps.
+- **`The bundles point to the maps next to them, because …`** The project [sets `devtool` itself](#if-the-project-sets-devtool), or adds a webpack plugin that does this. The message says which. Users can see failed requests for maps in the developer tools. Remove it, or set `sourceMappingUrl`.
+- **`These bundles contain their source map …`** The build fails and writes no bundles. The message has the cause: the project's `devtool` setting, or a webpack plugin that the project adds. Remove it from `config/spfx-customize-webpack.js` or the webpack patch, or [use it only in development builds](#if-the-project-sets-devtool). Then build again with `--clean`, and do not package or deploy before the build passes. If watch mode runs, start it again.
 - **`Changed nothing: SPFx creates source maps in development builds`:** This is normal without `--production`.
 - **`Nothing to do …`** The task is in a phase where it has nothing to change. The message says where it belongs.
 - **The browser still uses the old address after you change `sourceMappingUrl`.** The hash in a bundle's name does not depend on it, so the browser or the CDN can have the old bundle. Change the code or clear the cache.

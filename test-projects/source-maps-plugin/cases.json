@@ -77,7 +77,8 @@
       "expect": {
         "build": "fails",
         "output": [
-          "These bundles contain their source map, so everyone who can load them could read the source code: hello-world-web-part_\\w+\\.js\\. They were not written\\. Webpack's \"devtool\" setting is \"inline-source-map\"\\."
+          "These bundles contain their source map, which everyone who can load them could read: hello-world-web-part_\\w+\\.js\\. They were not written\\.",
+          "The cause is webpack's \"devtool\" setting, \"inline-source-map\"\\."
         ]
       }
     },
