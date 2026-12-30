@@ -31,10 +31,10 @@ interface IEslintModule {
   loadESLint?: (options: { useFlatConfig: boolean }) => Promise<typeof ESLint>;
 }
 
-async function lint({ eslint, version, root, flat, config, patterns }: ILintRequest): Promise<LintReply> {
+async function lint({ eslint, root, flat, patterns }: ILintRequest): Promise<LintReply> {
   const { default: api } = (await import(eslint)) as { default: IEslintModule };
   if (flat && !api.loadESLint) {
-    return { failure: `ESLint ${version} does not read ${config}. Update ESLint to 8.57 or later.` };
+    return { failure: 'this version does not read that file. Update ESLint to 8.57 or later.' };
   }
   const Eslint = (await api.loadESLint?.({ useFlatConfig: flat })) ?? api.ESLint;
   const linter = new Eslint({ cwd: root, errorOnUnmatchedPattern: false });
@@ -60,6 +60,5 @@ try {
   // Nearly always the config, or a package that it needs. When a rule
   // throws, ESLint's message names the rule and the file.
   const reason = error instanceof Error ? error.message : String(error);
-  const failure = `ESLint ${request.version} could not run with ${request.config}: ${reason}`;
-  parentPort!.postMessage({ failure } satisfies LintReply);
+  parentPort!.postMessage({ failure: reason } satisfies LintReply);
 }

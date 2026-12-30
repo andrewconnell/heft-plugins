@@ -13,6 +13,8 @@ export interface IFakeHeft {
   errors: string[];
   warnings: string[];
   lines: string[];
+  /** What the plugin prints as a warning, which Heft does not count. */
+  warningLines: string[];
   write(file: string, text: string): void;
   remove(file: string): void;
   /** Runs after files are found and before the plugin gets them. */
@@ -20,11 +22,12 @@ export interface IFakeHeft {
   /** One normal build. */
   run(): Promise<void>;
   /** One round of watch mode. Call it again after changing a file. */
-  runIncremental(): Promise<void>;
+  runIncremental(abortSignal?: AbortSignal): Promise<void>;
 }
 
 export interface IFakeHeftSetup {
   production?: boolean;
+  taskName?: string;
   /**
    * What `requestAccessToPluginByName` gives the plugin, by package and
    * plugin name: `{ '@rushstack/heft-webpack5-plugin/webpack5-plugin': … }`.
@@ -39,7 +42,7 @@ export async function withFakeHeft<TOptions extends object>(
   options: TOptions | undefined,
   files: Record<string, string>,
   use: (heft: IFakeHeft) => Promise<void>,
-  { production = false, accessors = {} }: IFakeHeftSetup = {}
+  { production = false, taskName = 'fake', accessors = {} }: IFakeHeftSetup = {}
 ): Promise<void> {
   const root = mkdtempSync(path.join(tmpdir(), 'fake-heft-'));
   const hooks = new Map<string, (runOptions: unknown) => Promise<void>>();
@@ -69,15 +72,16 @@ export async function withFakeHeft<TOptions extends object>(
     errors: [],
     warnings: [],
     lines: [],
+    warningLines: [],
     write: (file, text) => {
       mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
       writeFileSync(path.join(root, file), text);
     },
     remove: (file) => rmSync(path.join(root, file)),
     run: () => call('run', { globAsync: find }),
-    runIncremental: async () => {
+    runIncremental: async (abortSignal = new AbortController().signal) => {
       try {
-        await call('runIncremental', { globAsync: find, watchGlobAsync: watch });
+        await call('runIncremental', { globAsync: find, watchGlobAsync: watch, abortSignal });
       } catch (error) {
         // Heft reports the error, and keeps watching.
         heft.errors.push(error instanceof Error ? error.message : String(error));
@@ -85,7 +89,7 @@ export async function withFakeHeft<TOptions extends object>(
     }
   };
   const call = async (name: string, runOptions: object): Promise<void> => {
-    heft.errors.length = heft.warnings.length = heft.lines.length = 0;
+    heft.errors.length = heft.warnings.length = heft.lines.length = heft.warningLines.length = 0;
     const callback = hooks.get(name);
     if (!callback) throw new Error(`The plugin does not use the ${name} hook`);
     await callback(runOptions);
@@ -94,6 +98,7 @@ export async function withFakeHeft<TOptions extends object>(
   const requests: (() => void)[] = [];
   const line = (text: string): void => void heft.lines.push(text);
   const session = {
+    taskName,
     parameters: { verbose: false, production, watch: false },
     hooks: { run: hook('run'), runIncremental: hook('runIncremental') },
     requestAccessToPluginByName: (packageName: string, pluginName: string, callback: (accessor: object) => void) => {
@@ -103,7 +108,7 @@ export async function withFakeHeft<TOptions extends object>(
     logger: {
       emitError: (error: Error) => heft.errors.push(error.message),
       emitWarning: (warning: Error) => heft.warnings.push(warning.message),
-      terminal: { writeLine: line, writeVerboseLine: () => {}, writeWarningLine: line, writeErrorLine: line }
+      terminal: { writeLine: line, writeVerboseLine: () => {}, writeWarningLine: (text: string) => void heft.warningLines.push(text), writeErrorLine: line }
     }
   } as unknown as IHeftTaskSession;
 

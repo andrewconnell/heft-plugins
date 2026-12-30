@@ -78,10 +78,10 @@ It ends with a working build and an open pull request. It does not merge, deploy
    export {};
    ```
 
-   Check: the build fails, and names `src/eslintCheck.ts:5:1` and `no-floating-promises`. If the project's own config does not turn on that rule, the build passes: say so when you hand back.
+   Check: the build fails, and names `src/eslintCheck.ts:5:1` and `no-floating-promises`. With `"failOn": "never"`, the build passes instead, and the output has that line as a warning. If the project's own config does not turn on that rule, the build passes: say so when you hand back.
 
 1. Delete `src/eslintCheck.ts`, and run the build once more. Check: the result is the same as in step 4.
-1. Run the project's production build, which is usually `npm run build`. Check: it passes. With `"runIn": "development"`, it says `Nothing lints this production build`.
+1. Run the project's production build, which is usually `npm run build`. Check: it passes. With `"runIn": "development"`, it also has the warning `Nothing lints this production build`, which is expected.
 1. Commit `package.json`, the lockfile and `config/heft.json`. Push, and open a pull request.
 
 ## Undo

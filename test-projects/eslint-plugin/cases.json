@@ -49,7 +49,10 @@
       "command": ["build", "--clean", "--production"],
       "expect": {
         "build": "passes",
-        "output": ["Nothing lints this production build: the \"runIn\" option is \"none\""],
+        "output": [
+          "\\[build:lint\\] Warning: Nothing lints this production build: the \"runIn\" option is \"none\"",
+          "Encountered 1 warning"
+        ],
         "noOutput": ["no-floating-promises", "Using ESLint version"]
       }
     },
@@ -67,6 +70,15 @@
       "files": "unknown-option",
       "command": ["build", "--clean"],
       "expect": { "build": "fails", "output": ["runIn"] }
+    },
+    {
+      "name": "under another task name, the SPFx lint task still runs, and the plugin warns",
+      "files": "other-name",
+      "command": ["build", "--clean"],
+      "expect": {
+        "build": "passes",
+        "output": ["\\[build:eslint\\] Warning: This task is named \"eslint\"", "\\[build:lint\\] Using ESLint version"]
+      }
     },
     {
       "name": "without \"$taskPlugin.inheritanceType\", the build fails and names what is left of the SPFx task",
