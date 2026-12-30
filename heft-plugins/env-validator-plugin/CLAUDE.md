@@ -11,8 +11,11 @@ Notes for work on `@andrewconnell/heft-env-validator-plugin`. The rules for ever
 
 ## Decisions
 
-- **The task has a phase of its own.** See ADR [0009](../../docs/adrs/0009-checks-before-the-build-get-their-own-phase.md)
+- **The task has a phase of its own.** See ADR [0010](../../docs/adrs/0010-checks-before-the-build-get-their-own-phase.md)
 - **No value gets into a message.** `envSchema.ts` uses Ajv's text only for the keywords in `SAFE_MESSAGES`, where it holds nothing but the schema's own words. Never turn on Ajv's `verbose` or `$data`, print its `params` without a look at what they hold, or pass on an error of `JSON.parse`, which quotes the file
+- **A name can be a secret too.** `parseEnv` takes all text before a `=` as the name, so a broken line such as `KEYs3cr3t==` gives a name with a part of the value. A name goes into a message only when the schema has that text or the real environment has that variable. Do not decide by what a name looks like
+- **The schema is compiled twice.** The first time is for errors in the schema itself. The second has each local `$ref` replaced by its target, because Ajv's `schemaPath` does not say which `anyOf` a `$ref` was in
+- **`.env.example` is only appended to,** and never written again as a whole
 - **Ajv, and not `JsonSchema` of `@rushstack/node-core-library`.** That one returns its problems as one text, so the plugin could not write its own messages
 - **The plugin converts types itself.** Ajv's `coerceTypes` accepts `0x1F` and ` 5 `, and its result depends on the order of the rules
 - **`example.ts` gets the schema and never the environment,** so it cannot write a value

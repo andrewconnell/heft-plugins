@@ -1,5 +1,5 @@
 ---
-number: "0009"
+number: "0010"
 title: Checks that must come before the build get their own phase
 status: Proposed
 ---
