@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import { hasComment, setComment, urlOf } from './comment.js';
+import { commentOf, setComment, urlOf } from './comment.js';
 
 // Where SPFx puts the bundles in a .sppkg file, which is a zip file in the
 // Open Packaging Conventions format. Every file in it needs a relationship,
@@ -55,7 +55,7 @@ export async function addMaps(
     }
     zip.file(`${name}.map`, map, { createFolders: false });
     const text = await read(name);
-    if (!hasComment(text)) {
+    if (commentOf(text) === undefined) {
       zip.file(name, setComment(name, text, `${urlOf(bundle.split('/').pop()!)}.map`), { createFolders: false });
     }
     added.push(`${bundle}.map`);

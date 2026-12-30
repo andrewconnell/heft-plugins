@@ -13,7 +13,7 @@ It ends with a working build and an open pull request. It does not merge, deploy
 1. `package.json` lists `@microsoft/spfx-web-build-rig`. If it does not, stop: the project does not build with Heft, and this plugin does not work with gulp.
 1. `node --version` fits `engines` in `package.json`, and is 22.22.2 or later, or 24.15.0 or later.
 1. `npx heft build --clean --production` passes before you change anything. If it fails, stop and report the error.
-1. `ls dist/*.map` finds nothing. If it finds maps, the project already creates them, usually in `config/spfx-customize-webpack.js` or a file in `config/webpack-patch.json`. Ask the person, as below.
+1. `ls dist/*.map` and `grep -o "sourceMappingURL=.\{0,80\}" dist/*.js` find nothing. If one of them finds something, the project already creates maps. A `data:` address means that the source code is in the bundles: tell the person at once. The setting is usually in `config/spfx-customize-webpack.js` or a file in `config/webpack-patch.json`. Ask the person, as below.
 1. `config/heft.json`: note whether it exists, and whether it already has a task that uses this package. If it does, check its options and go to step 4.
 1. `git check-ignore dist release sharepoint/solution/debug` prints all three paths. If it does not, tell the person: the maps in `dist` must not be committed.
 
@@ -99,10 +99,10 @@ Ask this only if the project already creates maps:
 1. Check where the bundles point to:
 
    ```bash
-   grep -o "sourceMappingURL=.*" dist/*.js
+   grep -o "sourceMappingURL=.\{0,200\}" dist/*.js
    ```
 
-   Check: it finds nothing, which makes `grep` end with exit code 1. If `sourceMappingUrl` is set, it finds that address and the name of the map instead, for each bundle that has a map.
+   Check: it finds nothing, which makes `grep` end with exit code 1. If `sourceMappingUrl` is set, it finds that address and the name of the map instead, for each bundle that has a map. If it finds anything else, the project sets `devtool` itself: ask the person, as above.
 
 1. Create the package:
 

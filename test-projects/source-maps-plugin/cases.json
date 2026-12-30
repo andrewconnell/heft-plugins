@@ -51,6 +51,37 @@
       }
     },
     {
+      "name": "the message is right when the project sets its own devtool",
+      "files": "own-devtool",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:source-maps\\] Created source maps in dist: 1\\. The bundles point to the maps next to them, because webpack's \"devtool\" setting is \"source-map\"\\.",
+          "check: the bundle points to BUNDLE\\.map$"
+        ]
+      }
+    },
+    {
+      "name": "it warns when the project puts the maps in the bundles",
+      "files": "inline-maps",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "These bundles contain their source map, so everyone who can load them can read the source code: hello-world-web-part_\\w+\\.js\\."
+        ]
+      }
+    },
+    {
       "name": "includeInPackage adds the maps, and the package stays valid",
       "files": "in-package",
       "command": [

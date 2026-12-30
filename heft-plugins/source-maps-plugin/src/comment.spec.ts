@@ -1,4 +1,4 @@
-import { hasComment, readFolderUrl, setComment, urlOf } from './comment.js';
+import { commentOf, hasInlineMap, readFolderUrl, setComment, urlOf } from './comment.js';
 
 describe('setComment', () => {
   it('adds the comment as the last line', () => {
@@ -15,14 +15,35 @@ describe('setComment', () => {
 
   it('keeps code that mentions the comment', () => {
     const code = 'const text = "//# sourceMappingURL=x";\nrun(text);';
-    expect(hasComment(code)).toBe(false);
+    expect(commentOf(code)).toBeUndefined();
+    expect(setComment('a.js', code, 'a.js.map')).toBe(`${code}\n//# sourceMappingURL=a.js.map`);
+  });
+
+  it('keeps minified code that writes such a comment, in one line', () => {
+    const code = 'const f=u=>"//# sourceMappingURL="+u;const g="//# sourceMappingURL=x";run(f,g)';
+    expect(commentOf(code)).toBeUndefined();
     expect(setComment('a.js', code, 'a.js.map')).toBe(`${code}\n//# sourceMappingURL=a.js.map`);
   });
 
   it('finds the comment at the end of a large bundle', () => {
     const code = 'a();'.repeat(100_000);
-    expect(hasComment(code)).toBe(false);
-    expect(hasComment(setComment('a.js', code, 'a.js.map'))).toBe(true);
+    expect(commentOf(code)).toBeUndefined();
+    expect(commentOf(setComment('a.js', code, 'a.js.map'))).toBe('a.js.map');
+  });
+});
+
+describe('hasInlineMap', () => {
+  const data = `data:application/json;charset=utf-8;base64,${'eyJ2'.repeat(10_000)}`;
+
+  it('finds a map in the comment, or in the text of a module', () => {
+    expect(hasInlineMap(`a();\n//# sourceMappingURL=${data}`)).toBe(true);
+    expect(commentOf(`a();\n//# sourceMappingURL=${data}`)).toBe(data);
+    expect(hasInlineMap(`eval("a();//# sourceMappingURL=${data}\\n");b();`)).toBe(true);
+  });
+
+  it('ignores a file name, and code that creates such a comment', () => {
+    expect(hasInlineMap('a();\n//# sourceMappingURL=a.js.map')).toBe(false);
+    expect(hasInlineMap('f("sourceMappingURL=data:application/json;charset=utf-8;base64,"+btoa(x))')).toBe(false);
   });
 });
 

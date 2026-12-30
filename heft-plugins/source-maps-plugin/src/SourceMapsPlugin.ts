@@ -1,10 +1,11 @@
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { statSync } from 'node:fs';
+import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import type { HeftConfiguration, IHeftTaskPlugin, IHeftTaskSession } from '@rushstack/heft';
 import type { IWebpackPluginAccessor } from '@rushstack/heft-webpack5-plugin';
 import type { Compiler, WebpackPluginInstance } from 'webpack';
 import { addMaps, type IPackageWithMaps } from './addMaps.js';
-import { readFolderUrl, setComment, urlOf } from './comment.js';
+import { commentOf, hasInlineMap, readFolderUrl, setComment, urlOf } from './comment.js';
 
 export const PLUGIN_NAME: string = 'source-maps-plugin';
 
@@ -17,7 +18,7 @@ const SPFX_PLUGIN: string = 'spfx-webpack-configuration-plugin';
 
 /** The part that this plugin uses. SPFx reads it when it creates the config. */
 interface ISpfxWebpackAccessor {
-  readonly properties: { buildSourceMaps?: boolean };
+  readonly properties?: { buildSourceMaps?: boolean };
 }
 
 /** The part that this plugin uses. SPFx has the same defaults. */
@@ -31,33 +32,71 @@ export interface ISourceMapsPluginOptions {
   includeInPackage?: boolean;
 }
 
+/** The files that webpack adds a comment to. */
+const BUNDLE: RegExp = /\.(?:[cm]?js|css)$/;
+
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+// SPFx does not document the switch, so a new version can rename it.
+const UNSUPPORTED: string = 'Otherwise, this version of SPFx is not supported: see "Supported versions" in the README.';
+
+/** What a build created, read from the final text of its bundles. */
+interface IResult {
+  /** The number of .map files. */
+  maps: number;
+  /** For each bundle with a .map file, where it says that the map is. */
+  comments: (string | undefined)[];
+  /** The bundles that contain their map. */
+  inline: string[];
+  devtool: unknown;
+}
 
 /** Points the bundles to their maps, and says what the build created. */
 class SourceMapsWebpackPlugin implements WebpackPluginInstance {
   public constructor(
     private readonly _pickUrl: ((map: string) => string) | undefined,
-    private readonly _onDone: (maps: string[], devtool: unknown) => void
+    private readonly _onDone: (result: IResult) => void
   ) {}
 
   public apply(compiler: Compiler): void {
     const { Compilation, sources } = compiler.webpack;
-    let maps: string[] = [];
+    let result: IResult | undefined;
 
     compiler.hooks.thisCompilation.tap(PLUGIN_NAME, (compilation) => {
+      result = undefined;
+      const mapOf = (info: { related?: { sourceMap?: string | string[] } }): string | undefined =>
+        [info.related?.sourceMap ?? []].flat()[0];
+
       // Right after webpack writes the maps, and so before SPFx copies the
       // bundles to release/ and creates the manifests.
       const stage = Compilation.PROCESS_ASSETS_STAGE_DEV_TOOLING + 1;
       compilation.hooks.processAssets.tap({ name: PLUGIN_NAME, stage }, () => {
-        maps = [];
         for (const { name, source, info } of compilation.getAssets()) {
-          const [map] = [info.related?.sourceMap ?? []].flat();
-          if (!map) continue;
-          maps.push(map);
-          if (this._pickUrl) {
-            const text = setComment(name, source.source().toString(), this._pickUrl(map));
-            compilation.updateAsset(name, new sources.RawSource(text));
-          }
+          if (!BUNDLE.test(name)) continue;
+          const map = mapOf(info);
+          const text =
+            map && this._pickUrl
+              ? new sources.RawSource(setComment(name, source.source().toString(), this._pickUrl(map)))
+              : source;
+          // The hash in the name does not depend on the comment, and webpack
+          // never replaces an immutable file. Without this, a bundle of an
+          // earlier build keeps its comment.
+          compilation.updateAsset(name, text, { immutable: false });
+        }
+      });
+
+      // The project can set another "devtool", so do not assume what the
+      // bundles say. Later, webpack no longer has their text.
+      compilation.hooks.afterProcessAssets.tap(PLUGIN_NAME, () => {
+        // SPFx's copies in release/ are assets outside of the folder.
+        const bundles = compilation.getAssets().filter(({ name }) => BUNDLE.test(name) && !name.startsWith('..'));
+        result = { maps: 0, comments: [], inline: [], devtool: compiler.options.devtool };
+        for (const { name, source, info } of bundles) {
+          const text = source.source().toString();
+          if (hasInlineMap(text)) result.inline.push(name);
+          if (!mapOf(info)) continue;
+          result.maps += 1;
+          result.comments.push(commentOf(text));
         }
       });
     });
@@ -66,9 +105,22 @@ class SourceMapsWebpackPlugin implements WebpackPluginInstance {
     // this first, because other plugins can add their own errors in this hook,
     // and only those of webpack mean that there are no bundles.
     compiler.hooks.done.tap({ name: PLUGIN_NAME, stage: Number.NEGATIVE_INFINITY }, (stats) => {
-      if (!stats.hasErrors()) this._onDone(maps, compiler.options.devtool);
+      if (result && !stats.hasErrors()) this._onDone(result);
     });
   }
+}
+
+/** The package, and which version of it was there when the plugin loaded. */
+interface ITarget {
+  file: string;
+  name: string;
+  before: string | undefined;
+}
+
+/** Changes when a file is written. The size helps where times are rounded. */
+function versionOf(file: string): string | undefined {
+  const stats = statSync(file, { bigint: true, throwIfNoEntry: false });
+  return stats && `${stats.mtimeNs} ${stats.size}`;
 }
 
 export default class SourceMapsPlugin implements IHeftTaskPlugin<ISourceMapsPluginOptions> {
@@ -79,7 +131,6 @@ export default class SourceMapsPlugin implements IHeftTaskPlugin<ISourceMapsPlug
   ): void {
     const { hooks, logger, parameters } = session;
     const { sourceMappingUrl, includeInPackage = false } = options;
-    const started = Date.now();
     const say = (text: string): void => logger.terminal.writeLine(text);
     let hasWebpack = false;
     let hasSpfx = false;
@@ -93,36 +144,52 @@ export default class SourceMapsPlugin implements IHeftTaskPlugin<ISourceMapsPlug
       wrong = error as Error;
     }
 
-    session.requestAccessToPluginByName(SPFX_PACKAGE, SPFX_PLUGIN, ({ properties }: ISpfxWebpackAccessor) => {
+    session.requestAccessToPluginByName(SPFX_PACKAGE, SPFX_PLUGIN, (spfx: ISpfxWebpackAccessor) => {
       hasSpfx = true;
       // SPFx's own switch. It also makes the minifier keep the maps, and
       // makes webpack read the maps of the compiled TypeScript. Development
-      // builds have all that without it.
-      if (parameters.production) properties.buildSourceMaps = true;
+      // builds have all that without it. If it is gone, the result says so.
+      if (parameters.production && spfx.properties) spfx.properties.buildSourceMaps = true;
     });
 
     session.requestAccessToPluginByName(WEBPACK_PACKAGE, WEBPACK_PLUGIN, (webpack: IWebpackPluginAccessor) => {
       hasWebpack = true;
       if (!parameters.production || wrong) return;
 
-      let last: string | undefined;
-      const onDone = (maps: string[], devtool: unknown): void => {
-        const where = webpack.parameters.isServeMode
-          ? 'The bundles point to the maps next to them'
-          : folder
-            ? `The bundles point to ${folder}. Publish the .map files there`
-            : 'The bundles do not point to them';
-        const text =
-          maps.length > 0
-            ? `Created source maps in dist: ${maps.length}. ${where}.`
-            : `Webpack created no source maps. Its "devtool" setting is ${JSON.stringify(devtool)}. ` +
-              'If config/spfx-customize-webpack.js or a webpack patch changes it, remove that change.';
-        // In watch mode, say it once.
-        if (text !== last) {
-          if (maps.length > 0) say(text);
-          else logger.terminal.writeWarningLine(text);
+      const report = ({ maps, comments, inline, devtool }: IResult): string[] => {
+        const setting = `"devtool" setting is ${JSON.stringify(devtool)}`;
+        const remove = 'If config/spfx-customize-webpack.js or a webpack patch changes it, remove that change.';
+        const lines: string[] = [];
+        if (maps > 0) {
+          const where = comments.map((url) => {
+            if (url === undefined) return 'The bundles do not point to them.';
+            if (folder && url.startsWith(folder)) return `The bundles point to ${folder}. Publish the .map files there.`;
+            const reason = webpack.parameters.isServeMode ? '' : `, because webpack's ${setting}`;
+            return `The bundles point to ${/^https?:/.test(url) ? url : 'the maps next to them'}${reason}.`;
+          });
+          lines.push(`Created source maps in dist: ${maps}. ${[...new Set(where)].join(' ')}`);
         }
-        last = text;
+        if (inline.length > 0) {
+          lines.push(
+            'These bundles contain their source map, so everyone who can load them can read the source code: ' +
+              `${inline.join(', ')}. Webpack's ${setting}. ${remove}`
+          );
+        }
+        if (lines.length === 0) lines.push(`Webpack created no source maps. Its ${setting}. ${remove} ${UNSUPPORTED}`);
+        return lines;
+      };
+      const createOnDone = (): ((result: IResult) => void) => {
+        let last = '';
+        return (result) => {
+          const lines = report(result);
+          // In watch mode, say it once.
+          if (lines.join() === last) return;
+          last = lines.join();
+          for (const line of lines) {
+            if (line.startsWith('Created')) say(line);
+            else logger.terminal.writeWarningLine(line);
+          }
+        };
       };
       // The dev server has the maps, and the folder has those of a release.
       const pickUrl = webpack.parameters.isServeMode
@@ -132,10 +199,15 @@ export default class SourceMapsPlugin implements IHeftTaskPlugin<ISourceMapsPlug
       webpack.hooks.onConfigure.tapPromise(PLUGIN_NAME, async (config) => {
         // Two configs can share one list of plugins, so do not change it.
         for (const one of [config].flat()) {
-          one.plugins = [...(one.plugins ?? []), new SourceMapsWebpackPlugin(pickUrl || undefined, onDone)];
+          one.plugins = [...(one.plugins ?? []), new SourceMapsWebpackPlugin(pickUrl || undefined, createOnDone())];
         }
       });
     });
+
+    // What the package is before any task runs, so that the task knows whether
+    // SPFx wrote it in this run.
+    let target: ITarget | undefined;
+    if (includeInPackage && parameters.production) target = this._findPackage(session, heftConfiguration);
 
     // Heft gives access before any task runs, or never. Watch mode uses
     // this hook too, because there is no runIncremental.
@@ -156,7 +228,7 @@ export default class SourceMapsPlugin implements IHeftTaskPlugin<ISourceMapsPlug
         );
       }
       if (!isBuild && includeInPackage) {
-        if (parameters.production) await this._changePackageAsync(session, heftConfiguration, started);
+        if (target) await this._changePackageAsync(session, heftConfiguration.buildFolderPath, target);
         else say('Added no source maps: SPFx packs the bundles only with --production.');
         return;
       }
@@ -175,29 +247,25 @@ export default class SourceMapsPlugin implements IHeftTaskPlugin<ISourceMapsPlug
     });
   }
 
-  /** Adds the maps to the package that SPFx wrote in this run. */
-  private async _changePackageAsync(
-    { logger }: IHeftTaskSession,
-    heftConfiguration: HeftConfiguration,
-    started: number
-  ): Promise<void> {
+  private _findPackage({ logger }: IHeftTaskSession, heftConfiguration: HeftConfiguration): ITarget {
     const root = heftConfiguration.buildFolderPath;
-    const config = await heftConfiguration.tryLoadProjectConfigurationFileAsync<IPackageSolution>(
+    const config = heftConfiguration.tryLoadProjectConfigurationFile<IPackageSolution>(
       { projectRelativeFilePath: 'config/package-solution.json', jsonSchemaObject: { type: 'object' } },
       logger.terminal
     );
     const { packageDir = 'sharepoint', zippedPackage = 'solution/ClientSolution.sppkg' } = config?.paths ?? {};
     const file = path.join(root, packageDir, zippedPackage);
-    const name = path.relative(root, file).replaceAll('\\', '/');
+    return { file, name: path.relative(root, file).replaceAll('\\', '/'), before: versionOf(file) };
+  }
+
+  /** Adds the maps to the package that SPFx wrote in this run. */
+  private async _changePackageAsync({ logger }: IHeftTaskSession, root: string, target: ITarget): Promise<void> {
+    const { file, name, before } = target;
 
     // Without the dependency, this task can run before SPFx's task, and
-    // change a package that SPFx then replaces. Some file systems round
-    // the time of a file to two seconds.
-    const written = await stat(file).then(
-      ({ mtimeMs }) => mtimeMs,
-      () => undefined
-    );
-    if (written === undefined || written < started - 2000) {
+    // change a package that SPFx then replaces.
+    const now = versionOf(file);
+    if (now === undefined || now === before) {
       throw new Error(
         `Could not add the source maps: SPFx did not write ${name} before this task ran. In config/heft.json, the task ` +
           'needs "taskDependencies": ["package-solution"]. If it has that, look for an error of the package-solution ' +
@@ -226,20 +294,30 @@ export default class SourceMapsPlugin implements IHeftTaskPlugin<ISourceMapsPlug
         without.length > 0
           ? `The "includeInPackage" option is on, and there are no source maps. dist has no .map file for ` +
             `${without.join(', ')}. In config/heft.json, add this plugin to the "build" phase too, and run ` +
-            '"heft build --production" before "heft package-solution --production".'
+            `"heft build --clean --production" before "heft package-solution --production". ${UNSUPPORTED}`
           : `The "includeInPackage" option is on, and ${name} has no bundles. Set "includeClientSideAssets" to true in ` +
             'config/package-solution.json, or turn the option off.'
       );
     }
+    // A write that stops halfway must not leave a damaged package.
+    const temporary = `${file}.tmp`;
     try {
-      await writeFile(file, data);
+      await writeFile(temporary, data);
+      await rename(temporary, file);
     } catch (error) {
+      await rm(temporary, { force: true }).catch(() => {});
       throw new Error(`Could not write ${name}: ${messageOf(error)}.`);
     }
     logger.terminal.writeLine(
       `Added source maps to ${name}: ${added.join(', ')}. Everyone who can load the bundles can read the source code.`
     );
     // SPFx has no maps for the files with localized strings.
-    if (without.length > 0) logger.terminal.writeLine(`Files without a source map: ${without.join(', ')}.`);
+    if (without.length > 0) {
+      logger.terminal.writeLine(
+        `Files without a source map: ${without.join(', ')}. This is normal for files with localized strings. If a bundle ` +
+          'with code is in the list, run "heft build --clean --production", with this plugin in the "build" phase, and ' +
+          'package again.'
+      );
+    }
   }
 }

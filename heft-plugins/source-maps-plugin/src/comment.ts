@@ -1,18 +1,29 @@
-// The last line of a bundle, which tells the browser where the map is.
-const COMMENT: RegExp = /\s*(?:\/\/[#@]\s*sourceMappingURL=[^\r\n]*|\/\*[#@]\s*sourceMappingURL=[^*]*\*\/)\s*$/;
+// The last line of a bundle, which tells the browser where the map is. An
+// address has no spaces or quotes. With one, it is code that writes such a
+// comment, and minified code can have all of that in its last line.
+const NAME: string = 'sourceMappingURL=';
+const START: RegExp = /\s*\/[/*][#@]\s*$/;
+const REST: RegExp = /^[^\s'"`]*(?:\s*\*\/)?\s*$/;
 
-// Bundles are large, and the comment is at the end.
-const TAIL: number = 8192;
-
-function split(text: string): { code: string; comment: string } {
-  const start = Math.max(0, text.length - TAIL);
-  const comment = COMMENT.exec(text.slice(start))?.[0] ?? '';
-  return { code: text.slice(0, text.length - comment.length), comment };
+function split(text: string): { code: string; url?: string } {
+  const at = text.lastIndexOf(NAME);
+  // A bundle is large, so look only at what is around the name.
+  const from = Math.max(0, at - 100);
+  const start = at < 0 ? undefined : START.exec(text.slice(from, at));
+  const rest = text.slice(at + NAME.length);
+  if (!start || !REST.test(rest)) return { code: text };
+  return { code: text.slice(0, from + start.index), url: rest.replace(/\s*(?:\*\/)?\s*$/, '') };
 }
 
-/** Whether a bundle says where its map is. */
-export function hasComment(text: string): boolean {
-  return split(text).comment !== '';
+/** Where a bundle says that its map is. */
+export function commentOf(text: string): string | undefined {
+  return split(text).url;
+}
+
+/** Whether the map itself is in a bundle, in its comment or in a module. */
+export function hasInlineMap(text: string): boolean {
+  // Code that creates such a comment ends the text where the data starts.
+  return /sourceMappingURL=data:[^\s'"`\\]{1,100},[\w+/%]{20}/.test(text);
 }
 
 /** Makes a bundle point to `url`, in place of what it points to now. */

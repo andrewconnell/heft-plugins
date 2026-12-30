@@ -112,7 +112,7 @@ export async function withFakeHeft<TOptions extends object>(
     const configuration = {
       buildFolderPath: root,
       // Heft also reads comments, "extends" and rigs.
-      tryLoadProjectConfigurationFileAsync: async ({ projectRelativeFilePath }: { projectRelativeFilePath: string }) => {
+      tryLoadProjectConfigurationFile: ({ projectRelativeFilePath }: { projectRelativeFilePath: string }) => {
         const file = path.join(root, projectRelativeFilePath);
         return existsSync(file) ? JSON.parse(readFileSync(file, 'utf-8')) : undefined;
       }

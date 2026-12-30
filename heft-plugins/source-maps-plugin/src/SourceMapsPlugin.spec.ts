@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import { TraceMap, originalPositionFor } from '@jridgewell/trace-mapping';
@@ -33,6 +33,8 @@ interface ISetup {
   options?: ISourceMapsPluginOptions;
   production?: boolean;
   serve?: boolean;
+  /** What SPFx's plugin gives access to. */
+  spfx?: object;
 }
 
 const SOURCE = 'export function greet(name) {\n  return "hello " + name;\n}\n\nconsole.log(greet(window.userName));\n';
@@ -54,7 +56,7 @@ const PROJECT = config("production ? 'hidden-source-map' : 'source-map'");
 async function withWebpack(
   files: Record<string, string>,
   use: (project: IProject) => Promise<void>,
-  { options, production = true, serve = false }: ISetup = {}
+  { options, production = true, serve = false, spfx }: ISetup = {}
 ): Promise<void> {
   const Webpack5Plugin = load('@rushstack/heft-webpack5-plugin/lib/Webpack5Plugin').default as new () => IWebpackTask;
   const task = new Webpack5Plugin();
@@ -75,7 +77,7 @@ async function withWebpack(
   } as unknown as IHeftTaskSession;
   const properties = {};
   const accessors = {
-    [SPFX]: { properties },
+    [SPFX]: spfx ?? { properties },
     get [WEBPACK](): object {
       // The real hooks. Only the dev server itself is left out.
       return { hooks: task.accessor.hooks, parameters: { isServeMode: serve } };
@@ -210,6 +212,78 @@ describe('SourceMapsPlugin in the phase that runs webpack', () => {
     );
   });
 
+  it('changes the comment of a bundle that an earlier build wrote', async () => {
+    // Webpack does not write a file again when its name has a hash. Here, the
+    // hash would depend on the temporary folder, so the name has none.
+    const immutable = `plugins: [{ apply: (compiler) => compiler.hooks.thisCompilation.tap('hash', (compilation) =>
+      compilation.hooks.processAssets.tap({ name: 'hash', stage: -2000 }, () =>
+        compilation.updateAsset('app.js', (source) => source, { immutable: true }))) }], entry`;
+    const project = {
+      ...PROJECT,
+      'webpack.config.js': PROJECT['webpack.config.js']!.replace('entry', immutable).replace('[name]_[contenthash].js', '[name].js')
+    };
+    let dist: Record<string, string> = {};
+    const setups: [ISourceMapsPluginOptions, string | undefined][] = [
+      [{ sourceMappingUrl: URL }, URL],
+      [{}, undefined],
+      [{ sourceMappingUrl: 'https://other.example.com' }, 'https://other.example.com/']
+    ];
+    for (const [options, url] of setups) {
+      await withWebpack(
+        { ...project, ...dist },
+        async ({ heft, build, written, read }) => {
+          await build();
+          const [bundle] = written();
+          expect(written()).toEqual([bundle, `${bundle}.map`]);
+          expect(read(bundle!).match(/sourceMappingURL=.*/g)).toEqual(url ? [`sourceMappingURL=${url}${bundle}.map`] : null);
+          expect(heft.lines[0]).toContain(url ? `The bundles point to ${url}.` : 'The bundles do not point to them.');
+          dist = Object.fromEntries(written().map((name) => [`dist/${name}`, read(name)]));
+        },
+        { options }
+      );
+    }
+  });
+
+  it('says that the bundles point to the maps when the project makes them', async () => {
+    await withWebpack(config("'source-map'"), async ({ heft, build, written, read }) => {
+      await build();
+      expect(read(written()[0]!)).toContain('sourceMappingURL=app_');
+      expect(heft.lines).toEqual([
+        'Created source maps in dist: 1. The bundles point to the maps next to them, because webpack\'s "devtool" setting is "source-map".'
+      ]);
+    });
+  });
+
+  it.each(['inline-source-map', 'eval-source-map'])('warns when the maps are in the bundles (%s)', async (devtool) => {
+    for (const options of [undefined, { sourceMappingUrl: URL }]) {
+      await withWebpack(
+        config(`'${devtool}'`),
+        async ({ heft, build, written }) => {
+          await build();
+          expect(heft.lines).toEqual([
+            `These bundles contain their source map, so everyone who can load them can read the source code: ${written()[0]}. ` +
+              `Webpack's "devtool" setting is "${devtool}". If config/spfx-customize-webpack.js or a webpack patch changes it, ` +
+              'remove that change.'
+          ]);
+        },
+        { options }
+      );
+    }
+  });
+
+  it('names the version of SPFx as a cause when it has no such switch', async () => {
+    for (const spfx of [{}, { properties: undefined }]) {
+      await withWebpack(
+        config('undefined'),
+        async ({ heft, build }) => {
+          await build();
+          expect(heft.lines).toEqual([expect.stringMatching(/^Webpack created no source maps\..* this version of SPFx is not supported/)]);
+        },
+        { spfx }
+      );
+    }
+  });
+
   it('says so when the project turned the maps off', async () => {
     await withWebpack(config('false'), async ({ heft, build }) => {
       await build();
@@ -284,8 +358,10 @@ describe('SourceMapsPlugin in the package-solution phase', () => {
       expect(files['ClientSideAssets/a_1.js.map']).toBe('{"version":3}');
       expect(heft.lines).toEqual([
         `Added source maps to ${FILE}: a_1.js.map. Everyone who can load the bundles can read the source code.`,
-        'Files without a source map: strings_2.js.'
+        'Files without a source map: strings_2.js. This is normal for files with localized strings. If a bundle with code is in ' +
+          'the list, run "heft build --clean --production", with this plugin in the "build" phase, and package again.'
       ]);
+      expect(readdirSync(path.dirname(file))).toEqual(['one.sppkg']);
     }, { production: true });
   });
 
@@ -297,6 +373,7 @@ describe('SourceMapsPlugin in the package-solution phase', () => {
       await expect(heft.run()).rejects.toThrow(
         'The "includeInPackage" option is on, and there are no source maps. dist has no .map file for a_1.js.'
       );
+      await expect(heft.run()).rejects.toThrow('this version of SPFx is not supported');
       expect(readFileSync(file).equals(before)).toBe(true);
     }, { production: true });
   });
@@ -309,18 +386,33 @@ describe('SourceMapsPlugin in the package-solution phase', () => {
   });
 
   it('fails when SPFx did not write the package in this run', async () => {
+    const message = `SPFx did not write ${FILE} before this task ran`;
     await withFakeHeft(new SourceMapsPlugin(), ON, FILES, async (heft) => {
-      const message = `SPFx did not write ${FILE} before this task ran`;
+      await expect(heft.run()).rejects.toThrow(message);
+    }, { production: true });
+    // From the build just before this one.
+    const old = 'an older package';
+    await withFakeHeft(new SourceMapsPlugin(), ON, { ...FILES, [FILE]: old }, async (heft) => {
       await expect(heft.run()).rejects.toThrow(message);
       const file = await writePackage(heft, { 'a_1.js': 'a();' });
-      const earlier = Date.now() / 1000 - 60;
-      utimesSync(file, earlier, earlier);
-      await expect(heft.run()).rejects.toThrow(message);
+      await heft.run();
+      expect(checkPackage(await readPackage(readFileSync(file)))).toEqual([]);
+    }, { production: true });
+  });
+
+  it('keeps the package of SPFx when it cannot write the new one', async () => {
+    await withFakeHeft(new SourceMapsPlugin(), ON, FILES, async (heft) => {
+      const file = await writePackage(heft, { 'a_1.js': 'a();' });
+      const before = readFileSync(file);
+      mkdirSync(`${file}.tmp`);
+      await expect(heft.run()).rejects.toThrow(`Could not write ${FILE}: `);
+      expect(readFileSync(file).equals(before)).toBe(true);
     }, { production: true });
   });
 
   it('fails on a package that it cannot read, and names it', async () => {
     await withFakeHeft(new SourceMapsPlugin(), ON, { ...FILES, [FILE]: 'text' }, async (heft) => {
+      heft.write(FILE, 'other text');
       await expect(heft.run()).rejects.toThrow(`Could not add the source maps to ${FILE}: `);
     }, { production: true });
   });
