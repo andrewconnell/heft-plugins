@@ -190,6 +190,84 @@ describe('DefinePlugin', () => {
     });
   });
 
+  describe('with an env file', () => {
+    const file = 'config/define.env';
+
+    it('counts the lines that are not NAME=value, and shows no part of them', async () => {
+      const text = 'WEBPACK__KEY: https://h/?tok=HIDDENTAIL\nWEBPACK__TOK HIDDENBASE64==\n';
+      const setup = { options: { envFile: file }, env: { 'WEBPACK__A-B': 'x' } };
+      await withProject(
+        '1',
+        setup,
+        async ({ heft, build }) => {
+          await build();
+          expect(heft.lines).toEqual([
+            'No values for the code: no variable starts with "WEBPACK__".',
+            'Skipped, because code cannot use these names: WEBPACK__A-B. Name them in "map".',
+            'Skipped 2 entries of config/define.env that start with "WEBPACK__" and are not NAME=value. Check the file.'
+          ]);
+        },
+        { [file]: text }
+      );
+    });
+
+    it('shows a name from the file only when the environment or an option has it too', async () => {
+      // the last line has no space before its value, so it looks like a name
+      const text = 'WEBPACK__A=1\nWEBPACK__B=2\nWEBPACK__C=3\nWEBPACK__TOKHIDDENBASE64==\n';
+      const setup = {
+        options: { envFile: file, map: { MINE: 'WEBPACK__C' }, required: ['WEBPACK__A'] },
+        env: { WEBPACK__B: 'x' }
+      };
+      await withProject(
+        '[WEBPACK__A, WEBPACK__B, WEBPACK__C, MINE]',
+        setup,
+        async ({ heft, accessor, build, result }) => {
+          let seen = '';
+          accessor.hooks.onAfterConfigure.tap('test', (one) => void (seen = JSON.stringify(one)));
+          await build();
+          expect(result()).toEqual(['1', 'x', '3', '3']);
+          expect(heft.lines).toEqual([
+            'The code gets WEBPACK__A, WEBPACK__B, WEBPACK__C, MINE, 1 more name that only config/define.env has'
+          ]);
+          expect(seen).not.toContain('HIDDEN');
+        },
+        { [file]: text }
+      );
+    });
+
+    it('counts the names when only the file has them', async () => {
+      await withProject(
+        'WEBPACK__A',
+        { options: { envFile: file } },
+        async ({ heft, build, result }) => {
+          await build();
+          expect(result()).toBe('1');
+          expect(heft.lines).toEqual(['The code gets 2 names that only config/define.env has']);
+        },
+        { [file]: 'WEBPACK__A=1\nWEBPACK__B=2\n' }
+      );
+    });
+  });
+
+  it('shows no name that only the file has when two tasks set it', async () => {
+    const setup = { options: { envFile: 'app.env' } };
+    await withProject(
+      '1',
+      setup,
+      async ({ accessor, build }) => {
+        accessor.hooks.onConfigure.tap({ name: 'second', stage: 1 }, (one) => {
+          if (Array.isArray(one)) return;
+          const mine = one.plugins!.at(-1) as object;
+          one.plugins!.push(new (mine.constructor as any)(new Map([['WEBPACK__TOKHIDDENBASE64', 'x']]))); // reason: the class is internal
+        });
+        const error = await build().then(() => undefined, (reason: Error) => reason);
+        expect(error?.message).toContain('both set 1 name that only app.env has. ');
+        expect(error?.message).not.toContain('HIDDEN');
+      },
+      { 'app.env': 'WEBPACK__TOKHIDDENBASE64==' }
+    );
+  });
+
   it('gives values to every config of a list, also without plugins', async () => {
     const list = `module.exports = ['a', 'b'].map((name) => ({ name, mode: 'none', context: __dirname, entry: './src/index.js', output: { path: __dirname + '/dist', filename: name + '.js' } }));\n`;
     await withProject(
@@ -208,7 +286,7 @@ describe('DefinePlugin', () => {
       let seen = '';
       accessor.hooks.onAfterConfigure.tap('test', (one) => void (seen = JSON.stringify(one)));
       await build();
-      expect(seen).toContain('"names":["WEBPACK__API"]');
+      expect(seen).toContain('"plugins":[');
       expect(seen).not.toContain('hidden-value');
     });
   });

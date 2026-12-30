@@ -105,6 +105,14 @@ describe('readValues', () => {
     expect(failure(() => read({ map: { [name]: 'API' } }))).toContain(`names that code cannot use: ${name}. `);
   });
 
+  it('fails when "map" gives the name of a required variable to another one', () => {
+    const file = 'WEBPACK__A=hidden-value\nAPI=hidden-value';
+    const message = failure(() => read({ map: { WEBPACK__A: 'API' }, required: ['WEBPACK__A'] }, file));
+    expect(message).toContain('names that the code would not get: WEBPACK__A. ');
+    expect(message).not.toContain('hidden-value');
+    expect(read({ map: { WEBPACK__A: 'WEBPACK__A' }, required: ['WEBPACK__A'] }, 'WEBPACK__A=1')).toEqual({ WEBPACK__A: '1' });
+  });
+
   it('accepts a required name that code cannot have when it is mapped', () => {
     expect(read({ map: { A: 'WEBPACK__A-B' }, required: ['WEBPACK__A-B'] }, 'WEBPACK__A-B=1')).toEqual({ A: '1' });
     expect(readValues(root, { envFile: 'app.env', map: { A: 'WEBPACK__A-B' } }).unusable).toEqual([]);

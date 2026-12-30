@@ -61,7 +61,7 @@ WEBPACK__API_URL=https://test.example.com npx heft build --clean
 
 In PowerShell, run `$env:WEBPACK__API_URL = 'https://test.example.com'` first, and then the build.
 
-The output has the line `[build:define] The code gets WEBPACK__API_URL`. The plugin's messages have names only, never values.
+The output has the line `[build:define] The code gets WEBPACK__API_URL`. The plugin's messages never have values. They have the names of variables in the environment and in the options. Names that only `envFile` has are counted and not shown, because after a typing mistake such a name can be a part of a value.
 
 ## Options
 
@@ -89,8 +89,9 @@ Choose a `prefix` that only variables for this purpose have. With `A`, the code 
 
 - **The environment wins over `envFile`,** also when the variable in the environment is empty.
 - **`map` wins over `prefix`** when both give the same name.
-- **`required` has the names of variables,** not the names in the code. A name that the code would not get, because it has no prefix and is not in `map`, fails the build.
+- **`required` has the names of variables,** not the names in the code. A name that the code would not get fails the build: one that has no prefix and is not in `map`, or whose name `map` gives to another variable.
 - **A name can be set only once.** SPFx sets `DEBUG`, `DEPRECATED_UNIT_TEST` and `process.env.NODE_ENV`. The build fails if one of your names is one of these, or is set by a `DefinePlugin` or `EnvironmentPlugin` in `config/spfx-customize-webpack.js`. Other names in `process.env` are fine.
+- **Some plugins hide what they set.** A webpack plugin that creates a `DefinePlugin` of its own when webpack starts it, as dotenv plugins do, is not noticed. When both set a name, webpack only warns with `Conflicting values for …`, and the code can get the value of the other plugin, although the output says that it gets the name from this one. Do not set the same names in both.
 
 Webpack replaces the names when it creates the bundle. `window.WEBPACK__API_URL` and `const { API_URL } = process.env` do not work, and neither do unit tests in Jest, which do not use webpack: set the names on `globalThis` there.
 
@@ -104,8 +105,9 @@ WEBPACK__TITLE="Orders #1"
 
 - Put a value with a `#` in quotes. Without them, the value ends there
 - In double quotes, `\n` is a line break. In single quotes it is not
+- A `\"` does not work: it ends the value there, without a message. Put a value that has double quotes in single quotes or backticks: `WEBPACK__TITLE='Say "hello"'`
 - `${OTHER}` is not replaced
-- A line that is not `NAME=value` is ignored. Use `required` to notice a mistake
+- A line that is not `NAME=value` is ignored. The output counts such lines only when they start with the prefix and have a `=` in them. Use `required` to notice a mistake
 - The file must exist and be UTF-8. It can be empty
 
 The plugin reads the file for the code only. Other tasks do not get its variables.
@@ -154,13 +156,16 @@ const label = BUILD_NUMBER ?? 'local';
 An error of this plugin fails the `webpack` task, so it starts with `[build:webpack]`.
 
 - **`The "required" option … not set, or are empty: …`** Set the variables that it names. If one is in `envFile`, check that the environment does not have an empty variable with that name, which wins over the file.
-- **`The "required" option … names that the code would not get: …`** Use the name of the variable and not the name in the code, and add it to `map` if it does not start with the prefix.
+- **`The "required" option … names that the code would not get: …`** Use the name of the variable and not the name in the code, and add it to `map` if it does not start with the prefix. If `map` gives that name to another variable, require the other one, or use another name in `map`.
 - **`The "map" option … names that code cannot use: …`** The name in the code comes first, and the variable second.
 - **`The "envFile" option … does not exist`, `cannot be read` or `is not UTF-8 text`:** Correct the path, or save the file as UTF-8. On a build server that needs no file, create an empty one. In Windows PowerShell 5, `>` writes UTF-16: use `Set-Content -Encoding utf8`.
 - **`heft-define-plugin and another webpack plugin both set …`** Use another name in `map` or another `prefix`, or remove the name from `config/spfx-customize-webpack.js`.
+- **`Conflicting values for …` from webpack:** a plugin that this one cannot see sets the same name, such as a dotenv plugin. Remove the name from one of them.
+- **`The code gets … names that only … has`:** the names that are in `envFile`, and not in the environment or the options. Add one to `required` to see its name.
 - **`No values for the code: no variable starts with …`** The build passes, and the bundle did not change. Check the spelling, and that the variable reaches the build: in Bash or zsh, `export` it.
 - **`Undefined in the code, because the variable in "map" is not set: …`** The build passes. Set the variable, or add it to `required` to make the build fail.
 - **`Skipped, because code cannot use these names: …`** The variable has the prefix, and a character such as `-` in its name. Give it a name in `map`.
+- **`Skipped … of … that … not NAME=value`:** the file has lines that start with the prefix, and have no `=` directly after a name that code can use, such as `WEBPACK__A: b=c` or `WEBPACK__A-B=c`. Correct them.
 - **`Nothing to do: this phase has no webpack task …`** The build passes. Move the task to the phase that runs webpack, which is `build` in SPFx projects.
 - **`ReferenceError: WEBPACK__… is not defined` in the browser:** the variable was not set in that build. Add it to `required`.
 - **`Cannot find name 'WEBPACK__…'` from TypeScript:** declare it, as in [Configure](#configure).

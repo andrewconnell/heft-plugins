@@ -1,7 +1,7 @@
 import type { HeftConfiguration, IHeftTaskPlugin, IHeftTaskSession } from '@rushstack/heft';
 import type { IWebpackPluginAccessor } from '@rushstack/heft-webpack5-plugin';
 import EnvironmentValuesPlugin, { findConflicts } from './EnvironmentValuesPlugin.js';
-import { DEFAULT_PREFIX, readValues, type IDefinePluginOptions } from './values.js';
+import { DEFAULT_PREFIX, listNames, readValues, type IDefinePluginOptions } from './values.js';
 
 export const PLUGIN_NAME: string = 'define-plugin';
 
@@ -16,11 +16,13 @@ export default class DefinePlugin implements IHeftTaskPlugin<IDefinePluginOption
     options: IDefinePluginOptions = {}
   ): void {
     const { hooks, logger } = session;
+    const { prefix = DEFAULT_PREFIX, envFile } = options;
     let hasWebpack = false;
 
     session.requestAccessToPluginByName(WEBPACK_PACKAGE, WEBPACK_PLUGIN, (webpack: IWebpackPluginAccessor) => {
       hasWebpack = true;
       let mine: EnvironmentValuesPlugin | undefined;
+      let hidden = new Set<string>();
 
       // These hooks run inside the webpack task. An error that is thrown
       // here fails that task. Do not use this task's own emitError: Heft
@@ -29,15 +31,16 @@ export default class DefinePlugin implements IHeftTaskPlugin<IDefinePluginOption
       // The variables are read here and not in apply(), so that a task that
       // sets variables can run before webpack.
       webpack.hooks.onConfigure.tapPromise(PLUGIN_NAME, async (config) => {
-        const { values, unusable } = readValues(root, options);
+        const { values, fileOnly, unusable, unusableInFile } = readValues(root, options);
+        hidden = fileOnly;
         const names = [...values.keys()];
         const unset = names.filter((name) => values.get(name) === undefined);
         const set = names.filter((name) => !unset.includes(name));
         const { terminal } = logger;
         terminal.writeLine(
           set.length > 0
-            ? `The code gets ${set.join(', ')}`
-            : `No values for the code: no variable starts with "${options.prefix ?? DEFAULT_PREFIX}"${options.map ? ', and none in "map" is set' : ''}.`
+            ? `The code gets ${listNames(set, fileOnly, envFile)}`
+            : `No values for the code: no variable starts with "${prefix}"${options.map ? ', and none in "map" is set' : ''}.`
         );
         if (unset.length > 0) {
           const list = unset.map((name) => `${name} (${options.map?.[name]})`).join(', ');
@@ -45,6 +48,12 @@ export default class DefinePlugin implements IHeftTaskPlugin<IDefinePluginOption
         }
         if (unusable.length > 0) {
           terminal.writeLine(`Skipped, because code cannot use these names: ${unusable.join(', ')}. Name them in "map".`);
+        }
+        if (unusableInFile > 0) {
+          terminal.writeLine(
+            `Skipped ${unusableInFile} ${unusableInFile === 1 ? 'entry' : 'entries'} of ${envFile} that ` +
+              `${unusableInFile === 1 ? 'starts' : 'start'} with "${prefix}" and ${unusableInFile === 1 ? 'is' : 'are'} not NAME=value. Check the file.`
+          );
         }
 
         mine = undefined;
@@ -60,7 +69,7 @@ export default class DefinePlugin implements IHeftTaskPlugin<IDefinePluginOption
         const conflicts = new Set((Array.isArray(config) ? config : [config]).flatMap((one) => findConflicts(one, added)));
         if (conflicts.size > 0) {
           throw new Error(
-            `heft-define-plugin and another webpack plugin both set ${[...conflicts].join(', ')}. ` +
+            `heft-define-plugin and another webpack plugin both set ${listNames([...conflicts], hidden, envFile)}. ` +
               'Use another name in "map" or another "prefix", or remove the name from the other plugin. SPFx itself sets DEBUG and process.env.NODE_ENV.'
           );
         }

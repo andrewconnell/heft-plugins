@@ -13,8 +13,9 @@
       "expect": {
         "build": "passes",
         "output": [
-          "\\[build:define\\] The code gets WEBPACK__API_URL, WEBPACK__FROM_FILE, APP_LABEL$",
-          "\\[build:define\\] Undefined in the code, .*: process\\.env\\.REGION \\(TEST_REGION\\)$"
+          "\\[build:define\\] The code gets WEBPACK__API_URL, APP_LABEL, 1 more name that only config/define\\.env has$",
+          "\\[build:define\\] Undefined in the code, .*: process\\.env\\.REGION \\(TEST_REGION\\)$",
+          "\\[build:define\\] Skipped 2 entries of config/define\\.env that start with \"WEBPACK__\" and are not NAME=value\\. Check the file\\.$"
         ],
         "noOutput": [
           "env\\.example",
@@ -22,7 +23,9 @@
           "from the file",
           "quoted",
           "file-label",
-          "not-given-value"
+          "not-given-value",
+          "HIDDEN",
+          "/\\?tok"
         ],
         "contents": {
           "dist/hello-world-web-part.js": [
@@ -58,7 +61,8 @@
       "expect": {
         "build": "passes",
         "output": [
-          "\\[build:define\\] The code gets WEBPACK__API_URL, WEBPACK__FROM_FILE, APP_LABEL, process\\.env\\.REGION$"
+          "\\[build:define\\] The code gets WEBPACK__API_URL, APP_LABEL, process\\.env\\.REGION, 1 more name that only config/define\\.env has$",
+          "\\[build:define\\] Skipped 2 entries of config/define\\.env that start with \"WEBPACK__\" and are not NAME=value\\. Check the file\\.$"
         ],
         "noOutput": [
           "env\\.example",
@@ -66,7 +70,9 @@
           "from the file",
           "quoted",
           "file-label",
-          "not-given-value"
+          "not-given-value",
+          "HIDDEN",
+          "/\\?tok"
         ],
         "contents": {
           "dist/hello-world-web-part.js": [
@@ -114,7 +120,9 @@
           "from the file",
           "quoted",
           "file-label",
-          "not-given-value"
+          "not-given-value",
+          "HIDDEN",
+          "/\\?tok"
         ]
       }
     },
@@ -141,7 +149,9 @@
           "quoted",
           "file-label",
           "not-given-value",
-          "their-value"
+          "their-value",
+          "HIDDEN",
+          "/\\?tok"
         ]
       }
     },

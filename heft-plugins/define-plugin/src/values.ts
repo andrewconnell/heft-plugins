@@ -13,8 +13,16 @@ export interface IDefinePluginOptions {
 export interface IValues {
   /** The names that the code can use. `undefined` is a mapped variable that is not set. */
   values: Map<string, string | undefined>;
-  /** Variables with the prefix, whose names code cannot have. */
+  /**
+   * Names in `values` that only the env file has. Never print them: Node.js
+   * takes everything before the first "=" of a line for the name, so after
+   * a typing mistake such a name can be a part of a value.
+   */
+  fileOnly: Set<string>;
+  /** Variables of the environment with the prefix, whose names code cannot have. */
   unusable: string[];
+  /** How many such names only the env file has. */
+  unusableInFile: number;
 }
 
 export const DEFAULT_PREFIX: string = 'WEBPACK__';
@@ -43,6 +51,14 @@ function readEnvFile(root: string, envFile: string): NodeJS.Dict<string> {
   return parseEnv(text);
 }
 
+/** Lists names for a message, and only counts the ones that must not be printed. */
+export function listNames(names: string[], fileOnly: Set<string>, envFile: string | undefined): string {
+  const list = names.filter((name) => !fileOnly.has(name));
+  const count = names.length - list.length;
+  if (count > 0) list.push(`${count}${list.length > 0 ? ' more' : ''} ${count === 1 ? 'name' : 'names'} that only ${envFile} has`);
+  return list.join(', ');
+}
+
 /** Reads the variables that the options ask for. */
 export function readValues(root: string, options: IDefinePluginOptions): IValues {
   const { prefix = DEFAULT_PREFIX, map = {}, envFile, required = [] } = options;
@@ -60,11 +76,14 @@ export function readValues(root: string, options: IDefinePluginOptions): IValues
     Object.hasOwn(process.env, name) ? process.env[name] : Object.hasOwn(file, name) ? file[name] : undefined;
 
   const mapped = new Set(Object.values(map));
-  const unreachable = required.filter((name) => !mapped.has(name) && !(name.startsWith(prefix) && IDENTIFIER.test(name)));
+  // A name in "map" that has another variable hides the one with the prefix.
+  const isGivenByPrefix = (name: string): boolean =>
+    name.startsWith(prefix) && IDENTIFIER.test(name) && !Object.hasOwn(map, name);
+  const unreachable = required.filter((name) => !mapped.has(name) && !isGivenByPrefix(name));
   if (unreachable.length > 0) {
     throw new Error(
       `The "required" option of heft-define-plugin has names that the code would not get: ${unreachable.join(', ')}. ` +
-        `A required variable is one of the variables in "map", or starts with "${prefix}" and has only letters, digits, _ and $.`
+        `A required variable is one of the variables in "map", or starts with "${prefix}" has only letters, digits, _ and $, and is not a name that "map" gives to another variable.`
     );
   }
   const missing = required.filter((name) => !read(name));
@@ -83,5 +102,15 @@ export function readValues(root: string, options: IDefinePluginOptions): IValues
   const values: IValues['values'] = new Map();
   for (const name of prefixed) if (IDENTIFIER.test(name)) values.set(name, read(name));
   for (const [name, variable] of Object.entries(map)) values.set(name, read(variable));
-  return { values, unusable: prefixed.filter((name) => !IDENTIFIER.test(name) && !mapped.has(name)) };
+
+  // The environment and the options have real names. The file may not.
+  const isKnown = (name: string): boolean =>
+    Object.hasOwn(process.env, name) || Object.hasOwn(map, name) || mapped.has(name) || required.includes(name);
+  const unusable = prefixed.filter((name) => !IDENTIFIER.test(name) && !mapped.has(name));
+  return {
+    values,
+    fileOnly: new Set([...values.keys()].filter((name) => !isKnown(name))),
+    unusable: unusable.filter(isKnown),
+    unusableInFile: unusable.filter((name) => !isKnown(name)).length
+  };
 }

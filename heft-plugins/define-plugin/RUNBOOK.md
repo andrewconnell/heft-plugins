@@ -16,7 +16,7 @@ It ends with a working build and an open pull request. It adds one file with Typ
 1. `node --version` fits `engines` in `package.json`, and is 22.22.2 or later, or 24.15.0 or later.
 1. `npx heft build --clean` passes before you change anything. If it fails, stop and report the error.
 1. `config/heft.json`: note whether it exists, and whether it already has a task that uses this package. If it does, check its options and go to step 5.
-1. `config/spfx-customize-webpack.js` and `config/webpack-patch.json`: note the names that a `DefinePlugin` or `EnvironmentPlugin` already sets there. This plugin fails the build when a name is set twice.
+1. `config/spfx-customize-webpack.js` and `config/webpack-patch.json`: note the names that a `DefinePlugin` or `EnvironmentPlugin` already sets there. This plugin fails the build when a name is set twice. Look for dotenv plugins too, such as `dotenv-webpack`, and any other plugin that puts variables in the bundle, also in `config/heft.json`. This plugin cannot see what they set, and the code can get their value. Note their names from their own settings and files, and never the values.
 1. List the names of variables that start with `WEBPACK__` in your environment, and never their values: `node -p "Object.keys(process.env).filter((name) => name.startsWith('WEBPACK__'))"`. The code gets all of them.
 
 ## Ask the person first
@@ -24,7 +24,7 @@ It ends with a working build and an open pull request. It adds one file with Typ
 - Which variables does the code need, and is it certain that none is a secret? There is no default. Suggest names such as `WEBPACK__API_URL`, which need no options
 - Must the build fail when one of them is not set? Suggest yes, with `required`. Then every build needs them, also the one on the build server
 - Is a file with values for development wanted? Suggest `config/define.env` with `envFile`, committed. The build fails when the file does not exist, so do not ignore it in Git
-- If a name is already set in `config/spfx-customize-webpack.js`: remove it there, or use another name? Suggest to remove it there
+- If a name is already set by another plugin: remove it there, or use another name? Suggest to remove it there
 
 ## Steps
 
@@ -84,7 +84,7 @@ It ends with a working build and an open pull request. It adds one file with Typ
    npx heft build --clean
    ```
 
-   Check: the build passes, and the output has `[build:define] The code gets` with every name that the person asked for, and no others. If there are others, tell the person which names, because their values are in the bundle.
+   Check: the build passes, and the output has `[build:define] The code gets` with every name that the person asked for that is in the environment or in an option. Names that only the env file has are counted and not shown: the count must be the number of the other lines in that file that start with the prefix. If there are other names, tell the person which ones, because the code can use them. There is no `Skipped` line, and no `Conflicting values` warning.
 
    If the build fails with a message that has `heft-define-plugin` in it, the message names the option to correct. "Troubleshooting" in `README.md` has each message.
 
