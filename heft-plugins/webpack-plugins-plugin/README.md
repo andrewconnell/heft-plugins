@@ -1,0 +1,165 @@
+# @andrewconnell/heft-webpack-plugins-plugin
+
+Adds installed webpack plugins to a SharePoint Framework build from JSON options.
+
+[Documentation](https://heftplugins.andrewconnell.com/plugins/webpack-plugins/) · [Runbook for AI agents](https://heftplugins.andrewconnell.com/plugins/webpack-plugins/llms.txt) · [All plugins](https://heftplugins.andrewconnell.com/)
+
+SharePoint Framework (SPFx) projects have no `webpack.config.js`, so there is no list to add a webpack plugin to. With this plugin you list webpack plugins and their options in `config/heft.json`, without a patch file or code. It works with webpack's own plugins and with the ones that you install from npm. It collects no data. The webpack plugins that you list can, so check what they do.
+
+## Install
+
+The project must build with Heft, as new projects do from SPFx 1.22 on. A project that builds with gulp cannot use this plugin.
+
+```bash
+npm install --save-dev @andrewconnell/heft-webpack-plugins-plugin
+```
+
+## Configure
+
+Add the task to `config/heft.json`. A new SPFx project does not have this file, so create it. This example adds a comment to each bundle, with a plugin that is part of webpack:
+
+```json
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+  "phasesByName": {
+    "build": {
+      "tasksByName": {
+        "webpack-plugins": {
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-webpack-plugins-plugin",
+            "options": {
+              "plugins": [
+                {
+                  "package": "webpack",
+                  "export": "BannerPlugin",
+                  "options": { "banner": "Built with Heft" }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+If the file exists, add only the `webpack-plugins` task to `phasesByName.build.tasksByName`.
+
+Then run `npx heft build --clean`. The output has the line `[build:webpack-plugins] Added 1 webpack plugin: webpack BannerPlugin`.
+
+## Options
+
+Options go in `options`, next to `pluginPackage`.
+
+| Option | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `plugins` | `object[]` | `[]` | The webpack plugins to add, in this order, after the ones that the build has. Without any, the plugin logs a line and the build passes |
+| `plugins[].package` | `string` | required | Name of an installed npm package, such as `copy-webpack-plugin` or `webpack` |
+| `plugins[].export` | `string` | see below | Name of the plugin's export |
+| `plugins[].options` | any JSON value | none | What the plugin's constructor gets as its first argument. Without it, the constructor gets no argument |
+
+An option with the wrong name or type fails the build. So does a plugin that cannot be found, loaded or created. The message names its place in the list, starting at `plugins[0]`.
+
+### Which export it uses
+
+Without `export`, it uses the package's default export. If that is not a webpack plugin, it uses the only webpack plugin among the other exports. If there are several, the build fails and lists them.
+
+To translate an example from a plugin's documentation:
+
+| In JavaScript | `package` | `export` |
+| --- | --- | --- |
+| `const CopyPlugin = require('copy-webpack-plugin')` | `copy-webpack-plugin` | not needed |
+| `import ESLintPlugin from 'eslint-webpack-plugin'` | `eslint-webpack-plugin` | not needed |
+| `const { BundleAnalyzerPlugin } = require('webpack-bundle-analyzer')` | `webpack-bundle-analyzer` | not needed, because it is the only one |
+| `new webpack.BannerPlugin(…)` | `webpack` | `BannerPlugin` |
+| `new webpack.optimize.LimitChunkCountPlugin(…)` | `webpack/lib/optimize/LimitChunkCountPlugin` | not needed |
+
+CommonJS and ESM packages both work.
+
+### Plugins that are part of webpack
+
+`"package": "webpack"` works, and you do not need to install webpack. It is the webpack that runs the build, which SPFx brings. Set `export`, because webpack has many plugins. A plugin in a group, such as `webpack.optimize`, needs its file, as in the table above.
+
+Do not install another version of webpack for this.
+
+### Limits
+
+- **Only JSON:** a setting that needs a function, a regular expression or an environment variable cannot be written here. Use `config/spfx-customize-webpack.js` for that plugin
+- **One argument:** a plugin with more than one argument, such as `NormalModuleReplacementPlugin`, cannot be used
+- **Only what `new` can create:** a class, or a function that returns a plugin. An arrow function that returns one does not work
+- **Packages only:** a path to a file in the project, such as `./my-plugin.js`, is not accepted
+
+### When it runs
+
+The plugins are added in development, production and watch builds. Webpack gets its config once, so `heft start` and `heft build-watch` create the plugins once. Start them again after you change `config/heft.json` or update a package.
+
+If a project has more than one webpack config, each config gets its own instance of every plugin.
+
+The project's `config/webpack-patch.json` and `config/spfx-customize-webpack.js` run later, so they can still change or remove what this plugin added.
+
+### Private values
+
+The plugin never logs `options`. If a plugin's constructor fails, the values in `options` are replaced with `[hidden]` in the message. That cannot find a value that the constructor changed first, and it does not cover what a webpack plugin logs or writes itself.
+
+`config/heft.json` is usually in Git, so do not put secrets in it.
+
+## Examples
+
+Copy files to `dist`, and write a report of the bundle's size. Install both packages first:
+
+```bash
+npm install --save-dev copy-webpack-plugin webpack-bundle-analyzer
+```
+
+In `config/heft.json`:
+
+```json
+"options": {
+  "plugins": [
+    {
+      "package": "copy-webpack-plugin",
+      "options": { "patterns": [{ "from": "assets", "to": "assets" }] }
+    },
+    {
+      "package": "webpack-bundle-analyzer",
+      "options": { "analyzerMode": "static", "openAnalyzer": false, "reportFilename": "../temp/bundle-report.html" }
+    }
+  ]
+}
+```
+
+Use the same plugin twice, with other options:
+
+```json
+"options": {
+  "plugins": [
+    { "package": "webpack", "export": "BannerPlugin", "options": { "banner": "First line" } },
+    { "package": "webpack", "export": "BannerPlugin", "options": { "banner": "Last line", "footer": true } }
+  ]
+}
+```
+
+## Troubleshooting
+
+The first messages start with `Could not add "plugins[0]" (…) in config/heft.json`. They fail the `webpack` task, so the line starts with `[build:webpack]`.
+
+- **`it cannot be found in this project`** Install the package that the message names, or correct `package`.
+- **`the webpack of this build does not have it`** Correct the path after `webpack/`. The files are in `node_modules/webpack/lib`.
+- **`Heft cannot find the webpack of this build`** Neither the project nor SPFx's rig has webpack. Check that the packages are installed. If they are, install the version of webpack that your version of SPFx uses.
+- **`it is installed, but Node.js cannot find what to load`** The package does not offer the file in `package`. Use the package's name without a path.
+- **`it is installed, but cannot be loaded`** The message ends with the reason. `Cannot find module 'webpack'` is common with pnpm, which does not let a package use one that it did not declare. Install the version of webpack that the build prints in `Using Webpack version …`.
+- **`it is not clear which export to use`** Set `export` to one of the names in the message.
+- **`it has no export "…"`**, **`its export "…" is not a class`** or **`it has no webpack plugin`** Correct `export` or `package`. The message lists what the package has.
+- **`what it creates has no "apply" method`** The export is a class, and not a webpack plugin. Set `export`.
+- **`its constructor failed`** The webpack plugin refused `options`. The message ends with its reason.
+- **`must match pattern`** `package` is a path. Only packages are accepted.
+- **An error that does not name an entry** comes from webpack or from a webpack plugin that was added. Remove the entries one at a time to find which.
+- **`Nothing to add. List webpack plugins …`** The build passes. Set the `plugins` option.
+- **`Nothing to add to: this phase has no webpack task …`** The build passes. Move the task to the phase that runs webpack, which is `build` in SPFx projects.
+
+## Supported versions
+
+- SPFx 1.22 to 1.24
+- Node.js 22.22.2 or later, and 24.15.0 or later. SPFx 1.22 supports Node.js 22 only

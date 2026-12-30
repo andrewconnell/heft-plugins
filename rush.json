@@ -57,6 +57,11 @@
       "packageName": "@andrewconnell/heft-bundle-analyzer-plugin",
       "projectFolder": "heft-plugins/bundle-analyzer-plugin",
       "reviewCategory": "plugins"
+    },
+    {
+      "packageName": "@andrewconnell/heft-webpack-plugins-plugin",
+      "projectFolder": "heft-plugins/webpack-plugins-plugin",
+      "reviewCategory": "plugins"
     }
   ]
 }
