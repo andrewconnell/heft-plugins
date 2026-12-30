@@ -36,7 +36,7 @@ A test project needs at least one case that passes and one that fails. Every cas
 | `expect.files`, `expect.noFiles` | no | Files that must, or must not, exist after the build |
 | `expect.contents`, `expect.noContents` | no | For each file, regular expressions that its text must, or must not, match: `{ "temp/a.json": ["\"mode\""] }` |
 
-A test project that needs more packages than the tested one lists them in `install`, next to `cases`, for each SPFx version: `{ "1.22": ["@testing-library/react@12.1.5"], "1.24": ["@testing-library/react@16.3.3"] }`. Use exact versions.
+A test project that needs more packages than the tested one lists them in `install`, next to `cases`, for each SPFx version: `{ "1.22": ["@testing-library/react@12.1.5"], "1.24": ["@testing-library/react@16.3.3"] }`. Use exact versions, and list every SPFx version in `_base`.
 
 Each case must prove that the plugin did its job:
 

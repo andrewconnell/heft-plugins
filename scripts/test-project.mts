@@ -48,7 +48,12 @@ function isTextList(value: unknown): boolean {
 
 /** Reads and checks `cases.json` in a plugin's test project. */
 export function readCases(dir: string): TestCase[] {
-  const { cases } = JSON.parse(readFileSync(join(dir, 'cases.json'), 'utf8')) as { cases: TestCase[] };
+  const { cases, install, ...unknown } = JSON.parse(readFileSync(join(dir, 'cases.json'), 'utf8')) as {
+    cases: TestCase[];
+    install?: unknown;
+  };
+  const [field] = Object.keys(unknown);
+  if (field !== undefined) throw new Error(`cases.json has an unknown field: ${field}`);
   for (const file of INSTALLED) {
     // The project is installed by then, so npm would never read it.
     if (existsSync(join(dir, 'project', file))) throw new Error(`project/${file} is not supported. Put it in one case's folder`);
@@ -149,6 +154,15 @@ export function checkResult(
   return problems;
 }
 
+/** The SPFx versions that have a base project, such as 1.24. */
+export function spfxVersions(root: string): string[] {
+  const folder = join(root, 'test-projects/_base');
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder)
+    .filter((name) => name.startsWith('spfx-'))
+    .map((name) => name.slice('spfx-'.length));
+}
+
 /** Returns a message when a package has no usable test project. */
 export function checkTestProject(root: string, folder: string): string[] {
   const path = `test-projects/${basename(folder)}/cases.json`;
@@ -156,7 +170,7 @@ export function checkTestProject(root: string, folder: string): string[] {
   try {
     const dir = join(root, 'test-projects', basename(folder));
     readCases(dir);
-    readInstall(dir, NEWEST);
+    for (const spfx of spfxVersions(root)) readInstall(dir, spfx);
     return [];
   } catch (error) {
     return [`${path}: ${(error as Error).message}`];
