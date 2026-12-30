@@ -5,6 +5,13 @@ export const SITE = {
   description:
     "Free, open source Heft plugins for SharePoint Framework (SPFx) projects. Install one, add a few lines to heft.json, and keep Microsoft's build as it is. No patch files.",
   repoUrl: "https://github.com/andrewconnell/heft-plugins",
+  /** What link previews show, for every page. Its source is social/card.html. */
+  socialImage: {
+    path: "/social.png",
+    width: 1200,
+    height: 630,
+    alt: "Heft Plugins for SPFx: a horse's head, drawn as a power plug, plugs into one step of a build",
+  },
   author: { name: "Andrew Connell", url: "https://www.andrewconnell.com/" },
 } as const;
 

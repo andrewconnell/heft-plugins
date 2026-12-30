@@ -70,7 +70,12 @@ function renderHead(page: Page): string {
           `<meta property="og:url" content="${e(url)}" />`,
           `<meta property="og:title" content="${e(title)}" />`,
           `<meta property="og:description" content="${e(description)}" />`,
-          `<meta name="twitter:card" content="summary" />`,
+          `<meta property="og:image" content="${e(new URL(SITE.socialImage.path, SITE.url).href)}" />`,
+          `<meta property="og:image:type" content="image/png" />`,
+          `<meta property="og:image:width" content="${SITE.socialImage.width}" />`,
+          `<meta property="og:image:height" content="${SITE.socialImage.height}" />`,
+          `<meta property="og:image:alt" content="${e(SITE.socialImage.alt)}" />`,
+          `<meta name="twitter:card" content="summary_large_image" />`,
         ]
       : [`<meta name="robots" content="noindex" />`]),
     ...(page.analytics ? renderAnalytics(page.analytics) : []),
