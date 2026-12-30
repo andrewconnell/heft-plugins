@@ -4,6 +4,7 @@ import { parseJson } from './resolver';
 
 interface Config {
   extends: string;
+  globals: Record<string, unknown>;
   resolver: string;
   transform: Record<string, string>;
   transformIgnorePatterns: string[];
@@ -35,6 +36,10 @@ describe('the config', () => {
     expect(files(react)).toEqual(['reactSetup.js']);
     expect(existsSync(join(__dirname, 'reactSetup.js'))).toBe(true);
     expect(react.extends).toBe('./base.json');
+  });
+
+  it('sets the constants that webpack sets in a build', () => {
+    expect(base.globals).toEqual({ DEBUG: false, DEPRECATED_UNIT_TEST: true });
   });
 
   it('does not need Testing Library without react.json', () => {

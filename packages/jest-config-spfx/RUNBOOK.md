@@ -13,7 +13,7 @@ It ends with a working build and an open pull request. It does not merge, deploy
 1. `package.json` lists `@microsoft/spfx-web-build-rig`. If it does not, stop: the project does not build with Heft, and this package does not work with gulp.
 1. `node --version` fits `engines` in `package.json`, and is 22.22.2 or later, or 24.15.0 or later.
 1. `npx heft test --clean` passes before you change anything. If it fails only with `Cannot find module '@msinternal/…'`, go on: this package fixes that. If it fails with something else, stop and report the error.
-1. `config/jest.config.json`: note whether it exists, and what is in it. If it already extends this package, go to step 4.
+1. `config/jest.config.json`: note whether it exists, and what is in it. If it already extends this package, go to step 4 of Steps.
 1. `package.json`: note the version of `react`, if it is there, and whether `jest`, `ts-jest` or `jest-environment-jsdom` is listed.
 
 ## Ask the person first
@@ -33,7 +33,9 @@ It ends with a working build and an open pull request. It does not merge, deploy
 
    With Testing Library and React 18, also `npm install --save-dev @testing-library/react@16 @testing-library/dom@10 @testing-library/jest-dom`. With React 17, `npm install --save-dev @testing-library/react@12 @testing-library/jest-dom`.
 
-   Check: `package.json` lists them in `devDependencies`. npm may also sort the other packages in the file, which is harmless.
+   The test in step 4 also imports `@microsoft/sp-page-context`. If `package.json` does not list it, add it with the exact version of `@microsoft/sp-webpart-base` in `package.json`, for example `npm install --save-dev --save-exact @microsoft/sp-page-context@1.24.2`.
+
+   Check: `package.json` lists them in `devDependencies`, and `@microsoft/sp-page-context` has the same version as `@microsoft/sp-webpart-base`. npm may also sort the other packages in the file, which is harmless.
 
 1. Set `extends` in `config/jest.config.json`. If the file exists, change only that and keep everything else. If it does not, create it:
 
@@ -47,7 +49,7 @@ It ends with a working build and an open pull request. It does not merge, deploy
 
    Check: the file is valid JSON, and every other setting that was there before is still there.
 
-1. Add a test of one web part, if the project has a web part without a test. Copy `startWebPart.ts` from "Render a web part" in `README.md` to `src/test/startWebPart.ts`, unless it is there. Next to the web part, create `<name>.test.ts`, or `.test.tsx` with React, as in the example below it. Replace the name of the web part, its properties, and the text that it must show. If the web part reads more from `this.context.pageContext` than the user's name, add that in `startWebPart.ts`.
+1. Add a test of one web part, if the project has a web part without a test. Copy `startWebPart.ts` from "Render a web part" in `README.md` to `src/test/startWebPart.ts`, unless it is there. It needs `@microsoft/sp-page-context` in `package.json`, from step 2. Next to the web part, create `<name>.test.ts`, or `.test.tsx` with React, as in the example below it. Replace the name of the web part, its properties, and the text that it must show. If the web part reads more from `this.context.pageContext` than the user's name, add that in `startWebPart.ts`.
 
    Check: the test looks for something that this web part really renders. Read its `render` method, and do not guess.
 

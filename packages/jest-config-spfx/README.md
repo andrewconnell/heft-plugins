@@ -65,8 +65,10 @@ Your settings are combined with these:
 | --- | --- |
 | `moduleNameMapper`, `transform` | Yours come first. The same key replaces the one in this package |
 | `globals` | Merged |
-| `setupFilesAfterEnv`, `coverageReporters` | Added |
-| `collectCoverageFrom`, `testMatch`, `transformIgnorePatterns` | Replaced. The paths are in `lib-commonjs`, not in `src` |
+| `setupFiles`, `setupFilesAfterEnv`, `coverageReporters` | Added |
+| `collectCoverageFrom`, `roots`, `testMatch`, `transformIgnorePatterns` | Replaced. The paths are in `lib-commonjs`, not in `src` |
+| `resolver` | Replaced. The one in this package finds the localized strings, so a project with its own loses them |
+| `testEnvironmentOptions` | Replaced as a whole. To set `url`, also repeat `"customExportConditions": ["require", "node", "umd"]` from SPFx's config |
 
 ### What is mocked
 
@@ -109,7 +111,13 @@ For all tests, map the package to a file of your own, in `src/test/telemetryMock
 
 ### Render a web part
 
-Microsoft's packages include a context for tests. Put this in `src/test/startWebPart.ts`:
+Microsoft's packages include a context for tests. The code below also imports `@microsoft/sp-page-context`, which a new project does not list in `package.json`. Add it with the exact version of your other SPFx packages:
+
+```bash
+npm install --save-dev --save-exact @microsoft/sp-page-context@1.24.2
+```
+
+Without it, the build works with npm only by chance, and fails with pnpm. Put this in `src/test/startWebPart.ts`:
 
 ```ts
 import { PageContext } from '@microsoft/sp-page-context';
@@ -134,7 +142,7 @@ export async function startWebPart<TProperties extends {}>(
 }
 ```
 
-`test-api` is not documented by Microsoft, so an SPFx update can change it. It is in 1.22 and 1.24.
+`test-api` is not documented by Microsoft, so an SPFx update can change it. It is in 1.22 and 1.24. In 1.22, its `statusRenderer` is empty, so a web part that calls `displayLoadingIndicator`, `clearLoadingIndicator` or `renderError` on it fails in a test.
 
 Test a web part without a framework:
 
@@ -170,6 +178,54 @@ it('shows its description', async () => {
 
 The first import gives TypeScript the types of matchers such as `toBeVisible`. The config loads the matchers.
 
+### Mock a request to SharePoint
+
+A test has no `Request`, so the `get` of `SPHttpClient` and `HttpClient` throws `Request is not defined`, also when the test sets `window.fetch`. Mock the client:
+
+```ts
+import { SPHttpClient, type SPHttpClientResponse } from '@microsoft/sp-http';
+import { startWebPart } from '../../test/startWebPart';
+import ListWebPart from './ListWebPart';
+
+it('shows the lists', async () => {
+  const response = { ok: true, json: async () => ({ value: [{ Title: 'Tasks' }] }) };
+  const get = jest.spyOn(SPHttpClient.prototype, 'get').mockResolvedValue(response as SPHttpClientResponse);
+
+  const webPart = new ListWebPart();
+  const element = await startWebPart(webPart, {});
+  webPart.render();
+
+  expect(get).toHaveBeenCalledTimes(1);
+  expect(element.textContent).toContain('Tasks');
+});
+```
+
+This mocks the client before `onInit` runs. When the web part sends its request later, `jest.spyOn(webPart.context.spHttpClient, 'get')` after `startWebPart` works too.
+
+### Mock PnPjs
+
+PnPjs has only ES modules, which this Jest cannot load. Mock each of its imports with a function that returns what the test needs, also the ones without a name:
+
+```ts
+jest.mock('@pnp/sp', () => ({ spfi: jest.fn(), SPFx: jest.fn() }));
+jest.mock('@pnp/sp/webs', () => ({}));
+jest.mock('@pnp/sp/lists', () => ({}));
+jest.mock('@pnp/sp/items', () => ({}));
+
+import type { BaseComponentContext } from '@microsoft/sp-component-base';
+import { spfi } from '@pnp/sp';
+import { getTitles } from './tasks';
+
+it('returns the titles', async () => {
+  const items = jest.fn().mockResolvedValue([{ Title: 'Write tests' }]);
+  const web = { lists: { getByTitle: () => ({ items }) } };
+  (spfi as jest.Mock).mockReturnValue({ using: () => ({ web }) });
+  expect(await getTitles({} as BaseComponentContext)).toEqual(['Write tests']);
+});
+```
+
+Here, `getTitles` in `tasks.ts` calls `spfi().using(SPFx(context)).web.lists.getByTitle('Tasks').items()`.
+
 ### Test a component
 
 ```tsx
@@ -189,10 +245,13 @@ it('greets', () => {
 - **`"…" is in a Microsoft package that is not on npm`.** The code under test uses a part of SPFx that cannot run outside SharePoint. Mock the SPFx module that calls it, which is in the stack trace. See [Replace a mock](#replace-a-mock).
 - **`No strings for "…"`.** `localizedResources` in `config/config.json` points to a file that does not exist. The path starts with `lib/`, and the file must be in a folder named `loc`.
 - **`needs Testing Library`.** Install it, or extend `@andrewconnell/jest-config-spfx` without `/lib/react.json`.
-- **`Cannot use import statement outside a module`.** A package has only ES modules, as PnPjs does. Mock it with `jest.mock` and a function that returns what the test needs.
+- **`Unexpected token 'export'`, or `Cannot use import statement outside a module`.** A package has only ES modules, such as `@pnp/sp`, `@pnp/spfx-controls-react` and `@pnp/spfx-property-controls`. Mock it as in [Mock PnPjs](#mock-pnpjs).
+- **`Request is not defined`.** See [Mock a request to SharePoint](#mock-a-request-to-sharepoint).
+- **`Cannot read properties of undefined (reading 'loadCss')`, or `'loadScript'`.** `SPComponentLoader` needs a SharePoint page. Mock it with `jest.spyOn`.
+- **`TS2307: Cannot find module '@microsoft/sp-page-context'`.** Add the package, as in [Render a web part](#render-a-web-part).
 - **`Cannot find module "@andrewconnell/jest-config-spfx/react"`.** Write `/lib/react.json`. Heft does not read the `exports` of a package.
 - **A test that you deleted still runs,** in SPFx 1.22. Delete `lib-commonjs`: `--clean` does not empty it there.
-- **`Cannot find module '…/@jest/core/build/watch.js'` in `heft test-watch`,** in SPFx 1.24.2. That is a bug in the Heft Jest plugin that SPFx brings, and it is there without this package. Use `heft test`. In SPFx 1.22, `test-watch` works, and runs a test again when its code or its strings change.
+- **`Cannot find module '…/@jest/core/build/watch.js'` in `heft test-watch`,** in SPFx 1.24.2. That is a bug in the Heft Jest plugin that SPFx brings, and it is there without this package. Use `heft test`. In SPFx 1.22, `test-watch` works, and runs every test again after a change to the code or the strings.
 - **`coverage threshold … not met`, and the build passes.** Heft fails a build for failing tests only. Jest prints the message when you set `coverageThreshold`.
 
 ## Supported versions
