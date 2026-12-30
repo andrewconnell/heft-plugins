@@ -5,6 +5,9 @@
   "moduleNameMapper": {
     "^(\\.{1,2}/.*)\\.js$": "$1"
   },
+  "setupFiles": [
+    "<rootDir>/src/noRealCli.spec.util.ts"
+  ],
   "testMatch": [
     "<rootDir>/src/**/*.spec.ts"
   ],

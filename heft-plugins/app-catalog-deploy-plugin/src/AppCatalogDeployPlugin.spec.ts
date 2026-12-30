@@ -1,4 +1,5 @@
-import { utimesSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { readdirSync, utimesSync } from 'node:fs';
 import * as path from 'node:path';
 import AppCatalogDeployPlugin, { type IAppCatalogDeployPluginOptions } from './AppCatalogDeployPlugin.js';
 import { withFakeHeft, type IFakeHeft, type IFakeHeftSetup } from './fakeHeft.spec.util.js';
@@ -70,7 +71,9 @@ describe('without --deploy', () => {
     it(`asks for no token and makes no connection in a ${production ? 'production' : 'development'} build`, async () => {
       await run({ heft: { production } }, ({ error, lines, sharePoint }) => {
         expect(error).toBe('');
-        expect(lines).toEqual([`Nothing deployed. Add --deploy to deploy to the tenant app catalog at ${HOST}/sites/appcatalog`]);
+        expect(lines).toEqual([
+          `Nothing deployed. To deploy to the tenant app catalog at ${HOST}/sites/appcatalog, run: npm run build -- --deploy`
+        ]);
         expect(sharePoint.commands()).toEqual([]);
         expect(sharePoint.requests).toEqual([]);
       });
@@ -78,9 +81,12 @@ describe('without --deploy', () => {
   }
 
   it('names the option to set when there are none, and passes', async () => {
-    await withFakeHeft(new AppCatalogDeployPlugin(), undefined, {}, async (heft) => {
-      await heft.run();
-      expect(heft.lines).toEqual([expect.stringContaining('"siteUrl"')]);
+    await withFakeSharePoint({}, async ({ commands, requests }) => {
+      await withFakeHeft(new AppCatalogDeployPlugin(), undefined, {}, async (heft) => {
+        await heft.run();
+        expect(heft.lines).toEqual([expect.stringContaining('"siteUrl"')]);
+      });
+      expect([...commands(), ...requests]).toEqual([]);
     });
   });
 
@@ -91,7 +97,10 @@ describe('without --deploy', () => {
       await heft.run();
       expect(heft.lines).toEqual([]);
     };
-    await withFakeHeft(new AppCatalogDeployPlugin(), TENANT, {}, rounds, { watch: true });
+    await withFakeSharePoint({}, async ({ commands, requests }) => {
+      await withFakeHeft(new AppCatalogDeployPlugin(), TENANT, {}, rounds, { watch: true });
+      expect([...commands(), ...requests]).toEqual([]);
+    });
   });
 });
 
@@ -107,7 +116,8 @@ describe('--deploy', () => {
       expect(paths(sharePoint)).toEqual([
         'GET /_api/SP_TenantSettings_Current',
         `POST ${TENANT_API}/Add(overwrite=true, url='my-app.sppkg')`,
-        `POST ${TENANT_API}/AvailableApps/GetById('${APP_ID}')/Deploy`
+        `POST ${TENANT_API}/AvailableApps/GetById('${APP_ID}')/Deploy`,
+        `GET ${TENANT_API}/AvailableApps/GetById('${APP_ID}')`
       ]);
       const [, upload, deploy] = sharePoint.requests;
       expect(upload.body.toString()).toBe('the package');
@@ -121,11 +131,13 @@ describe('--deploy', () => {
     await run({ options: { ...SITE, skipFeatureDeployment: true } }, ({ error, sharePoint }) => {
       expect(error).toBe('');
       expect(paths(sharePoint)).toEqual([
+        'GET /_api/SP_TenantSettings_Current',
         "GET /sites/marketing/_api/web/GetFolderByServerRelativePath(DecodedUrl='AppCatalog')?$select=Exists",
         `POST ${SITE_API}/Add(overwrite=true, url='my-app.sppkg')`,
-        `POST ${SITE_API}/AvailableApps/GetById('${APP_ID}')/Deploy`
+        `POST ${SITE_API}/AvailableApps/GetById('${APP_ID}')/Deploy`,
+        `GET ${SITE_API}/AvailableApps/GetById('${APP_ID}')`
       ]);
-      expect(JSON.parse(sharePoint.requests[2].body.toString())).toEqual({ skipFeatureDeployment: true });
+      expect(JSON.parse(sharePoint.requests[3].body.toString())).toEqual({ skipFeatureDeployment: true });
     });
   });
 
@@ -155,7 +167,7 @@ describe('--deploy', () => {
 
   it('fails before it signs in, in a development build and in watch mode', async () => {
     await run({ heft: { flags: ['--deploy'] } }, (outcome) => {
-      expect(outcome.error).toMatch(/needs --production.*Nothing was uploaded/);
+      expect(outcome.error).toMatch(/needs a production build.*npm run build -- --deploy.*Nothing was uploaded/);
       expectNothing(outcome);
     });
     await run({ heft: { ...DEPLOY, watch: true } }, (outcome) => {
@@ -185,6 +197,42 @@ describe('--deploy', () => {
       expect(outcome.error).toMatch(/my-app\.sppkg is from an earlier build/);
       expectNothing(outcome);
     });
+  });
+});
+
+describe('a development bundle', () => {
+  const banner = '/*!*****************!*\\\n  !*** ./lib/a.js ***!\n  \\*****************/\n';
+  const release = (bundle: string, text: string): Record<string, string> => ({
+    ...FILES,
+    'release/manifests/a.manifest.json': JSON.stringify({
+      loaderConfig: { scriptResources: { a: { type: 'path', path: bundle }, react: { type: 'component', id: 'x' } } }
+    }),
+    [`release/assets/${bundle}`]: text
+  });
+
+  it('is refused before the plugin signs in', async () => {
+    await run({ files: release('a.js', `define(() => {\n${banner}});`) }, ({ error, sharePoint }) => {
+      expect(error).toMatch(/^release\/assets\/a\.js is from a development build.*npm run build -- --deploy.*Nothing was uploaded/);
+      expect(sharePoint.commands()).toEqual([]);
+    });
+  });
+
+  for (const [name, bundle, text] of [
+    ['a production bundle', 'a_fdd3dff2238c11bea9d4.js', 'define(()=>{});'],
+    ['a production bundle with a name of its own', 'a.js', 'define(()=>{});'],
+    ['a library that was built for development', 'a_fdd3dff2238c11bea9d4.js', banner]
+  ]) {
+    it(`is not ${name}`, async () => {
+      await run({ files: release(bundle, text) }, ({ error }) => expect(error).toBe(''));
+    });
+  }
+});
+
+describe('isolation', () => {
+  it('gives a process without "env" no PATH and no home folder', () => {
+    const env = JSON.parse(execFileSync(process.execPath, ['-p', 'JSON.stringify(process.env)'], { encoding: 'utf8' })) as NodeJS.ProcessEnv;
+    expect(readdirSync(env.PATH!)).toEqual([]);
+    expect(env.HOME).toBe(env.PATH);
   });
 });
 
@@ -255,7 +303,8 @@ describe('SharePoint refuses', () => {
 
   for (const [name, status, body] of [
     ['is not found', 404, {}],
-    ['does not exist', 200, { Exists: false }]
+    ['does not exist', 200, { Exists: false }],
+    ['gives an answer without the field', 200, {}]
   ] as const) {
     it(`says that the site has no app catalog when the library ${name}`, async () => {
       await run({ options: SITE, sharePoint: failOn('GetFolder', status, body) }, ({ error, sharePoint }) => {
@@ -268,7 +317,7 @@ describe('SharePoint refuses', () => {
   it('says that the person has no rights, and prints only a code and an id', async () => {
     const body = { 'odata.error': { code: '-2147024891, System.UnauthorizedAccessException', message: { value: `Denied ${TOKEN}` } } };
     await run({ sharePoint: failOn('/Add(', 403, body, { sprequestguid: APP_ID }) }, ({ error }) => {
-      expect(error).toMatch(/Could not upload my-app\.sppkg.*no rights.*AllSites\.FullControl/);
+      expect(error).toMatch(/Could not upload my-app\.sppkg.*no rights.*AllSites\.FullControl.*Sites\.FullControl\.All.*SharePointTenantSettings\.ReadWrite\.All/);
       expect(error).toContain(`(HTTP 403, -2147024891, System.UnauthorizedAccessException, request ${APP_ID})`);
       expect(error).not.toContain('Denied');
     });
@@ -300,7 +349,7 @@ describe('SharePoint refuses', () => {
     await run({ sharePoint: { answer: (_request, count) => busy[count] } }, ({ error, lines, sharePoint }) => {
       expect(error).toBe('');
       expect(lines).toContain('SharePoint is busy. Trying again in 1 seconds');
-      expect(sharePoint.requests).toHaveLength(5);
+      expect(sharePoint.requests).toHaveLength(6);
       // The package is sent again as a whole.
       expect(sharePoint.requests[3].body.toString()).toBe('the package');
     });
@@ -329,6 +378,36 @@ describe('SharePoint refuses', () => {
     await run({ sharePoint: { answer: ({ url }) => (url.includes('/Add(') ? { hangUp: true } : undefined) } }, ({ error }) => {
       expect(error).toMatch(/Could not upload .*connection to .* failed.*Look in the app catalog/);
       expect(error).not.toContain('Nothing was uploaded');
+    });
+  });
+
+  it('never uploads to the tenant app catalog when the scope is "site"', async () => {
+    await run({ options: { siteUrl: `${HOST}/sites/AppCatalog`, scope: 'site' } }, ({ error, sharePoint }) => {
+      expect(error).toMatch(/has the app catalog of the whole tenant.*"scope".*Nothing was uploaded/);
+      expect(uploads(sharePoint)).toBe(0);
+    });
+  });
+
+  it('deploys to a site when the tenant has no app catalog of its own', async () => {
+    await run({ options: SITE, sharePoint: { tenantCatalog: null } }, ({ error }) => expect(error).toBe(''));
+  });
+
+  for (const options of [TENANT, SITE]) {
+    it(`uploads nothing to ${options.siteUrl} when the account may not read where the tenant app catalog is`, async () => {
+      await run({ options, sharePoint: failOn('SP_Tenant', 403) }, ({ error, sharePoint }) => {
+        expect(error).toMatch(/may not read which site has the tenant app catalog \(HTTP 403\).*Nothing was uploaded/);
+        expect(uploads(sharePoint)).toBe(0);
+      });
+    });
+  }
+
+  it('does not say "Deployed" when SharePoint does not confirm it', async () => {
+    const app = { IsValidAppPackage: true, Deployed: false };
+    const answer: IFakeSharePointSetup['answer'] = ({ method, url }) =>
+      method === 'GET' && url.includes('AvailableApps') ? { body: app } : undefined;
+    await run({ sharePoint: { answer } }, ({ error, lines }) => {
+      expect(error).toMatch(/could not confirm that it is deployed: .*this is true: Deployed, CurrentVersionDeployed\./);
+      expect(lines.join()).not.toContain('Deployed');
     });
   });
 

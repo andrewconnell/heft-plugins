@@ -46,6 +46,7 @@ function normalAnswer({ url }: IFakeRequest, tenantCatalog: string | null): IFak
   if (url.includes('GetFolderByServerRelativePath')) return { body: { Exists: true } };
   if (url.includes('/Add(')) return { body: { UniqueId: APP_ID } };
   if (url.endsWith('/Deploy')) return { body: { 'odata.null': true } };
+  if (url.endsWith(`GetById('${APP_ID}')`)) return { body: { IsValidAppPackage: true, Deployed: true, CurrentVersionDeployed: true } };
   return { status: 404, body: {} };
 }
 
@@ -82,9 +83,7 @@ export async function withFakeSharePoint(
   const { fetch } = globalThis;
   const { connect } = Socket.prototype;
   const { PATH } = process.env;
-  // Only the fake, and nothing of the real PATH, where a real m365 could be.
-  // Jest gives tests a copy of process.env, which Node.js does not use for a
-  // new process. The plugin must pass this one on, and a test checks that.
+  // Only the fake. noRealCli.spec.util.ts has taken the real PATH away.
   process.env.PATH = bin;
   globalThis.fetch = (input, init) => {
     const url = String(input);

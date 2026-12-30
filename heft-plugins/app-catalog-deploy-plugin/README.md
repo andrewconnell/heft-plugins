@@ -50,7 +50,7 @@ Add the task to `config/heft.json`. A new SPFx project does not have this file, 
 
 If the file exists, add only the `app-catalog-deploy` task to `phasesByName.package-solution.tasksByName`. Keep `taskDependencies`: it makes the task wait until SPFx has made the package.
 
-Then run `npm run build`. The output has the line `[package-solution:app-catalog-deploy] Nothing deployed. Add --deploy to deploy to the tenant app catalog at …`.
+Then run `npm run build`. The output has the line `[package-solution:app-catalog-deploy] Nothing deployed. To deploy to the tenant app catalog at …, run: npm run build -- --deploy`.
 
 ## Deploy
 
@@ -59,22 +59,22 @@ m365 login
 npm run build -- --deploy
 ```
 
-npm adds `--deploy` to the last command of the `build` script, which is `heft package-solution --production` in an SPFx project. If your script ends with another command, run Heft yourself:
+The `--` between `build` and `--deploy` is needed: without it, npm keeps the flag to itself and nothing is deployed. npm adds `--deploy` to the last command of the `build` script, which is `heft package-solution --production` in an SPFx project. If your script ends with another command, run Heft yourself:
 
 ```bash
 npx heft test --clean --production
 npx heft package-solution --production --deploy
 ```
 
-Run both. SPFx packs what the last build left behind, and the plugin cannot see whether that was a development build.
+Always run both. The second command packs what the last build left in `release`, and `--production` there does not turn a development build into a production build. The plugin refuses a package when a bundle has no hash in its name and has webpack's development comments, which is what SPFx 1.22 and 1.24 write. It cannot recognize a development build that the project changed to look different.
 
 The plugin then does this, and stops at the first step that fails:
 
-1. Checks the options, and that this build made the package
+1. Checks the options, that this build made the package, and that its bundles are not from a development build
 1. Asks the CLI for Microsoft 365 for a token for your tenant
 1. Checks that the site has the app catalog that `scope` names
 1. Uploads the package. It replaces a package with the same file name
-1. Deploys it
+1. Deploys it, and asks SharePoint whether it is deployed
 
 The last line is `Deployed my-app.sppkg to the tenant app catalog at …`.
 
@@ -106,15 +106,23 @@ An option with the wrong name, type or value fails every build, also without `--
 | Who can use the solution | Every site in the tenant | Only that site collection |
 | With `skipFeatureDeployment` | It is available in every site at once | It is available in that site collection at once |
 
-The plugin does not look for a catalog by itself, so that `config/heft.json` always says where a deploy goes. It asks SharePoint for the address of the tenant app catalog and compares. A `siteUrl` of another site with the default `scope` fails, and never reaches the tenant app catalog by mistake.
+The plugin does not look for a catalog by itself, so that `config/heft.json` always says where a deploy goes. It asks SharePoint for the address of the tenant app catalog and compares. A `siteUrl` of another site with the default `scope` fails, and so does the site of the tenant app catalog with `"scope": "site"`. If the account may not read that address, the plugin uploads nothing, for both scopes, because it cannot check the target.
 
 `m365 spo tenant appcatalogurl get` prints the address of the tenant app catalog.
 
 ### Sign in
 
-The plugin runs `m365 util accesstoken get` and uses the token for this one deploy. It keeps the token in memory only, and never prints it, what the CLI wrote, or the text of an answer from SharePoint.
+The plugin runs `m365 util accesstoken get` and uses the token for this one deploy. The plugin keeps the token in memory, does not write it to a file, and never prints it, what the CLI wrote, or the text of an answer from SharePoint. The CLI itself saves its sign-in and tokens in files in your home folder, until `m365 logout`.
 
-- **The Entra app that the CLI signs in with** needs the SharePoint permission `AllSites.FullControl` (delegated) when a person signs in, or `Sites.FullControl.All` (application) on a build server
+The Entra app that the CLI signs in with needs these permissions of **Office 365 SharePoint Online**. Permissions of Microsoft Graph with the same names do not count:
+
+| Who signs in | Site app catalog | Tenant app catalog |
+| --- | --- | --- |
+| A person (delegated) | `AllSites.FullControl` | `AllSites.FullControl` |
+| A build server, without a person (application) | `Sites.FullControl.All` | `Sites.FullControl.All` and `SharePointTenantSettings.ReadWrite.All` |
+
+Microsoft plans to require `SharePointTenantSettings.ReadWrite.All` from January 31, 2027. Grant it before that date, or uploads to the tenant app catalog from a build server can stop working. See [Microsoft's page about this permission](https://learn.microsoft.com/sharepoint/dev/spfx/tenant-app-catalog-app-only-permissions).
+
 - **The person** must be able to manage the app catalog
 - **The tenant** must be the one in `siteUrl`. `m365 status` shows who is signed in
 
@@ -130,20 +138,29 @@ Deploy to the app catalog of one site, and make the solution available there at 
 }
 ```
 
-Deploy from GitHub Actions, without a stored secret. The Entra app has a federated credential for the repository:
+Deploy from GitHub Actions, without a stored secret:
 
 ```yaml
-permissions:
-  contents: read
-  id-token: write
-concurrency: deploy-spfx
-steps:
-  # check out the code and set up Node.js first
-  - run: npm ci
-  - run: npm install --global @pnp/cli-microsoft365
-  - run: m365 login --authType federatedIdentity --appId "$APP_ID" --tenant "$TENANT_ID"
-  - run: npm run build -- --deploy
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: sharepoint
+    permissions:
+      contents: read
+      id-token: write
+    concurrency: deploy-spfx
+    env:
+      APP_ID: ${{ vars.APP_ID }}
+      TENANT_ID: ${{ vars.TENANT_ID }}
+    steps:
+      # check out the code and set up Node.js first
+      - run: npm ci
+      - run: npm install --global @pnp/cli-microsoft365
+      - run: m365 login --authType federatedIdentity --appId "$APP_ID" --tenant "$TENANT_ID"
+      - run: npm run build -- --deploy
 ```
+
+**Run this job only from a protected branch or environment.** Whoever can start it can put code in your tenant. In the settings of the `sharepoint` environment, allow only your protected branch and ask for a reviewer. Give the Entra app a federated credential for that environment only, and never for pull requests.
 
 Elsewhere, `m365 login --authType certificate` works too. SharePoint does not accept an app that signs in with a client secret. SharePoint does not support two deploys at the same time, so let only one job run.
 
@@ -154,15 +171,18 @@ A message that ends with `Nothing was uploaded` changed nothing in the tenant.
 - **`Not signed in: there is no "m365" command`** Install the CLI for Microsoft 365. When it is a development dependency of the project, start the build with `npm run` or `npx`.
 - **`Not signed in: "m365" gave no token …`** Run `m365 login`, for the tenant in `siteUrl`. If the message has a code such as `AADSTS500011`, look it up in [Microsoft's list](https://learn.microsoft.com/entra/identity-platform/reference-error-codes).
 - **`SharePoint did not accept the sign-in`** Sign in again. On a build server, check that the app signs in with a certificate or a federated identity.
-- **`You have no rights to the app catalog …`** See [Sign in](#sign-in).
+- **`You have no rights to the app catalog …`, `The account that is signed in may not read which site has the tenant app catalog`** See [Sign in](#sign-in). On a build server that deploys to the tenant app catalog, check `SharePointTenantSettings.ReadWrite.All` first.
 - **`There is no tenant app catalog …`, `There is no app catalog at …`** A SharePoint administrator must create the catalog, or turn it on for the site. Or `siteUrl` is wrong.
 - **`The site … does not have the tenant app catalog`** Correct `siteUrl`, or set `scope` to `"site"`.
+- **`The site … has the app catalog of the whole tenant`** Correct `siteUrl`, or remove `scope` if every site must get the solution.
 - **`The "siteUrl" option is not the address of a SharePoint Online site`** Use the address of the site itself. Pages, libraries, the admin center and SharePoint Server do not work.
 - **`There is no package at …`, `… is from an earlier build`** The task runs without SPFx's `package-solution` task before it. Compare `config/heft.json` with the snippet above, and do not use `--no-spppkg`.
-- **`--deploy needs --production`** Run `npm run build -- --deploy`, or add `--production`.
+- **`--deploy needs a production build`, `… is from a development build`** Run the whole production build again: `npm run build -- --deploy`. Adding `--production` to `heft package-solution` alone is not enough, because it packs the development bundle that is already there.
 - **`SharePoint is limiting requests`** The plugin waited as long as SharePoint asked, up to three times and two minutes each. Wait, and deploy again.
-- **`Could not upload …`** The package is not deployed. If the connection broke, the file can be in the app catalog.
+- **`Could not upload …`** The package is not deployed. If the connection broke, the file can be in the app catalog. The app catalog of a site keeps its library when an administrator turns it off, so the plugin finds the library, and SharePoint can refuse the upload. Ask the administrator whether it is turned on.
 - **`Uploaded …, but could not deploy it`** The new package is in the app catalog and is not deployed. Deploy again, or open the app catalog and deploy or delete it there.
+- **`Uploaded … and deployed it, but could not confirm`** SharePoint accepted the deploy, and then did not say that the package is valid and deployed. Look at the package in the app catalog, which has a column for errors.
+- **Nothing happens with `npm run build --deploy`:** the `--` is missing. Use `npm run build -- --deploy`.
 - **`The connection to … failed`** Behind a proxy, set `NODE_USE_ENV_PROXY=1` and `HTTPS_PROXY`.
 - **`Unrecognized arguments: --deploy`** Only `heft package-solution` knows the flag.
 

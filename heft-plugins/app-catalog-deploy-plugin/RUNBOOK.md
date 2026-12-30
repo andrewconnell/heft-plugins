@@ -75,7 +75,7 @@ Never ask for a password, a secret or a token, and never run `m365 util accessto
    npm run build
    ```
 
-   Check: the build passes, and the output has `[package-solution:app-catalog-deploy] Nothing deployed. Add --deploy to deploy to the tenant app catalog at …`, or `the site app catalog`, with the right address.
+   Check: the build passes, and the output has `[package-solution:app-catalog-deploy] Nothing deployed. To deploy to the tenant app catalog at …, run: npm run build -- --deploy`, or `the site app catalog`, with the right address.
 
 1. Check that Heft knows the flag:
 
@@ -83,9 +83,9 @@ Never ask for a password, a secret or a token, and never run `m365 util accessto
    npx heft package-solution --help
    ```
 
-   Check: the list has `--deploy`. This command deploys nothing.
+   Check: the list has `--deploy`. This command deploys nothing. It prints the help and then exits with code 1, with or without this plugin. That is Heft, and not a problem.
 
-1. `git status`. Check: it does not list the `.sppkg`.
+1. `git status`. Check: it does not list the `.sppkg`. If it does, do not commit it. New SPFx projects ignore `*.sppkg`, so ask the person whether to add that line to `.gitignore`. If Git already tracks the file, leave that as it is, undo the change to it with `git restore <file>`, and tell the person.
 1. Commit `package.json`, the lockfile and `config/heft.json`. Push, and open a pull request. Stop here, unless the person asked for a deploy.
 
 ### Deploy, only with approval
@@ -106,11 +106,11 @@ Do this only when the person asks for a deploy. Do all of it again for each depl
    npm run build -- --deploy
    ```
 
-   If the last command of the `build` script is not `heft package-solution --production`, run `npm run build`, and then `npx heft package-solution --production --deploy`.
+   If the last command of the `build` script is not `heft package-solution --production`, run `npm run build`, and then `npx heft package-solution --production --deploy`. Never run the second command alone, or after a development build: it packs what the last build made.
 
    Check: the last line of the task is `Deployed … to …`, with the target that the person approved.
 
-1. If it fails, do not run it again by yourself. Report the message. `Nothing was uploaded` means that the tenant did not change. `Uploaded …, but could not deploy it` means that it did: the new package is there and is not deployed.
+1. If it fails, do not run it again by yourself. Report the message. `Nothing was uploaded` means that the tenant did not change. `Uploaded …` means that it did: the rest of the message says whether the new package is deployed.
 
 ## Undo
 

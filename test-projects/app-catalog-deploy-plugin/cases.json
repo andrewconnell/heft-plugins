@@ -14,7 +14,7 @@
       "expect": {
         "build": "passes",
         "output": [
-          "\\[package-solution:app-catalog-deploy\\] Nothing deployed\\. Add --deploy to deploy to the tenant app catalog at https://contoso\\.sharepoint\\.com/sites/appcatalog"
+          "\\[package-solution:app-catalog-deploy\\] Nothing deployed\\. To deploy to the tenant app catalog at https://contoso\\.sharepoint\\.com/sites/appcatalog, run: npm run build -- --deploy"
         ],
         "files": [
           "sharepoint/solution/spfx-base.sppkg"
@@ -71,7 +71,8 @@
           "temp/fake-calls.txt": [
             "^m365 util accesstoken get --resource https://contoso\\.sharepoint\\.com --new --output text$",
             "^POST /sites/appcatalog/_api/web/tenantappcatalog/Add\\(overwrite=true, url='spfx-base\\.sppkg'\\) PK file$",
-            "^POST /sites/appcatalog/_api/web/tenantappcatalog/AvailableApps/GetById\\('a8b2c5de-1111-4222-8333-444455556666'\\)/Deploy {\"skipFeatureDeployment\":false}$"
+            "^POST /sites/appcatalog/_api/web/tenantappcatalog/AvailableApps/GetById\\('a8b2c5de-1111-4222-8333-444455556666'\\)/Deploy {\"skipFeatureDeployment\":false}$",
+            "^GET /sites/appcatalog/_api/web/tenantappcatalog/AvailableApps/GetById\\('a8b2c5de-1111-4222-8333-444455556666'\\)$"
           ]
         },
         "noContents": {
@@ -155,7 +156,7 @@
       "expect": {
         "build": "fails",
         "output": [
-          "--deploy needs --production.*Nothing was uploaded"
+          "--deploy needs a production build.*Nothing was uploaded"
         ],
         "noFiles": [
           "temp/fake-calls.txt"
@@ -183,6 +184,59 @@
         "noFiles": [
           "temp/fake-calls.txt"
         ]
+      }
+    },
+    {
+      "name": "--deploy refuses a package with the bundle of a development build",
+      "files": "development-bundle",
+      "command": [
+        "package-solution",
+        "--clean",
+        "--production",
+        "--deploy"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/sharepoint.mts",
+        "FAKE_M365": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "release/assets/hello-world-web-part\\.js is from a development build.*Nothing was uploaded"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "--deploy refuses the tenant app catalog when the scope is a site",
+      "files": "site-scope-on-tenant",
+      "command": [
+        "package-solution",
+        "--clean",
+        "--production",
+        "--deploy"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/sharepoint.mts",
+        "FAKE_M365": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "has the app catalog of the whole tenant.*Nothing was uploaded"
+        ],
+        "contents": {
+          "temp/fake-calls.txt": [
+            "^GET /_api/SP_TenantSettings_Current$"
+          ]
+        },
+        "noContents": {
+          "temp/fake-calls.txt": [
+            "POST|REFUSED"
+          ]
+        }
       }
     },
     {

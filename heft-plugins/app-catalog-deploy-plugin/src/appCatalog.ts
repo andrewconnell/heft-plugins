@@ -18,13 +18,32 @@ interface IRequest {
   body?: Uint8Array<ArrayBuffer> | string;
 }
 
+// Without a person, Microsoft plans to ask for the second permission from
+// January 31, 2027:
+// https://learn.microsoft.com/sharepoint/dev/spfx/tenant-app-catalog-app-only-permissions
+const PERMISSIONS: string =
+  'When a person signs in, the app that "m365" signs in with needs the SharePoint permission AllSites.FullControl. Without a person it ' +
+  'needs Sites.FullControl.All, and for the tenant app catalog also SharePointTenantSettings.ReadWrite.All, both of ' +
+  '"Office 365 SharePoint Online" and not of Microsoft Graph.';
+
 /** SharePoint answered with an error. The message is safe to print. */
 class RefusedError extends Error {
   public constructor(
     message: string,
-    public readonly status: number
+    public readonly status: number,
+    /** The status, the code and the id. */
+    public readonly what: string
   ) {
     super(message);
+  }
+}
+
+/** An address in a form that can be compared. */
+function plain(url: string): string {
+  try {
+    return decodeURI(url).replace(/\/$/, '').toLowerCase();
+  } catch {
+    return url;
   }
 }
 
@@ -73,17 +92,19 @@ export class AppCatalog {
   /** Throws when the target has no app catalog of its scope. */
   public async check(): Promise<void> {
     const { site, origin, scope } = this._target;
+    // Also for the scope "site", so that it never writes to the tenant's.
+    const tenantCatalog = await this._readTenantCatalog();
+    const isTenantCatalog = tenantCatalog !== undefined && plain(tenantCatalog) === plain(site);
+
     if (scope === 'tenant') {
-      const { CorporateCatalogUrl: found } = await this._send(`${origin}/_api/SP_TenantSettings_Current`);
-      if (typeof found !== 'string' || !found) {
+      if (!tenantCatalog) {
         throw new Error(`There is no tenant app catalog at ${origin}. A SharePoint administrator must create one first.`);
       }
-      const plain = (url: string): string => decodeURI(url).replace(/\/$/, '').toLowerCase();
-      if (plain(found) !== plain(site)) {
+      if (!isTenantCatalog) {
         // Print the address only if it is one.
         let actual = '';
         try {
-          actual = `, which is ${readTarget({ siteUrl: found })!.site}`;
+          actual = `, which is ${readTarget({ siteUrl: tenantCatalog })!.site}`;
         } catch {
           // Leave it out.
         }
@@ -95,13 +116,20 @@ export class AppCatalog {
       return;
     }
 
+    if (isTenantCatalog) {
+      throw new Error(
+        `The site ${site} has the app catalog of the whole tenant, and the "scope" option is "site". In config/heft.json, ` +
+          'set "siteUrl" to the site that you want, or "scope" to "tenant" if the whole tenant must get the solution.'
+      );
+    }
     const missing = `There is no app catalog at ${site}. Check the "siteUrl" option in config/heft.json. The app catalog of a site is off until a SharePoint administrator turns it on.`;
+    let folder: Record<string, unknown>;
     try {
-      const folder = await this._send(`${site}/_api/web/GetFolderByServerRelativePath(DecodedUrl='AppCatalog')?$select=Exists`);
-      if (folder.Exists === false) throw new Error(missing);
+      folder = await this._send(`${site}/_api/web/GetFolderByServerRelativePath(DecodedUrl='AppCatalog')?$select=Exists`);
     } catch (error) {
       throw error instanceof RefusedError && error.status === 404 ? new Error(missing) : error;
     }
+    if (folder.Exists !== true) throw new Error(missing);
   }
 
   /** Uploads a package over an earlier one with the same name, and returns its id. */
@@ -123,6 +151,29 @@ export class AppCatalog {
       headers: { 'Content-Type': 'application/json;odata=nometadata;charset=utf-8' },
       body: JSON.stringify({ skipFeatureDeployment })
     });
+  }
+
+  /** Asks SharePoint whether the package is deployed, and throws if not. */
+  public async confirm(id: string): Promise<void> {
+    const app = await this._send(`${this._api}/AvailableApps/GetById('${id}')`);
+    const wrong = ['IsValidAppPackage', 'Deployed', 'CurrentVersionDeployed'].filter((field) => app[field] !== true);
+    if (wrong.length > 0) throw new Error(`SharePoint does not say that this is true: ${wrong.join(', ')}.`);
+  }
+
+  /** The address of the tenant app catalog, or nothing when there is none. */
+  private async _readTenantCatalog(): Promise<string | undefined> {
+    const { origin } = this._target;
+    try {
+      const { CorporateCatalogUrl: found } = await this._send(`${origin}/_api/SP_TenantSettings_Current`);
+      return typeof found === 'string' && found ? found : undefined;
+    } catch (error) {
+      if (!(error instanceof RefusedError) || error.status !== 403) throw error;
+      // Going on would mean uploading to a target that nobody checked.
+      throw new Error(
+        `The account that is signed in may not read which site has the tenant app catalog (${error.what}), so the plugin cannot ` +
+          `check the target. ${PERMISSIONS}`
+      );
+    }
   }
 
   private get _api(): string {
@@ -161,19 +212,19 @@ export class AppCatalog {
           await wait(seconds * 1000);
           continue;
         }
-        throw new RefusedError(`SharePoint is limiting requests (${what}). Wait ${seconds} seconds or more, and run this again.`, status);
+        throw new RefusedError(`SharePoint is limiting requests (${what}). Wait ${seconds} seconds or more, and run this again.`, status, what);
       }
       if (status === 401 || (status >= 300 && status < 400)) {
-        throw new RefusedError(`SharePoint did not accept the sign-in (${what}). Sign in again with "m365 login", to the tenant of ${origin}.`, status);
+        throw new RefusedError(`SharePoint did not accept the sign-in (${what}). Sign in again with "m365 login", to the tenant of ${origin}.`, status, what);
       }
       if (status === 403) {
         throw new RefusedError(
-          `You have no rights to the app catalog at ${site} (${what}). The person who is signed in must be able to manage it, and the ` +
-            'app that "m365" signs in with needs the SharePoint permission AllSites.FullControl, or Sites.FullControl.All without a person.',
-          status
+          `You have no rights to the app catalog at ${site} (${what}). A person who signs in must be able to manage it. ${PERMISSIONS}`,
+          status,
+          what
         );
       }
-      throw new RefusedError(`SharePoint answered with an error (${what}).`, status);
+      throw new RefusedError(`SharePoint answered with an error (${what}).`, status, what);
     }
   }
 }

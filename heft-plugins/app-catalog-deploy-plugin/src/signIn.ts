@@ -1,7 +1,10 @@
 import { exec, execFile, type ExecFileException } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import * as path from 'node:path';
 
-// Signing in belongs to the CLI for Microsoft 365. The plugin only asks it
-// for a token, keeps that in memory, and never prints what the CLI wrote:
+// Signing in belongs to the CLI for Microsoft 365, which keeps tokens in its
+// own store. The plugin only asks it for one, does not store it anywhere
+// else, and never prints what the CLI wrote:
 // its output is a token, and its errors can quote a response.
 
 const TIMEOUT: number = 60_000;
@@ -16,8 +19,8 @@ interface IResult {
 /** `origin` is a checked address, so it is safe in a command line. */
 function askCli(origin: string): Promise<IResult> {
   const args = ['util', 'accesstoken', 'get', '--resource', origin, '--new', '--output', 'text'];
-  // Always pass "env". The tests change PATH so that a real CLI cannot run,
-  // and Jest gives them a copy of process.env that is not the default here.
+  // Jest gives tests a copy of process.env, and this default is not that
+  // copy. Pass it on, so that the tests' fake CLI is found.
   const options = { encoding: 'utf8', env: process.env, timeout: TIMEOUT, windowsHide: true } as const;
   return new Promise((resolve) => {
     const done = (error: ExecFileException | null, stdout: string, stderr: string): void => resolve({ error, stdout, stderr });
@@ -30,10 +33,17 @@ function askCli(origin: string): Promise<IResult> {
   });
 }
 
+/** The shell on Windows gives no ENOENT, and says it in the system's language. */
+function isMissingOnWindows(): boolean {
+  if (process.platform !== 'win32') return false;
+  const folders = (process.env.PATH ?? '').split(path.delimiter);
+  return !folders.some((folder) => ['.cmd', '.exe', '.bat'].some((extension) => existsSync(path.join(folder, `m365${extension}`))));
+}
+
 /** Returns a token for the tenant at `origin`, such as https://contoso.sharepoint.com. */
 export async function getToken(origin: string): Promise<string> {
   const { error, stdout, stderr } = await askCli(origin);
-  if (error?.code === 'ENOENT') {
+  if (error?.code === 'ENOENT' || (error && isMissingOnWindows())) {
     throw new Error(
       'Not signed in: there is no "m365" command. Install the CLI for Microsoft 365 ' +
         '(npm install --global @pnp/cli-microsoft365), sign in with "m365 login", and run this again.'

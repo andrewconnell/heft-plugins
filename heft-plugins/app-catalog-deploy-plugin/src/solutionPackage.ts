@@ -1,4 +1,4 @@
-import { readFile, stat } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import * as path from 'node:path';
 import type { ConfigurationFile, HeftConfiguration, IScopedLogger } from '@rushstack/heft';
 
@@ -47,4 +47,34 @@ export async function readPackage(heft: HeftConfiguration, { terminal }: IScoped
     throw new Error(`The package at ${shown} is from an earlier build, and this build did not make a new one. ${fix}`);
   }
   return { name: path.basename(file), content: new Uint8Array(await readFile(file)) };
+}
+
+interface IManifest {
+  loaderConfig?: { scriptResources?: Record<string, { path?: unknown } | null> };
+}
+
+// SPFx adds a hash to the name of a bundle in a production build only.
+const HASHED: RegExp = /_[0-9a-f]{8,}\.js$/;
+// Webpack writes the name of each module above it, in development only.
+const MODULE_NAME: RegExp = /^ {2}!\*\*\* .+ \*\*\*!$/m;
+
+/**
+ * The first bundle in the package that a development build made. SPFx packs
+ * what is in release/, which a development build writes too. A bundle must
+ * have both signs, so that a project with its own file names, or without
+ * minification, can still deploy.
+ */
+export async function findDevelopmentBundle(root: string): Promise<string | undefined> {
+  const folder = path.join(root, 'release/manifests');
+  for (const file of await readdir(folder).catch(() => [])) {
+    if (!file.endsWith('.json')) continue;
+    const { loaderConfig } = JSON.parse(await readFile(path.join(folder, file), 'utf8')) as IManifest;
+    for (const resource of Object.values(loaderConfig?.scriptResources ?? {})) {
+      const bundle = resource?.path;
+      if (typeof bundle !== 'string' || HASHED.test(bundle)) continue;
+      const text = await readFile(path.join(root, 'release/assets', bundle), 'utf8').catch(() => '');
+      if (MODULE_NAME.test(text)) return `release/assets/${bundle}`;
+    }
+  }
+  return undefined;
 }

@@ -7,7 +7,7 @@ Notes for work on `@andrewconnell/heft-app-catalog-deploy-plugin`. The rules for
 - `src/AppCatalogDeployPlugin.ts`: what must be true before anything is sent, and the order of the steps
 - `src/target.ts`: checks `siteUrl`, because a token goes there
 - `src/signIn.ts`: gets a token from the CLI for Microsoft 365
-- `src/solutionPackage.ts`: finds the `.sppkg`, and refuses one that this build did not make
+- `src/solutionPackage.ts`: finds the `.sppkg`, refuses one that this build did not make, and recognizes a development bundle
 - `src/appCatalog.ts`: the calls to SharePoint, and their errors
 
 ## Decisions
@@ -15,10 +15,16 @@ Notes for work on `@andrewconnell/heft-app-catalog-deploy-plugin`. The rules for
 - **The sign-in is that of the CLI for Microsoft 365.** See ADR [0013](../../docs/adrs/0013-deploys-sign-in-with-the-cli-for-microsoft-365.md)
 - **Nothing that came from outside is printed as it is.** Messages have a status, and a code or an id that matches a strict pattern. Never add the text of a response or what `m365` wrote
 - **Every check that needs no network comes first,** and each error says whether something was uploaded
+- **A development bundle needs two signs:** no hash in its name, and webpack's `!*** module ***!` comments. SPFx sets the hash with `--production` only, and webpack writes the comments in development mode only. Each sign alone can also be in a good package
+- **The address of the tenant app catalog is read for both scopes,** and an account that may not read it cannot deploy. Otherwise a wrong `scope` could write to a target that nobody checked
 - **No `runIncremental`.** In watch mode Heft uses `run`, which refuses `--deploy`
 
 ## Tests
 
-**A test must never run a real `m365` or reach a real address.** `fakeSharePoint.spec.util.ts` replaces `PATH`, `fetch` and the sockets, and `fake/sharepoint.mts` does it for the test project. Jest gives tests a copy of `process.env`, so `signIn.ts` must keep passing `env: process.env`. Without it, the tests would use the `PATH` of your computer.
+**A test must never run a real `m365` or reach a real address.** On a computer with a sign-in, that would be a deploy.
 
-When you change `signIn.ts` or the fakes, run the tests with an empty `HOME` and a `PATH` without `m365` first.
+- `noRealCli.spec.util.ts` runs before each test file. It takes `PATH` and the home folder away from the real process, and stops when a new process still gets them. This holds whatever `signIn.ts` does
+- `fakeSharePoint.spec.util.ts` adds the fake `m365`, a local server and a refusal of every other connection
+- `fake/sharepoint.mts` does the same for the test project. It stops when the first `m365` on `PATH` is not the fake, and on Windows
+
+Never remove one of these because another one seems to be enough.

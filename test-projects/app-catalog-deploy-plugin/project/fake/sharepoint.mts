@@ -1,7 +1,7 @@
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { accessSync, appendFileSync, constants, mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { Socket, type AddressInfo } from 'node:net';
-import { delimiter, dirname, join } from 'node:path';
+import { delimiter, join } from 'node:path';
 
 // Every case loads this file into Heft with NODE_OPTIONS. It makes
 // https://contoso.sharepoint.com a server on this computer, puts the fake
@@ -12,8 +12,24 @@ const CALLS = 'temp/fake-calls.txt';
 const HOST = 'https://contoso.sharepoint.com';
 const FAILING = process.env.FAKE_DEPLOY_STATUS;
 
-// Only the fake m365, Node.js, and the system's own tools.
-process.env.PATH = [join(import.meta.dirname, 'bin'), dirname(process.execPath), '/usr/bin', '/bin'].join(delimiter);
+if (process.platform === 'win32') throw new Error('This test has no fake m365.cmd, so it could start a real one. Run it on Linux or macOS');
+
+// The fake m365 and the system's own tools. Not the folder of Node.js, where
+// npm puts global commands. A fake that cannot be started is skipped, and the
+// next m365 would run, so stop unless the fake is the first that can.
+const FAKE = join(import.meta.dirname, 'bin/m365');
+process.env.PATH = [join(import.meta.dirname, 'bin'), '/usr/bin', '/bin'].join(delimiter);
+const first = process.env.PATH.split(delimiter)
+  .map((folder) => join(folder, 'm365'))
+  .find((file) => {
+    try {
+      accessSync(file, constants.X_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+if (first !== FAKE) throw new Error(`The fake m365 would not run, but ${first ?? 'none'}. Make fake/bin/m365 executable`);
 
 function note(line: string): void {
   mkdirSync('temp', { recursive: true });
@@ -39,6 +55,7 @@ function start(): Promise<number> {
       if (url === '/_api/SP_TenantSettings_Current') answer = { CorporateCatalogUrl: `${HOST}/sites/appcatalog` };
       else if (url.includes('GetFolderByServerRelativePath')) answer = { Exists: true };
       else if (isUpload) answer = { UniqueId: 'a8b2c5de-1111-4222-8333-444455556666' };
+      else if (request.method === 'GET') answer = { IsValidAppPackage: true, Deployed: true, CurrentVersionDeployed: true };
       else if (FAILING) {
         status = Number(FAILING);
         // SharePoint does not do this. It shows that a body is not printed.
