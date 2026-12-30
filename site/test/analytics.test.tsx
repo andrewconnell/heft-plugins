@@ -2,40 +2,101 @@
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
-import { trackEvent } from "../src/browser/analytics";
+import { startAnalytics, trackEvent } from "../src/browser/analytics";
 import { CopyButton } from "../src/components/CopyButton";
+import { ANALYTICS_TEST_IDS, analyticsFrom, type AnalyticsVariable } from "../src/content/analytics.ts";
+import type { Analytics } from "../src/content/types";
 import { renderPage } from "../src/generate/page.ts";
 import { mount } from "./dom";
 import { summary } from "./plugins.ts";
 
 const TEMPLATE = "<head><!--app-head--></head><body><!--agent-links--><!--app-html--><!--app-data--></body>";
 const target = window as { AhrefsAnalytics?: unknown };
+const ON = { SITE_ANALYTICS: "on", ...ANALYTICS_TEST_IDS };
+const ALL = analyticsFrom(ON) as Analytics;
 
 afterEach(() => {
   delete target.AhrefsAnalytics;
+  delete window.acSiteEvents;
+  startAnalytics(undefined);
   Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
 });
 
-describe("the Ahrefs tag", () => {
-  it("is on a page only when the build turns analytics on", () => {
-    expect(renderPage(TEMPLATE, "", { kind: "not-found" })).not.toContain("ahrefs");
-    expect(renderPage(TEMPLATE, "", { kind: "not-found", analytics: true })).toMatch(
-      /<script src="https:\/\/analytics\.ahrefs\.com\/analytics\.js" data-key="[^"]+" data-no-link-click data-no-form-submit async><\/script>/,
-    );
+describe("the analytics ids", () => {
+  it("are used only with SITE_ANALYTICS=on", () => {
+    expect(analyticsFrom(ANALYTICS_TEST_IDS)).toBeUndefined();
+    expect(analyticsFrom({ ...ON, SITE_ANALYTICS: "true" })).toBeUndefined();
+    expect(analyticsFrom(ON)).toEqual({
+      ahrefsKey: "ahrefs-test-key",
+      appInsights: ANALYTICS_TEST_IDS.AZURE_APPINSIGHTS_CONNECTION_STRING,
+      cloudflareToken: "0123456789abcdef0123456789abcdef",
+      ga4Id: "G-TEST123456",
+      clarityId: "abc123test",
+    });
+  });
+
+  it("are each optional, and none turns analytics off", () => {
+    // a workflow passes an unset repository variable as an empty string
+    expect(analyticsFrom({ ...ON, MICROSOFT_CLARITY_ID: "" })).toEqual({ ...ALL, clarityId: undefined });
+    expect(analyticsFrom({ SITE_ANALYTICS: "on", AHREFS_ANALYTICS_ID: " " })).toBeUndefined();
+    expect(analyticsFrom({ ...ON, MICROSOFT_CLARITY_ID: "REPLACE_THIS" })).toEqual({ ...ALL, clarityId: undefined });
+  });
+
+  it.each<[AnalyticsVariable, string]>([
+    ["AHREFS_ANALYTICS_ID", 'abcdefgh"i'],
+    ["AZURE_APPINSIGHTS_CONNECTION_STRING", "InstrumentationKey=11111111-1111-1111-1111-111111111111"],
+    // the consent script matches the names by case, and would drop this one silently
+    ["AZURE_APPINSIGHTS_CONNECTION_STRING", "instrumentationkey=11111111-1111-1111-1111-111111111111;ingestionendpoint=https://ingest.example.com/"],
+    ["CLOUDFLARE_WEB_ANALYTICS_TOKEN", "not-hex"],
+    ["GOOGLE_ANALYTICS_ID", "UA-1234-1"],
+    ["MICROSOFT_CLARITY_ID", "ABC 123"],
+  ])("fail the build when %s is %s", (name, value) => {
+    expect(() => analyticsFrom({ ...ON, [name]: value })).toThrow(new RegExp(`^${name} must be `));
+  });
+});
+
+describe("the analytics tags", () => {
+  const scripts = (analytics?: Analytics) => renderPage(TEMPLATE, "", { kind: "not-found", ...(analytics && { analytics }) }).match(/<script [^>]*src=.*?<\/script>/g) ?? [];
+  const AHREFS = '<script src="https://analytics.ahrefs.com/analytics.js" data-key="ahrefs-test-key" data-no-link-click data-no-form-submit async></script>';
+  const CLOUDFLARE = `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{&quot;token&quot;:&quot;0123456789abcdef0123456789abcdef&quot;}'></script>`;
+  const CONSENT = '<script async src="https://www.andrewconnell.com/shared/v1/consent.js"';
+
+  it("are on a page only when the build turns analytics on", () => {
+    expect(scripts()).toEqual([]);
+    expect(scripts(ALL)).toEqual([
+      AHREFS,
+      CLOUDFLARE,
+      `${CONSENT} data-ga4="G-TEST123456" data-clarity="abc123test" data-appinsights="${ANALYTICS_TEST_IDS.AZURE_APPINSIGHTS_CONNECTION_STRING}" data-role="heftplugins-site"></script>`,
+    ]);
+  });
+
+  it.each<[string, Analytics, string]>([
+    ["Ahrefs", { ahrefsKey: "ahrefs-test-key" }, AHREFS],
+    ["Cloudflare", { cloudflareToken: "0123456789abcdef0123456789abcdef" }, CLOUDFLARE],
+    ["Google Analytics", { ga4Id: "G-TEST123456" }, `${CONSENT} data-ga4="G-TEST123456"></script>`],
+    ["Clarity", { clarityId: "abc123test" }, `${CONSENT} data-clarity="abc123test"></script>`],
+    ["Application Insights", { appInsights: "x" }, `${CONSENT} data-appinsights="x" data-role="heftplugins-site"></script>`],
+  ])("for %s alone are one tag", (_, analytics, tag) => {
+    expect(scripts(analytics)).toEqual([tag]);
   });
 });
 
 describe("the footer", () => {
-  const footer = (analytics?: true) => {
+  const footer = (analytics?: Analytics) => {
     const { container, unmount } = mount(<App page={{ kind: "not-found", ...(analytics && { analytics }) }} />);
-    const text = container.querySelector("footer")?.textContent;
+    const element = container.querySelector("footer");
+    const found = { text: element?.textContent, links: [...(element?.querySelectorAll("a") ?? [])].map((a) => [a.textContent, a.getAttribute("href")]) };
     unmount();
-    return text;
+    return found;
   };
 
-  it("says what is counted only when something is", () => {
-    expect(footer()).not.toContain("counts visits");
-    expect(footer(true)).toContain("counts visits without cookies");
+  it("has the analytics note and its links only when something runs", () => {
+    expect(footer().text).not.toContain("Analytics on this site");
+    const { text, links } = footer(ALL);
+    expect(text).toContain("Analytics on this site are only for seeing how it's used and what's broken: visits, clicks, errors and session recordings.");
+    expect(links).toContainEqual(["Privacy", "https://www.andrewconnell.com/pages/privacy-policy/"]);
+    // the consent script opens its preferences in place for exactly this address
+    expect(links).toContainEqual(["Cookie Preferences", "https://www.andrewconnell.com/#cookie-preferences"]);
   });
 });
 
@@ -45,6 +106,30 @@ describe("trackEvent", () => {
     target.AhrefsAnalytics = { sendEvent };
     trackEvent("site/copy_install_command", { plugin: "stylelint" });
     expect(sendEvent).toHaveBeenCalledWith("site/copy_install_command", { props: { plugin: "stylelint" } });
+  });
+
+  it("queues the event for the consent script only when the page has that script", () => {
+    trackEvent("site/copy_agent_prompt", { plugin: "x" });
+    startAnalytics({ ahrefsKey: "k", cloudflareToken: "t" });
+    trackEvent("site/copy_agent_prompt", { plugin: "x" });
+    expect(window.acSiteEvents).toBeUndefined();
+    for (const analytics of [{ ga4Id: "g" }, { clarityId: "c" }, { appInsights: "a" }]) {
+      delete window.acSiteEvents;
+      startAnalytics(analytics);
+      trackEvent("site/copy_agent_prompt", { plugin: "x" });
+      expect(window.acSiteEvents).toEqual([["site/copy_agent_prompt", { plugin: "x" }]]);
+    }
+  });
+
+  it("still queues the event when Ahrefs breaks", () => {
+    target.AhrefsAnalytics = {
+      sendEvent: () => {
+        throw new Error("blocked");
+      },
+    };
+    startAnalytics(ALL);
+    trackEvent("site/copy_install_command", { plugin: "x" });
+    expect(window.acSiteEvents).toEqual([["site/copy_install_command", { plugin: "x" }]]);
   });
 
   it("does nothing without Ahrefs, and never throws", () => {

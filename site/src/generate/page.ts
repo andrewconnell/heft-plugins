@@ -1,7 +1,7 @@
 // Fills the built index.html for one page: head tags, prerendered app and
 // the data that the browser hydrates it with.
 import { agentUrls, pageUrl, shortName, SITE } from "../content/site.ts";
-import type { Page } from "../content/types.ts";
+import type { Analytics, Page } from "../content/types.ts";
 
 function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -18,6 +18,32 @@ function describe(page: Page): { title: string; description: string; url?: strin
     case "not-found":
       return { title: `Page not found | ${SITE.name}`, description: SITE.description };
   }
+}
+
+/**
+ * andrewconnell.com's shared consent script. It shows the cookie banner
+ * and preferences, shares one choice across andrewconnell.com's sites, and
+ * runs Google Analytics 4, Clarity and Application Insights to match it.
+ * It changes without a commit here, so the tag has no integrity hash.
+ */
+const CONSENT_SCRIPT = "https://www.andrewconnell.com/shared/v1/consent.js";
+
+/** Ahrefs and Cloudflare store nothing on the device, so the choice does not change them. */
+function renderAnalytics({ ahrefsKey, cloudflareToken, ga4Id, clarityId, appInsights }: Analytics): string[] {
+  const e = escapeHtml;
+  const consent = [
+    ...(ga4Id ? [`data-ga4="${e(ga4Id)}"`] : []),
+    ...(clarityId ? [`data-clarity="${e(clarityId)}"`] : []),
+    // the role tells this site apart in the resource that the project sites share
+    ...(appInsights ? [`data-appinsights="${e(appInsights)}" data-role="heftplugins-site"`] : []),
+  ];
+  return [
+    ...(ahrefsKey ? [`<script src="https://analytics.ahrefs.com/analytics.js" data-key="${e(ahrefsKey)}" data-no-link-click data-no-form-submit async></script>`] : []),
+    ...(cloudflareToken
+      ? [`<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${e(JSON.stringify({ token: cloudflareToken }))}'></script>`]
+      : []),
+    ...(consent.length > 0 ? [`<script async src="${CONSENT_SCRIPT}" ${consent.join(" ")}></script>`] : []),
+  ];
 }
 
 function renderHead(page: Page): string {
@@ -47,7 +73,7 @@ function renderHead(page: Page): string {
           `<meta name="twitter:card" content="summary" />`,
         ]
       : [`<meta name="robots" content="noindex" />`]),
-    ...(page.analytics ? [`<script src="https://analytics.ahrefs.com/analytics.js" data-key="${e(AHREFS_KEY)}" data-no-link-click data-no-form-submit async></script>`] : []),
+    ...(page.analytics ? renderAnalytics(page.analytics) : []),
   ].join("\n    ");
 }
 
@@ -62,12 +88,6 @@ function renderAgentLinks(page: Page): string {
   const link = (url: string, text: string): string => `<a href="${escapeHtml(url)}" tabindex="-1">${text}</a>`;
   return `<div aria-hidden="true" style="${style}">${link(agents.markdown, "This page as Markdown")} ${link(agents.runbook, "llms.txt for AI agents")}</div>`;
 }
-
-/**
- * Andrew's Ahrefs key for every site under andrewconnell.com. It is
- * public: it is in the page.
- */
-const AHREFS_KEY = "aDWE4nl0R5UehB//S89OJA";
 
 function replaceOnce(html: string, marker: string, value: string): string {
   if (html.split(marker).length !== 2) throw new Error(`index.html must contain ${marker} exactly once`);

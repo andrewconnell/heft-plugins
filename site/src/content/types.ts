@@ -61,6 +61,16 @@ export type Page = (
   | { kind: "plugin"; plugin: PluginPage }
   | { kind: "not-found" }
 ) & {
-  /** Set in the build that is deployed, and in no other. */
-  analytics?: true;
+  /** Set in the build that is deployed and in the copy that the browser tests use. */
+  analytics?: Analytics;
 };
+
+/** The ids of the analytics that run. Each is optional, and one that is not set leaves its system off. */
+export interface Analytics {
+  ahrefsKey?: string | undefined;
+  /** The connection string. */
+  appInsights?: string | undefined;
+  cloudflareToken?: string | undefined;
+  ga4Id?: string | undefined;
+  clarityId?: string | undefined;
+}

@@ -1,7 +1,7 @@
 import { SITE } from "../content/site";
 import { Container, textLink } from "./primitives";
 
-export function Footer({ analytics }: { analytics?: true }) {
+export function Footer({ analytics }: { analytics: boolean }) {
   return (
     <footer className="mt-20 border-t border-border-subtle bg-surface">
       <Container className="flex flex-col gap-6 py-12 text-sm text-muted sm:flex-row sm:justify-between">
@@ -14,14 +14,23 @@ export function Footer({ analytics }: { analytics?: true }) {
             </a>
             . The plugins collect no data.
           </p>
+          {/* only when something runs, so the note never claims what a build does not do */}
           {analytics && (
-            <p className="max-w-md">
-              This site counts visits without cookies: the page, the referrer, the country, the browser, the device, and copies of an install
-              command or agent prompt.{" "}
-              <a href={`${SITE.repoUrl}/blob/main/docs/site.md#analytics`} className={textLink}>
-                What it counts and why
-              </a>
-            </p>
+            <>
+              <p className="max-w-md">
+                Analytics on this site are only for seeing how it's used and what's broken: visits, clicks, errors and session recordings. No ads,
+                and your data is never sold. You can change your choice at any time.
+              </p>
+              <p className="flex gap-4">
+                <a href="https://www.andrewconnell.com/pages/privacy-policy/" className={textLink}>
+                  Privacy
+                </a>
+                {/* the consent script opens its preferences in place for exactly this address */}
+                <a href="https://www.andrewconnell.com/#cookie-preferences" className={textLink}>
+                  Cookie Preferences
+                </a>
+              </p>
+            </>
           )}
         </div>
         <nav aria-label="Project links">
