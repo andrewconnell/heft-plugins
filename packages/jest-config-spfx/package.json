@@ -1,0 +1,67 @@
+{
+  "name": "@andrewconnell/jest-config-spfx",
+  "description": "Jest config for SharePoint Framework projects, with coverage, React support and mocks for what does not load in Jest.",
+  "category": "testing",
+  "version": "0.0.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andrewconnell/heft-plugins.git",
+    "directory": "packages/jest-config-spfx"
+  },
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
+  "main": "lib/base.json",
+  "files": [
+    "lib/",
+    "!lib/**/*.spec.*",
+    "RUNBOOK.md"
+  ],
+  "exports": {
+    ".": "./lib/base.json",
+    "./lib/react.json": "./lib/react.json",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "heft build --clean",
+    "test": "heft test --clean",
+    "start": "heft build-watch"
+  },
+  "devDependencies": {
+    "@rushstack/heft": "1.4.3",
+    "@rushstack/heft-jest-plugin": "2.0.26",
+    "@rushstack/heft-typescript-plugin": "1.3.31",
+    "@types/jest": "30.0.0",
+    "@types/node": "22.20.8",
+    "jest-environment-node": "~30.3.0",
+    "typescript": "5.9.3"
+  },
+  "peerDependencies": {
+    "@microsoft/spfx-web-build-rig": ">=1.22.0 <2.0.0",
+    "@testing-library/jest-dom": ">=6.0.0",
+    "@testing-library/react": ">=12.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@testing-library/jest-dom": {
+      "optional": true
+    },
+    "@testing-library/react": {
+      "optional": true
+    }
+  },
+  "keywords": [
+    "jest",
+    "jest-config",
+    "react",
+    "sharepoint-framework",
+    "spfx",
+    "testing-library"
+  ],
+  "homepage": "https://heftplugins.andrewconnell.com/plugins/jest-config-spfx/",
+  "bugs": {
+    "url": "https://github.com/andrewconnell/heft-plugins/issues"
+  },
+  "author": "Andrew Connell"
+}

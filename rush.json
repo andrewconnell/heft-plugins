@@ -32,6 +32,11 @@
       "packageName": "@andrewconnell/heft-build-metrics-plugin",
       "projectFolder": "heft-plugins/build-metrics-plugin",
       "reviewCategory": "plugins"
+    },
+    {
+      "packageName": "@andrewconnell/jest-config-spfx",
+      "projectFolder": "packages/jest-config-spfx",
+      "reviewCategory": "plugins"
     }
   ]
 }

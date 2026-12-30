@@ -1,0 +1,50 @@
+{
+  "install": {
+    "1.22": [
+      "@testing-library/jest-dom@8.0.0",
+      "@testing-library/react@12.1.5"
+    ],
+    "1.24": [
+      "@testing-library/dom@10.4.2",
+      "@testing-library/jest-dom@8.0.0",
+      "@testing-library/react@16.3.3"
+    ]
+  },
+  "cases": [
+    {
+      "name": "web part without React",
+      "command": ["test", "--clean"],
+      "expect": {
+        "build": "passes",
+        "output": ["PASS lib-commonjs/webparts/plain/PlainWebPart\\.test\\.js", "PlainWebPart\\.ts +\\|"]
+      }
+    },
+    {
+      "name": "web part with React",
+      "files": "react",
+      "command": ["test", "--clean", "--production"],
+      "expect": {
+        "build": "passes",
+        "output": ["PASS lib-commonjs/webparts/helloWorld/HelloWorldWebPart\\.test\\.js"]
+      }
+    },
+    {
+      "name": "a mock that the project replaces",
+      "files": "replaced-mock",
+      "command": ["test", "--clean"],
+      "expect": {
+        "build": "passes",
+        "output": ["PASS lib-commonjs/replacedMock\\.test\\.js"]
+      }
+    },
+    {
+      "name": "failing test",
+      "files": "failing",
+      "command": ["test", "--clean", "--production"],
+      "expect": {
+        "build": "fails",
+        "output": ["renders another name", "Expected: \"Well done, Grace!\"", "1 Jest test failed"]
+      }
+    }
+  ]
+}
