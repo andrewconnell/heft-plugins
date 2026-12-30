@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import type { HeftConfiguration, IHeftTaskSession } from '@rushstack/heft';
 import type { IWebpackPluginAccessor } from '@rushstack/heft-webpack5-plugin';
+import type { Compilation, Compiler } from 'webpack';
 import BundleSizePlugin, { type IBundleSizePluginOptions } from './BundleSizePlugin.js';
 import { withFakeHeft, type IFakeHeft } from './fakeHeft.spec.util.js';
 
@@ -22,8 +23,8 @@ interface IProject {
   build(): Promise<void>;
   /** One round of the webpack task's watch mode. */
   watch(): Promise<void>;
-  /** Waits until webpack has seen a change. */
-  changed(): Promise<void>;
+  /** Changes a file, and runs rounds until webpack has compiled the new text. `lines` has the lines of all of them. */
+  edit(file: string, text: string): Promise<void>;
   read(file: string): string;
 }
 
@@ -47,7 +48,13 @@ async function withWebpack(
   });
   const errors: string[] = [];
   const quiet = (): void => {};
+  // News about a change can come when no test waits for it, so remember it.
+  let asked = false;
   let seen = quiet;
+  const ask = (): void => {
+    asked = true;
+    seen();
+  };
   const session = {
     parameters,
     hooks: { run: hook('run'), runIncremental: hook('runIncremental') },
@@ -62,7 +69,7 @@ async function withWebpack(
       return task.accessor;
     }
   };
-  const compilers: { close(callback: () => void): void }[] = [];
+  const compilers = new Map<Compiler, Compilation | undefined>();
   await withFakeHeft(
     new BundleSizePlugin(),
     options,
@@ -74,27 +81,59 @@ async function withWebpack(
       } as unknown as HeftConfiguration);
       const call = async (name: string): Promise<void> => {
         errors.length = heft.lines.length = 0;
-        await hooks.get(name)?.({ requestRun: () => seen() });
+        await hooks.get(name)?.({ requestRun: ask });
       };
       task.accessor.hooks.onConfigure.tap('test', (config) => {
         for (const one of [config].flat()) {
-          one.plugins = [...(one.plugins ?? []), { apply: (created) => void compilers.push(created) }];
+          one.plugins = [...(one.plugins ?? []), {
+            apply: (compiler: Compiler) => {
+              compilers.set(compiler, undefined);
+              compiler.hooks.done.tap('test', ({ compilation }) => void compilers.set(compiler, compilation));
+            }
+          }];
         }
       });
+      const watch = (): Promise<void> => {
+        parameters.watch = true;
+        asked = false;
+        return call('runIncremental');
+      };
+      /** Whether every compiler that uses the file has this text. */
+      const isCompiled = (file: string, text: string): boolean =>
+        [...compilers.values()]
+          .flatMap((compilation) => [...(compilation?.modules ?? [])])
+          .filter((module) => module.nameForCondition()?.endsWith(`/${file}`))
+          .every((module) => module.originalSource()?.source() === text);
       try {
         await use({
           heft,
           errors,
           build: () => call('run'),
-          watch: () => {
-            parameters.watch = true;
-            return call('runIncremental');
+          watch,
+          edit: async (file, text) => {
+            const lines: string[] = [];
+            do {
+              // The watcher can miss a change on a busy computer, so write it
+              // again. A round that never ends still fails the test.
+              while (!asked) {
+                heft.write(file, text);
+                await new Promise<void>((resolve) => {
+                  const again = setTimeout(resolve, 2_000);
+                  seen = () => {
+                    clearTimeout(again);
+                    resolve();
+                  };
+                });
+              }
+              await watch();
+              lines.push(...heft.lines);
+            } while (!isCompiled(file, text));
+            heft.lines.splice(0, Infinity, ...lines);
           },
-          changed: () => new Promise((resolve) => (seen = resolve)),
           read: (file) => readFileSync(path.join(heft.root, file), 'utf-8')
         });
       } finally {
-        if (parameters.watch) await Promise.all(compilers.map((one) => new Promise<void>((resolve) => one.close(resolve))));
+        if (parameters.watch) await Promise.all([...compilers.keys()].map((one) => new Promise<void>((resolve) => one.close(() => resolve()))));
       }
     },
     { accessors, production, locales }
@@ -345,23 +384,20 @@ describe('BundleSizePlugin', () => {
     const other = `{ apply: (compiler) => compiler.hooks.done.tap('other', ({ compilation }) => compilation.errors.push(new Error('other error'))) }`;
     const files = { ...PROJECT, 'webpack.config.js': CONFIG.replace("mode: 'none',", `mode: 'none', plugins: [${other}],`) };
     const options = { limits: { 'chunk.lazy': 1 }, baselineFile: 'sizes.json', runIn: 'all' as const };
-    await withWebpack(files, { options, production: false }, async ({ heft, watch, changed, errors }) => {
+    await withWebpack(files, { options, production: false }, async ({ heft, watch, edit, errors }) => {
       await watch();
       expect(errors).toEqual(['other error', expect.stringContaining('The bundle "chunk.lazy" has')]);
       expect(heft.lines).toHaveLength(3);
 
       // Now webpack itself fails, and then recovers.
       for (const [text, count] of [['import "./missing";', 0], ['export const text = "longer than before";', 3]] as const) {
-        const change = changed();
-        heft.write('src/lazy.js', `${text}\n`);
-        await change;
-        await watch();
+        await edit('src/lazy.js', `${text}\n`);
         expect(errors).toHaveLength(2);
         expect(heft.lines).toHaveLength(count);
         expect(errors.some((error) => error.includes('The bundle "chunk.lazy" has'))).toBe(count > 0);
       }
     });
-  }, 60_000);
+  });
 
   it('checks files that webpack wrote although it has an error about their size', async () => {
     const files = {
@@ -383,7 +419,7 @@ describe('BundleSizePlugin', () => {
     });
   });
 
-  it('checks once for each round of watch mode when there are several configs', async () => {
+  it('checks again in watch mode when there are several configs', async () => {
     const files = {
       'src/shared.js': "export const text = 'shared';\n",
       'src/a.js': `import { text } from './shared';\nconsole.log(text, '${'x'.repeat(5_000)}');\n`,
@@ -391,13 +427,7 @@ describe('BundleSizePlugin', () => {
       'webpack.config.js': `module.exports = ['a', 'b'].map((name) => ({ name, mode: 'none', context: __dirname, entry: './src/' + name + '.js', output: { path: __dirname + '/dist', filename: name + '.js' } }));\n`
     };
     const options = { limits: { a: 5_000, b: 50_000 }, runIn: 'all' as const };
-    await withWebpack(files, { options, production: false }, async ({ heft, watch, changed, errors }) => {
-      const edit = async (file: string, text: string): Promise<void> => {
-        const change = changed();
-        heft.write(file, text);
-        await change;
-        await watch();
-      };
+    await withWebpack(files, { options, production: false }, async ({ heft, watch, edit, errors }) => {
       await watch();
       expect(new Set(errors)).toEqual(new Set([expect.stringContaining('The bundle "a" has')]));
       expect(errors.length).toBeGreaterThan(0);
@@ -407,14 +437,15 @@ describe('BundleSizePlugin', () => {
       expect(errors).toEqual([]);
       expect(heft.lines).toHaveLength(3);
 
-      // Both compile, and there is one report when both are done.
+      // Both compile. The watcher decides whether that takes one round or two.
       await edit('src/shared.js', "export const text = 'shared, and longer';\n");
       expect(errors).toEqual([]);
-      expect(heft.lines).toHaveLength(3);
+      const { size } = statSync(path.join(heft.root, 'dist/b.js'));
+      expect(heft.lines.slice(-3)).toContainEqual(expect.stringMatching(new RegExp(`^ {2}b +${size.toLocaleString('en-US')} `)));
     });
-  }, 60_000);
+  });
 
-  it('forgets its error on the old result of a config that does not compile again', async () => {
+  it('waits for every config that compiles, and forgets its error on the old result of the others', async () => {
     // Stand-ins for webpack's compilers, because a real watcher does not
     // always leave the second config alone.
     interface IFakeConfig { plugins?: { apply(compiler: object): void }[] }
@@ -424,10 +455,10 @@ describe('BundleSizePlugin', () => {
       hooks: { onConfigure: { tap: (_name: string, callback: typeof configure) => (configure = callback) } }
     };
     const setup = { production: true, accessors: { [WEBPACK_TASK]: accessor } };
-    await withFakeHeft(new BundleSizePlugin(), { limits: { a: 5 } }, {}, async () => {
+    await withFakeHeft(new BundleSizePlugin(), { limits: { a: 5 } }, {}, async (heft) => {
       const configs: IFakeConfig[] = [{}, {}];
       configure?.(configs);
-      const compile = configs.map(({ plugins = [] }, index) => {
+      const start = configs.map(({ plugins = [] }, index) => {
         const taps: Record<string, (value: object) => void> = {};
         const hook = (name: string): object => ({ tap: (_tap: unknown, callback: (value: object) => void) => (taps[name] = callback) });
         plugins[0].apply({ hooks: { compile: hook('compile'), afterEmit: hook('afterEmit'), done: hook('done') } });
@@ -438,17 +469,30 @@ describe('BundleSizePlugin', () => {
             getStats: () => ({ hasErrors: () => compilation.errors.length > 0 })
           };
           taps.compile({});
-          taps.afterEmit(compilation);
-          taps.done({ compilation });
-          return compilation;
+          return () => {
+            taps.afterEmit(compilation);
+            taps.done({ compilation });
+            return compilation;
+          };
         };
       });
-      const [a, b] = compile;
-      expect(a(6).errors).toEqual([]);
-      const old = b(1);
+      const [a, b] = start;
+      const [endA, endB] = [a(6), b(1)];
+      expect(endA().errors).toEqual([]);
+      expect(heft.lines).toEqual([]);
+      const old = endB();
+      expect(heft.lines).toHaveLength(3);
       expect(old.errors).toEqual([expect.objectContaining({ message: expect.stringContaining('The bundle "a" has') })]);
-      expect(a(5).errors).toEqual([]);
+      expect(a(5)().errors).toEqual([]);
       expect(old.errors).toEqual([]);
+      expect(heft.lines).toHaveLength(6);
+
+      // In a round where both compile, the first to end must not check with the old result of the other.
+      const [againA, againB] = [a(4), b(2)];
+      againA();
+      expect(heft.lines).toHaveLength(6);
+      againB();
+      expect(heft.lines).toHaveLength(9);
     }, setup);
   });
 
@@ -479,22 +523,15 @@ describe('BundleSizePlugin', () => {
     });
   });
 
-  // The time limit is long, because a busy computer can take many seconds to
-  // report a changed file. The rounds themselves are fast.
   it('checks again in watch mode when a file changes, and recovers', async () => {
     const options = { limits: { 'chunk.lazy': 1_000 }, runIn: 'all' as const };
-    await withWebpack(PROJECT, { options, production: false }, async ({ heft, watch, changed, errors }) => {
+    await withWebpack(PROJECT, { options, production: false }, async ({ heft, watch, edit, errors }) => {
       await watch();
       expect(errors).toEqual([]);
       expect(heft.lines).toHaveLength(3);
 
-      const edit = async (text: string): Promise<void> => {
-        const change = changed();
-        heft.write('src/lazy.js', `export const text = '${text}';\n`);
-        await change;
-        await watch();
-      };
-      await edit('x'.repeat(2_000));
+      const editLazy = (text: string): Promise<void> => edit('src/lazy.js', `export const text = '${text}';\n`);
+      await editLazy('x'.repeat(2_000));
       expect(errors).toEqual([expect.stringContaining('The bundle "chunk.lazy" has')]);
       expect(heft.lines).toHaveLength(3);
 
@@ -503,16 +540,16 @@ describe('BundleSizePlugin', () => {
       expect(errors).toHaveLength(1);
       expect(heft.lines).toEqual([]);
 
-      await edit('lazy');
+      await editLazy('lazy');
       expect(errors).toEqual([]);
       expect(heft.lines).toHaveLength(3);
 
       // Same size, so there is nothing new to say.
-      await edit('yzal');
+      await editLazy('yzal');
       expect(errors).toEqual([]);
       expect(heft.lines).toEqual([]);
     });
-  }, 60_000);
+  });
 
   it('does not check what heft start serves', async () => {
     const accessor = { parameters: { isServeMode: true }, hooks: {} };

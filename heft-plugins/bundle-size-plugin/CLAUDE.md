@@ -23,4 +23,4 @@ Notes for work on `@andrewconnell/heft-bundle-size-plugin`. The rules for every 
 
 ## Tests
 
-The tests run Microsoft's own webpack task, from `@rushstack/heft-webpack5-plugin`, on a `webpack.config.js` in a temporary folder, also in watch mode. That package and `webpack` are development dependencies only. A test config must set `output.path`, or webpack writes to this folder.
+The tests run Microsoft's own webpack task, from `@rushstack/heft-webpack5-plugin`, on a `webpack.config.js` in a temporary folder, also in watch mode. That package and `webpack` are development dependencies only. A test config must set `output.path`, or webpack writes to this folder. A test has 60 seconds, because real builds and the file watcher can be slow on a busy computer. The watcher can also miss a change, so `edit` writes the file again. Test the order in which several configs end with the stand-in compilers, and not with the watcher.
