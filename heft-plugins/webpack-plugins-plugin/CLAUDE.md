@@ -20,6 +20,6 @@ Notes for work on `@andrewconnell/heft-webpack-plugins-plugin`. The rules for ev
 
 ## Tests
 
-Jest finds and loads packages in its own way. So `WebpackPluginsPlugin.spec.ts` runs the compiled plugin from `lib/`, Microsoft's webpack task and the packages of a test in the module loader of Node.js. For that, the `test` phase in `config/heft.json` depends on `build`. The deprecation warnings of webpack in the output come from the test that lists all its exports.
+Jest finds and loads packages in its own way. So `WebpackPluginsPlugin.spec.ts` runs the compiled plugin from `lib/`, Microsoft's webpack task and the packages of a test in the module loader of Node.js. For that, the `test` phase in `config/heft.json` depends on `build`.
 
 An object from the test itself belongs to Jest's world, and webpack refuses it. Create plugins and configs in the files of the test's project.

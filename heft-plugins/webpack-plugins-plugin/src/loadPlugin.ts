@@ -70,7 +70,17 @@ export function chooseExport(module: Members, wanted?: string): PluginConstructo
     (name) => !['default', 'module.exports', '__esModule', '__proto__'].includes(name)
   );
   const get = (name: string): unknown => sources.find((source) => Object.hasOwn(source, name))?.[name];
-  const plugins = (): string[] => names.filter((name) => isPlugin(get(name))).sort();
+  const plugins = (): string[] => {
+    // webpack warns when a deprecated export is read. Looking at all of them
+    // is not using them, so the warnings would only distract.
+    const before = process.noDeprecation;
+    process.noDeprecation = true;
+    try {
+      return names.filter((name) => isPlugin(get(name))).sort();
+    } finally {
+      process.noDeprecation = before;
+    }
+  };
 
   if (wanted !== undefined) {
     const value = wanted === 'default' ? main : get(wanted);

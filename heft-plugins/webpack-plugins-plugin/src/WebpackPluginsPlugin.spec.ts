@@ -264,9 +264,20 @@ describe('WebpackPluginsPlugin', () => {
       });
     });
 
-    it('needs an export', async () => {
+    it('needs an export, and lists them without the warnings of deprecated ones', async () => {
       await withWebpack([{ package: 'webpack' }], {}, async ({ failure }) => {
-        expect(await failure()).toMatch(/"plugins\[0\]" \(webpack\).*it is not clear which export to use\. Set "export" to one of: .*BannerPlugin, .*DefinePlugin/);
+        // Jest gives a test a copy of process
+        const real = (await nodeImport('node:process')).default as NodeJS.Process;
+        const warnings: string[] = [];
+        const warn = (warning: Error): void => void warnings.push(warning.message);
+        real.on('warning', warn);
+        const message = await failure();
+        // Node.js emits warnings in a later tick
+        await new Promise((resolve) => setImmediate(resolve));
+        real.off('warning', warn);
+        expect(warnings).toEqual([]);
+        expect(real.noDeprecation).toBeFalsy();
+        expect(message).toMatch(/"plugins\[0\]" \(webpack\).*it is not clear which export to use\. Set "export" to one of: .*BannerPlugin, .*DefinePlugin/);
       });
     });
 
