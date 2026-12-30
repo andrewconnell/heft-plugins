@@ -1,0 +1,73 @@
+{
+  "name": "@andrewconnell/heft-spfx-doctor-plugin",
+  "description": "Finds common package, bundle and Sass problems in a SharePoint Framework build.",
+  "category": "quality",
+  "version": "0.1.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andrewconnell/heft-plugins.git",
+    "directory": "heft-plugins/spfx-doctor-plugin"
+  },
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
+  "type": "module",
+  "main": "lib/index.js",
+  "typings": "lib/index.d.ts",
+  "files": [
+    "lib/",
+    "!lib/**/*.spec.*",
+    "heft-plugin.json",
+    "RUNBOOK.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "heft build --clean",
+    "test": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/@rushstack/heft/bin/heft test --clean",
+    "start": "heft build-watch"
+  },
+  "dependencies": {
+    "semver": "7.8.6"
+  },
+  "devDependencies": {
+    "@rushstack/heft": "1.4.3",
+    "@rushstack/heft-jest-plugin": "2.0.26",
+    "@rushstack/heft-typescript-plugin": "1.3.31",
+    "@rushstack/heft-webpack5-plugin": "1.4.6",
+    "@types/jest": "30.0.0",
+    "@types/node": "22.20.8",
+    "@types/semver": "7.8.0",
+    "fast-glob": "3.3.3",
+    "jest": "~30.3.0",
+    "jest-environment-node": "~30.3.0",
+    "ts-jest": "29.4.16",
+    "typescript": "5.9.3",
+    "webpack": "5.113.0"
+  },
+  "peerDependencies": {
+    "@rushstack/heft": ">=1.0.0 <2.0.0"
+  },
+  "keywords": [
+    "heft",
+    "heft-plugin",
+    "react",
+    "rushstack",
+    "sass",
+    "sharepoint-framework",
+    "spfx",
+    "webpack"
+  ],
+  "homepage": "https://heftplugins.andrewconnell.com/plugins/spfx-doctor/",
+  "bugs": {
+    "url": "https://github.com/andrewconnell/heft-plugins/issues"
+  },
+  "author": "Andrew Connell"
+}
