@@ -33,7 +33,7 @@ It ends with a working build and an open pull request. It does not merge, deploy
 
    Check: `package.json` lists it in `devDependencies`. npm may also sort the other packages in the file, which is harmless.
 
-1. Install the webpack plugins that the person chose, also as development dependencies. Skip this for `webpack`: SPFx brings it, and another version can break the build.
+1. Install the webpack plugins that the person chose, also as development dependencies. Skip this for `webpack`: SPFx brings it, and another version can break the build. The exception is an error that gives you the command to install webpack: that command has the right version.
 
    Check: `package.json` lists each one.
 
@@ -66,7 +66,7 @@ It ends with a working build and an open pull request. It does not merge, deploy
    }
    ```
 
-   `export` is needed only when the package has several webpack plugins. "Which export it uses" in `README.md` shows how to translate `require` and `import`.
+   `export` is needed only when the package has several webpack plugins. "Which export it uses" in `node_modules/@andrewconnell/heft-webpack-plugins-plugin/README.md` shows how to translate `require` and `import`.
 
    Check: the file is valid JSON, and every task that was there before is still there.
 
@@ -76,7 +76,7 @@ It ends with a working build and an open pull request. It does not merge, deploy
    npx heft build --clean
    ```
 
-   Check: the build passes, and the output has a line that starts with `[build:webpack-plugins] Added` and names every plugin in the list. If the build fails with `Could not add "plugins[0]"`, the message says what to correct. "Troubleshooting" in `README.md` has each message.
+   Check: the build passes, and the output has a line that starts with `[build:webpack-plugins] Added` and names every plugin in the list. If the build fails with `Could not add "plugins[0]"`, the message says what to correct. "Troubleshooting" in `node_modules/@andrewconnell/heft-webpack-plugins-plugin/README.md` has each message.
 
 1. Check that each webpack plugin did its work, such as a file that it writes. For `BannerPlugin`:
 

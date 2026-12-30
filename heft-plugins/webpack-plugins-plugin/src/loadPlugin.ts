@@ -1,9 +1,14 @@
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { resolve as resolveImport } from 'import-meta-resolve';
 
-export type PluginConstructor = new (...args: unknown[]) => unknown;
+type PluginConstructor = new (...args: unknown[]) => unknown;
+type AnyFunction = (...args: unknown[]) => unknown;
+
+/** Creates one webpack plugin. */
+export type PluginFactory = AnyFunction;
 
 type Members = Record<string, unknown>;
 
@@ -41,7 +46,7 @@ function find(root: string, name: string): string {
 }
 
 function isConstructor(value: unknown): value is PluginConstructor {
-  if (typeof value !== 'function') return false;
+  if (!isFunction(value)) return false;
   try {
     // Checks `value` without calling it.
     Reflect.construct(Object, [], value);
@@ -56,71 +61,115 @@ function isPlugin(value: unknown): value is PluginConstructor {
   return isConstructor(value) && typeof (value.prototype as { apply?: unknown } | undefined)?.apply === 'function';
 }
 
+const isFunction = (value: unknown): value is AnyFunction => typeof value === 'function';
+
 const isObject = (value: unknown): value is Members => (typeof value === 'object' && value !== null) || typeof value === 'function';
 
-/** The export called `wanted`, or without a name the one that must be meant. */
-export function chooseExport(module: Members, wanted?: string): PluginConstructor {
+/** A function that creates a plugin, called with `new` if it is a class. */
+function factoryOf(value: AnyFunction | PluginConstructor): PluginFactory {
+  return isConstructor(value) ? (...args) => new value(...args) : (...args) => value(...args);
+}
+
+/**
+ * The export called `wanted`, or without a name the one that must be meant.
+ * It never calls an export to find out what it is.
+ */
+export function chooseExport(module: Members, wanted?: string): PluginFactory {
   // For a CommonJS package, `default` is its module.exports, and Node.js
   // finds only some of the names in it.
   const sources = [module, module.default].filter(isObject);
-  let main = module.default;
-  if (typeof main === 'object' && main !== null) main = (main as Members).default;
-
   const names = [...new Set(sources.flatMap((source) => Object.keys(source)))].filter(
     (name) => !['default', 'module.exports', '__esModule', '__proto__'].includes(name)
   );
-  const get = (name: string): unknown => sources.find((source) => Object.hasOwn(source, name))?.[name];
+  const get = (name: string): unknown => {
+    if (name !== 'default') return sources.find((source) => Object.hasOwn(source, name))?.[name];
+    const main = module.default;
+    return typeof main === 'object' && main !== null ? (main as Members).default : main;
+  };
+  // An export that cannot be read is not a plugin, and does not stop the
+  // search for one.
+  const tryGet = (name: string): unknown => {
+    try {
+      return get(name);
+    } catch {
+      return undefined;
+    }
+  };
   const plugins = (): string[] => {
     // webpack warns when a deprecated export is read. Looking at all of them
     // is not using them, so the warnings would only distract.
     const before = process.noDeprecation;
     process.noDeprecation = true;
     try {
-      return names.filter((name) => isPlugin(get(name))).sort();
+      return names.filter((name) => isPlugin(tryGet(name))).sort();
     } finally {
       process.noDeprecation = before;
     }
   };
+  const allNames = (): string => `Its exports are: ${names.join(', ') || 'none'}`;
 
   if (wanted !== undefined) {
-    const value = wanted === 'default' ? main : get(wanted);
-    if (isConstructor(value)) return value;
-    const found = plugins();
-    const has = found.length > 0 ? `Its webpack plugins are: ${found.join(', ')}` : `Its exports are: ${names.join(', ') || 'none'}`;
+    const describe = (): string => {
+      const found = plugins();
+      return found.length > 0 ? `Its webpack plugins are: ${found.join(', ')}` : allNames();
+    };
+    let value: unknown;
+    try {
+      value = get(wanted);
+    } catch (error) {
+      throw new Error(`its export "${wanted}" cannot be read. ${describe()}. Correct "export". The error was: ${messageOf(error)}`);
+    }
+    if (isFunction(value)) return factoryOf(value);
     throw new Error(
       value === undefined
-        ? `it has no export "${wanted}". ${has}. Correct "export"`
-        : `its export "${wanted}" is not a class, so it cannot be a webpack plugin. ${has}. Correct "export"`
+        ? `it has no export "${wanted}". ${describe()}. Correct "export"`
+        : `its export "${wanted}" is not a class or a function, so it cannot be a webpack plugin. ${describe()}. Correct "export"`
     );
   }
 
-  if (isPlugin(main)) return main;
-  const [first, ...others] = plugins();
-  if (first === undefined) {
-    // Some classes get their apply method only when they are created.
-    if (isConstructor(main)) return main;
-    throw new Error(`it has no webpack plugin. Its exports are: ${names.join(', ') || 'none'}. Correct "package", or set "export"`);
+  const main = tryGet('default');
+  if (isPlugin(main)) return factoryOf(main);
+  const found = plugins();
+  if (found.length > 1) throw new Error(`it is not clear which export to use. Set "export" to one of: ${found.join(', ')}`);
+  // With no class to see, the default export is the only one that can be
+  // meant. It can be a function that returns a plugin, or a class that gets
+  // its apply method when it is created.
+  const value = found[0] === undefined ? main : tryGet(found[0]);
+  if (isFunction(value)) return factoryOf(value);
+  throw new Error(`it has no webpack plugin. ${allNames()}. Correct "package", or set "export"`);
+}
+
+/** Whether the package is in a node_modules folder that `root` can see. */
+function isInstalled(root: string, name: string): boolean {
+  const folders = createRequire(path.join(root, 'package.json')).resolve.paths(name) ?? [];
+  return folders.some((folder) => existsSync(path.join(folder, packageName(name), 'package.json')));
+}
+
+/** What is wrong when Node.js finds nothing for `name`. */
+function notFound(root: string, name: string): string {
+  const pkg = packageName(name);
+  if (!isInstalled(root, name)) {
+    return `it cannot be found in this project. Run "npm install --save-dev ${pkg}", or correct "package"`;
   }
-  if (others.length === 0 && !isConstructor(main)) return get(first) as PluginConstructor;
-  throw new Error(`it is not clear which export to use. Set "export" to one of: ${[first, ...others].join(', ')}`);
+  return name === pkg
+    ? 'it is installed, but the file that it should load is missing. Install it again, or correct "package"'
+    : `it is installed, but the package ${pkg} has no file "${name.slice(pkg.length + 1)}". Correct "package"`;
 }
 
 /**
- * Loads a plugin's class from the package `name`.
+ * Loads what creates a plugin from the package `name`.
  *
  * @param root - the folder to look from
  * @param target - the full path to use when `root` is the webpack of the build
  */
-export async function loadPlugin(root: string, name: string, wanted?: string, target: string = name): Promise<PluginConstructor> {
+export async function loadPlugin(root: string, name: string, wanted?: string, target: string = name): Promise<PluginFactory> {
   let url: string;
   try {
     url = find(root, target);
   } catch (error) {
     if (codeOf(error) === 'MODULE_NOT_FOUND' || codeOf(error) === 'ERR_MODULE_NOT_FOUND') {
       throw new Error(
-        target === name
-          ? `it cannot be found in this project. Run "npm install --save-dev ${packageName(name)}", or correct "package"`
-          : 'the webpack of this build does not have it. Correct "package"'
+        target === name ? notFound(root, name) : 'the webpack of this build does not have it. Correct "package"'
       );
     }
     throw new Error(`it is installed, but Node.js cannot find what to load. Correct "package". The error was: ${messageOf(error)}`);

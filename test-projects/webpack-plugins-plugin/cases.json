@@ -41,7 +41,7 @@
       "command": ["build", "--clean"],
       "expect": {
         "build": "fails",
-        "output": ["\"plugins\\[0\\]\" \\(webpack IgnorePlugin\\) in config/heft\\.json: its constructor failed\\. Correct \"options\"\\."],
+        "output": ["\"plugins\\[0\\]\" \\(webpack IgnorePlugin\\) in config/heft\\.json: it could not be created\\. Correct \"options\"\\."],
         "noOutput": ["not-a-real-secret"]
       }
     },

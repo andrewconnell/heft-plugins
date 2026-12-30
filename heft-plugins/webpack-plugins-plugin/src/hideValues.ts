@@ -8,23 +8,37 @@ function valuesIn(value: unknown): string[] {
   return [];
 }
 
+/** The ways in which a message can write a value. */
+function formsOf(value: string): string[] {
+  // Through a Buffer, because encoding throws on half a surrogate pair.
+  const whole = Buffer.from(value).toString();
+  const form = new URLSearchParams([['', whole]]).toString().slice(1);
+  return [value, JSON.stringify(value).slice(1, -1), encodeURI(whole), encodeURIComponent(whole), form];
+}
+
+const isWordPart = (character: string | undefined): boolean => character !== undefined && /[\p{L}\p{N}_]/u.test(character);
+
 /**
  * Replaces the values of a plugin's options in the text of an error, because
  * a plugin can repeat them there and they can be private.
  */
 export function hideValues(text: string, options: unknown): string {
-  const patterns = new Set<string>();
-  for (const value of valuesIn(options)) {
-    // Through a Buffer, because encodeURIComponent throws on half a pair.
-    for (const form of [value, JSON.stringify(value).slice(1, -1), encodeURIComponent(Buffer.from(value).toString())]) {
-      const escaped = form.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+  // Marks every match before it replaces one, so that values that overlap
+  // or contain each other leave no rest.
+  const hidden = new Set<number>();
+  for (const form of new Set(valuesIn(options).flatMap(formsOf))) {
+    for (let at = text.indexOf(form); at >= 0; at = text.indexOf(form, at + 1)) {
+      const end = at + form.length;
       // A short value such as "a" or 3 counts only as a word of its own.
       // Otherwise nobody could read what is left.
-      patterns.add(form.length < 4 || /^[\d.-]+$/.test(form) ? `(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])` : escaped);
+      if (form.length < 4 && (isWordPart(text[at - 1]) || isWordPart(text[end]))) continue;
+      for (let index = at; index < end; index++) hidden.add(index);
     }
   }
-  if (patterns.size === 0) return text;
-  // The longest first, so that a value inside another one leaves no rest.
-  const longest = [...patterns].sort((a, b) => b.length - a.length);
-  return text.replace(new RegExp(longest.join('|'), 'gu'), HIDDEN);
+  let result = '';
+  for (let index = 0; index < text.length; index++) {
+    if (!hidden.has(index)) result += text[index];
+    else if (!hidden.has(index - 1)) result += HIDDEN;
+  }
+  return result;
 }

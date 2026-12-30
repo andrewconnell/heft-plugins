@@ -58,13 +58,19 @@ Options go in `options`, next to `pluginPackage`.
 | `plugins` | `object[]` | `[]` | The webpack plugins to add, in this order, after the ones that the build has. Without any, the plugin logs a line and the build passes |
 | `plugins[].package` | `string` | required | Name of an installed npm package, such as `copy-webpack-plugin` or `webpack` |
 | `plugins[].export` | `string` | see below | Name of the plugin's export |
-| `plugins[].options` | any JSON value | none | What the plugin's constructor gets as its first argument. Without it, the constructor gets no argument |
+| `plugins[].options` | any JSON value | none | The first argument of the plugin's constructor or function. Without it, there is no argument |
 
 An option with the wrong name or type fails the build. So does a plugin that cannot be found, loaded or created. The message names its place in the list, starting at `plugins[0]`.
 
 ### Which export it uses
 
-Without `export`, it uses the package's default export. If that is not a webpack plugin, it uses the only webpack plugin among the other exports. If there are several, the build fails and lists them.
+Without `export`, it uses the first of these that the package has:
+
+1. The default export, if it is a class with an `apply` method, as most webpack plugins are
+1. The only such class among the other exports. If there are several, the build fails and lists them
+1. The default export, if it is another class or a function that returns the plugin
+
+With `export`, it uses that export, which can be a class or a function that returns the plugin. `"export": "default"` is the default export.
 
 To translate an example from a plugin's documentation:
 
@@ -82,13 +88,12 @@ CommonJS and ESM packages both work.
 
 `"package": "webpack"` works, and you do not need to install webpack. It is the webpack that runs the build, which SPFx brings. Set `export`, because webpack has many plugins. A plugin in a group, such as `webpack.optimize`, needs its file, as in the table above.
 
-Do not install another version of webpack for this.
+Do not install webpack for this. If another package needs it in your project, install the version of the build, and no other.
 
 ### Limits
 
 - **Only JSON:** a setting that needs a function, a regular expression or an environment variable cannot be written here. Use `config/spfx-customize-webpack.js` for that plugin
 - **One argument:** a plugin with more than one argument, such as `NormalModuleReplacementPlugin`, cannot be used
-- **Only what `new` can create:** a class, or a function that returns a plugin. An arrow function that returns one does not work
 - **Packages only:** a path to a file in the project, such as `./my-plugin.js`, is not accepted
 
 ### When it runs
@@ -101,7 +106,7 @@ The project's `config/webpack-patch.json` and `config/spfx-customize-webpack.js`
 
 ### Private values
 
-The plugin never logs `options`. If a plugin's constructor fails, the values in `options` are replaced with `[hidden]` in the message. That cannot find a value that the constructor changed first, and it does not cover what a webpack plugin logs or writes itself.
+The plugin never logs `options`. If a plugin cannot be created, the values in `options` are replaced with `[hidden]` in the message. A value with fewer than four characters is replaced only where it is a word of its own. This cannot find a value that the plugin changed first, and it does not cover what a webpack plugin logs or writes itself.
 
 `config/heft.json` is usually in Git, so do not put secrets in it.
 
@@ -146,14 +151,16 @@ Use the same plugin twice, with other options:
 The first messages start with `Could not add "plugins[0]" (…) in config/heft.json`. They fail the `webpack` task, so the line starts with `[build:webpack]`.
 
 - **`it cannot be found in this project`** Install the package that the message names, or correct `package`.
+- **`it is installed, but the package … has no file`** Correct the part of `package` after the package's name.
+- **`it is installed, but the file that it should load is missing`** Install the package again. If that does not help, the package is broken.
 - **`the webpack of this build does not have it`** Correct the path after `webpack/`. The files are in `node_modules/webpack/lib`.
-- **`Heft cannot find the webpack of this build`** Neither the project nor SPFx's rig has webpack. Check that the packages are installed. If they are, install the version of webpack that your version of SPFx uses.
+- **`Heft cannot find the webpack of this build`** Neither the project nor SPFx's rig has webpack. Check that the packages are installed. If they are, remove the entry, build once, and install the version in the line `Using Webpack version …`.
 - **`it is installed, but Node.js cannot find what to load`** The package does not offer the file in `package`. Use the package's name without a path.
-- **`it is installed, but cannot be loaded`** The message ends with the reason. `Cannot find module 'webpack'` is common with pnpm, which does not let a package use one that it did not declare. Install the version of webpack that the build prints in `Using Webpack version …`.
+- **`it is installed, but cannot be loaded`** The message ends with the reason. `Cannot find module 'webpack'` is common with pnpm, which does not let a package use one that it did not declare. The message then has the command that installs the version of this build.
 - **`it is not clear which export to use`** Set `export` to one of the names in the message.
-- **`it has no export "…"`**, **`its export "…" is not a class`** or **`it has no webpack plugin`** Correct `export` or `package`. The message lists what the package has.
-- **`what it creates has no "apply" method`** The export is a class, and not a webpack plugin. Set `export`.
-- **`its constructor failed`** The webpack plugin refused `options`. The message ends with its reason.
+- **`it has no export "…"`**, **`its export "…" is not a class or a function`**, **`its export "…" cannot be read`** or **`it has no webpack plugin`** Correct `export` or `package`. The message lists what the package has.
+- **`what it creates has no "apply" method`** The export is a class or a function, and not a webpack plugin. Set `export`.
+- **`it could not be created`** The webpack plugin refused `options`. The message ends with its reason.
 - **`must match pattern`** `package` is a path. Only packages are accepted.
 - **An error that does not name an entry** comes from webpack or from a webpack plugin that was added. Remove the entries one at a time to find which.
 - **`Nothing to add. List webpack plugins …`** The build passes. Set the `plugins` option.

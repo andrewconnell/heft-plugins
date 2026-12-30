@@ -1,7 +1,10 @@
+import { readFile } from 'node:fs/promises';
+import * as path from 'node:path';
+import { isPromise } from 'node:util/types';
 import type { HeftConfiguration, IHeftTaskPlugin, IHeftTaskSession } from '@rushstack/heft';
 import type { IWebpackConfiguration, IWebpackPluginAccessor } from '@rushstack/heft-webpack5-plugin';
 import { hideValues } from './hideValues.js';
-import { loadPlugin, messageOf, packageName, type PluginConstructor } from './loadPlugin.js';
+import { loadPlugin, messageOf, packageName, type PluginFactory } from './loadPlugin.js';
 
 export const PLUGIN_NAME: string = 'webpack-plugins-plugin';
 
@@ -25,14 +28,30 @@ type ConfigPlugins = NonNullable<Exclude<IWebpackConfiguration, unknown[] | unde
 /** How messages name an entry, such as `webpack BannerPlugin`. */
 const label = (entry: IWebpackPluginEntry): string => entry.package + (entry.export ? ` ${entry.export}` : '');
 
+// The build prints webpack's version only after the plugins were added.
+const FIND_VERSION: string =
+  'Remove this entry, build once, and install the version in "Using Webpack version …" with "npm install --save-dev --save-exact webpack@<version>"';
+
+/** How to install the webpack that the build uses, and no other version. */
+async function installWebpack(findWebpack: () => Promise<string>): Promise<string> {
+  try {
+    const { version } = JSON.parse(await readFile(path.join(await findWebpack(), 'package.json'), 'utf-8')) as { version: string };
+    return `Run "npm install --save-dev --save-exact webpack@${version}", which is the webpack of this build`;
+  } catch {
+    return FIND_VERSION;
+  }
+}
+
 /** Creates one plugin. A plugin can change its options, so it gets a copy. */
-function create(Plugin: PluginConstructor, { options }: IWebpackPluginEntry): unknown {
+function create(factory: PluginFactory, { options }: IWebpackPluginEntry): unknown {
   let plugin: unknown;
   try {
-    plugin = options === undefined ? new Plugin() : new Plugin(structuredClone(options));
+    plugin = options === undefined ? factory() : factory(structuredClone(options));
   } catch (error) {
-    throw new Error(`its constructor failed. Correct "options". The error was: ${hideValues(messageOf(error), options)}`);
+    throw new Error(`it could not be created. Correct "options". The error was: ${hideValues(messageOf(error), options)}`);
   }
+  // An async function is no plugin. Its error must not end the process.
+  if (isPromise(plugin)) plugin.catch(() => {});
   if (typeof (plugin as { apply?: unknown } | null)?.apply !== 'function') {
     throw new Error('it is not a webpack plugin, because what it creates has no "apply" method. Set "export" to the name of the plugin');
   }
@@ -44,16 +63,26 @@ export default class WebpackPluginsPlugin implements IHeftTaskPlugin<IWebpackPlu
     const { terminal } = session.logger;
     let hasWebpack = false;
 
-    const load = async (entry: IWebpackPluginEntry): Promise<PluginConstructor> => {
+    const findWebpack = (): Promise<string> => heft.rigPackageResolver.resolvePackageAsync('webpack', terminal);
+
+    const load = async (entry: IWebpackPluginEntry): Promise<PluginFactory> => {
       const name = packageName(entry.package);
-      if (name !== 'webpack') return loadPlugin(heft.buildFolderPath, entry.package, entry.export);
+      if (name !== 'webpack') {
+        try {
+          return await loadPlugin(heft.buildFolderPath, entry.package, entry.export);
+        } catch (error) {
+          // Common with pnpm, when a package does not declare webpack.
+          if (!/Cannot find (module|package) 'webpack['/]/.test(messageOf(error))) throw error;
+          throw new Error(`${messageOf(error)}. ${await installWebpack(findWebpack)}`);
+        }
+      }
       // webpack's own plugins work only with the webpack that they belong
       // to, so ask Heft for it, as the webpack task does.
       let folder: string;
       try {
-        folder = await heft.rigPackageResolver.resolvePackageAsync(name, terminal);
+        folder = await findWebpack();
       } catch {
-        throw new Error('Heft cannot find the webpack of this build. Run "npm install --save-dev webpack", with the version that the build prints');
+        throw new Error(`Heft cannot find the webpack of this build. ${FIND_VERSION}`);
       }
       return loadPlugin(folder, entry.package, entry.export, folder + entry.package.slice(name.length));
     };

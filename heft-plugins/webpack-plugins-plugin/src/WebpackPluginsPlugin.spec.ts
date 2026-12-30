@@ -18,6 +18,7 @@ const nodeImport = vm.compileFunction('return import(name)', ['name'], {
 const load = createRequire(import.meta.url);
 const WEBPACK = load.resolve('webpack');
 const WEBPACK_FOLDER = path.dirname(load.resolve('webpack/package.json'));
+const WEBPACK_VERSION = (load('webpack/package.json') as { version: string }).version;
 const LIB = pathToFileURL(path.resolve(import.meta.dirname, '../lib/index.js')).href;
 
 interface IWebpackTask {
@@ -149,6 +150,33 @@ describe('WebpackPluginsPlugin', () => {
       ['an ESM-only package with a named export', { export: 'Demo' }, esm('demo', `${writer('Demo')}export { Demo }; export class Other { apply() {} }`)],
       ['a default export next to other plugins', {}, esm('demo', `${writer('Demo')}export { Demo as default }; export class Other { apply() {} }`)],
       ['the export "default"', { export: 'default' }, esm('demo', `${writer('Demo')}export { Demo as default }; export class Other { apply() {} }`)],
+      [
+        'the only plugin next to a default export that is a function',
+        {},
+        cjs('demo', `${writer('Demo')}module.exports = function loader() { throw new Error('called'); }; module.exports.Demo = Demo;`)
+      ],
+      [
+        'the only plugin next to a default export that is an arrow function',
+        {},
+        esm('demo', `${writer('Demo')}export default () => { throw new Error('called'); }; export { Demo };`)
+      ],
+      ['a default export that is an arrow function', {}, cjs('demo', `${writer('Demo')}module.exports = (...args) => new Demo(...args);`)],
+      [
+        'an arrow function in an ESM-only package, next to other exports',
+        {},
+        esm('demo', `${writer('Demo')}export default (...args) => new Demo(...args); export const raw = () => { throw new Error('called'); };`)
+      ],
+      [
+        'an arrow function with a name',
+        { export: 'demo' },
+        cjs('demo', `${writer('Demo')}module.exports = { demo: (...args) => new Demo(...args), Other: class { apply() {} } };`)
+      ],
+      ['a function that returns a plugin', {}, cjs('demo', `${writer('Demo')}module.exports = function demo(...args) { return new Demo(...args); };`)],
+      [
+        'a package with an export that cannot be read',
+        {},
+        cjs('demo', `${writer('Demo')}module.exports = { Demo, get broken() { throw new Error('gone'); } };`)
+      ],
       ['a class that gets apply when it is created', {}, cjs('demo', `${writer('Base')}module.exports = class { apply = (compiler) => new Base().apply(compiler); };`)]
     ];
     it.each(cases)('%s', async (_name, entry, files) => {
@@ -288,7 +316,7 @@ describe('WebpackPluginsPlugin', () => {
       await withWebpack(
         [{ package: 'webpack', export: 'BannerPlugin' }],
         {},
-        async ({ failure }) => expect(await failure()).toMatch(/Heft cannot find the webpack of this build\. Run "npm install/),
+        async ({ failure }) => expect(await failure()).toMatch(/Heft cannot find the webpack of this build\. Remove this entry, build once, and install the version in "Using Webpack version …"/),
         { webpackFolder: null }
       );
     });
@@ -318,10 +346,70 @@ describe('WebpackPluginsPlugin', () => {
       ],
       ['the export exists only on every object', { export: 'constructor' }, cjs('demo', 'module.exports = { start() {} };'), /it has no export "constructor"\. Its exports are: start\. /],
       [
-        'the export is not a class',
+        'the export is not a function',
+        { export: 'version' },
+        cjs('demo', `${writer('Demo')}module.exports = { Demo, version: '1' };`),
+        /its export "version" is not a class or a function, .*Its webpack plugins are: Demo\. Correct "export"\.$/
+      ],
+      [
+        'the export cannot be read',
+        { export: 'broken' },
+        cjs('demo', `${writer('Demo')}module.exports = { Demo, get broken() { throw new Error('gone'); } };`),
+        /its export "broken" cannot be read\. Its webpack plugins are: Demo\. Correct "export"\. The error was: gone\.$/
+      ],
+      [
+        'a function returns something else',
         { export: 'start' },
-        cjs('demo', `${writer('Demo')}module.exports = { Demo, start: () => {} };`),
-        /its export "start" is not a class, .*Its webpack plugins are: Demo\. Correct "export"\.$/
+        cjs('demo', 'module.exports = { start: () => {} };'),
+        /what it creates has no "apply" method\. Set "export"/
+      ],
+      [
+        'a function returns a promise that fails',
+        { export: 'start' },
+        cjs('demo', 'module.exports = { start: async () => { throw new Error("later"); } };'),
+        /what it creates has no "apply" method\. Set "export"/
+      ],
+      [
+        'an arrow function throws',
+        {},
+        cjs('demo', 'module.exports = () => { throw new Error("Needs a file."); };'),
+        /it could not be created\. Correct "options"\. The error was: Needs a file\.$/
+      ],
+      [
+        'there are functions and no default export, without calling one',
+        {},
+        cjs('demo', 'const called = () => { throw new Error("called"); }; module.exports = { a: called, b: called };'),
+        /it has no webpack plugin\. Its exports are: a, b\. /
+      ],
+      [
+        'there are several plugins next to a default export, without calling it',
+        {},
+        cjs('demo', 'module.exports = Object.assign(() => { throw new Error("called"); }, { B: class { apply() {} }, A: class { apply() {} } });'),
+        /it is not clear which export to use\. Set "export" to one of: A, B\.$/
+      ],
+      [
+        'the package is installed, and does not have the file',
+        { package: 'demo/dist/nope' },
+        cjs('demo', ''),
+        /: it is installed, but the package demo has no file "dist\/nope"\. Correct "package"\.$/
+      ],
+      [
+        'the package is installed, and its main file is missing',
+        {},
+        { 'node_modules/demo/package.json': '{ "name": "demo", "main": "gone.js" }' },
+        /: it is installed, but the file that it should load is missing\. Install it again, or correct "package"\.$/
+      ],
+      [
+        'the package needs webpack, which pnpm does not let it find',
+        {},
+        cjs('demo', 'require("webpack");'),
+        new RegExp(`The error was: Cannot find module 'webpack'\\. Run "npm install --save-dev --save-exact webpack@${WEBPACK_VERSION}", which is the webpack of this build\\.$`)
+      ],
+      [
+        'an ESM-only package needs webpack',
+        {},
+        esm('demo', 'import "webpack";'),
+        new RegExp(`Cannot find package 'webpack'.* Run "npm install --save-dev --save-exact webpack@${WEBPACK_VERSION}"`)
       ],
       [
         'there are several plugins and no export is given',
@@ -331,7 +419,7 @@ describe('WebpackPluginsPlugin', () => {
       ],
       ['there is no plugin', {}, cjs('demo', 'exports.__proto__ = null; exports.start = () => {}; exports.version = "1";'), /it has no webpack plugin\. Its exports are: start, version\. /],
       ['the class is not a plugin', {}, cjs('demo', 'module.exports = class {};'), /what it creates has no "apply" method\. Set "export"/],
-      ['the constructor throws', {}, cjs('demo', 'module.exports = class { constructor() { throw new Error("Needs a file."); } apply() {} };'), /its constructor failed\. Correct "options"\. The error was: Needs a file\.$/]
+      ['the constructor throws', {}, cjs('demo', 'module.exports = class { constructor() { throw new Error("Needs a file."); } apply() {} };'), /it could not be created\. Correct "options"\. The error was: Needs a file\.$/]
     ];
     it.each(cases)('%s', async (_name, entry, files, message) => {
       const added = { package: 'demo', ...entry };
@@ -367,7 +455,7 @@ describe('WebpackPluginsPlugin', () => {
       expect(heft.lines).toEqual(['Added 1 webpack plugin: demo']);
     });
     await withWebpack([{ package: 'demo', options: { ...options, fail: true } }], files, async ({ failure }) => {
-      expect(await failure()).toMatch(/its constructor failed\. .* The error was: Bad token \[hidden\]\.$/);
+      expect(await failure()).toMatch(/it could not be created\. .* The error was: Bad token \[hidden\]\.$/);
     });
   });
 

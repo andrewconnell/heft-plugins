@@ -15,12 +15,12 @@
             "pattern": "^[^./\\\\\\s][^\\\\\\s]*$"
           },
           "export": {
-            "description": "Name of the plugin's export. The default is the package's default export, or its only webpack plugin.",
+            "description": "Name of the plugin's export. Without it, the plugin is the package's default export, or its only webpack plugin.",
             "type": "string",
             "minLength": 1
           },
           "options": {
-            "description": "Any JSON value, which the plugin's constructor gets as its first argument. Without it, the constructor gets no argument."
+            "description": "Any JSON value, the first argument of the plugin's constructor or function. Without it, there is no argument."
           }
         },
         "required": ["package"],

@@ -21,6 +21,26 @@ describe('hideValues', () => {
     expect(hideValues(`${JSON.stringify({ options })} ?p=${encodeURIComponent(options)}`, options)).toBe('{"options":"[hidden]"} ?p=[hidden]');
   });
 
+  it('hides a long value of digits inside a word', () => {
+    expect(hideValues('https://x/tok48151623?u=key_48151623', { pin: '48151623' })).toBe('https://x/tok[hidden]?u=key_[hidden]');
+    expect(hideValues('id84431', { port: 8443 })).toBe('id[hidden]1');
+  });
+
+  it('hides every way to write a value in an address', () => {
+    const value = 'pa ss+x';
+    const text = [new URLSearchParams({ value }), encodeURI(value), encodeURIComponent(value)].join(' ');
+    expect(hideValues(text, { value })).toBe('value=[hidden] [hidden] [hidden]');
+  });
+
+  it('leaves no rest when a short value starts a long one, or two overlap', () => {
+    expect(hideValues('got abc-defgh', ['abc', 'abc-defgh'])).toBe('got [hidden]');
+    expect(hideValues('got one-two-three', ['one-two', 'two-three'])).toBe('got [hidden]');
+  });
+
+  it('accepts half of a surrogate pair', () => {
+    expect(hideValues('got \ud800abc', '\ud800abc')).toBe('got [hidden]');
+  });
+
   it('takes values as text, not as a pattern', () => {
     expect(hideValues('a.*b and axxb $& (x', ['a.*b', '$& (x'])).toBe('[hidden] and axxb [hidden]');
   });
