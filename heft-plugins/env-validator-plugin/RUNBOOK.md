@@ -14,17 +14,20 @@ It ends with a working build and an open pull request. It does not merge, deploy
 1. `node --version` fits `engines` in `package.json`, and is 22.22.2 or later, or 24.15.0 or later.
 1. `npx heft build --clean` passes before you change anything. If it fails, stop and report the error.
 1. `config/heft.json`: note whether it exists, and whether it already has a task that uses this package. If it does, check its options and go to step 4.
-1. Find the variables that the build uses. Search `config/` and the scripts in `package.json` for `process.env`, and look at the names in the pipeline files and in `.env.example`. If there is a `.env`, list only its names, and never print or repeat a value:
+1. Find the variables that the build uses. Search `config/` and the scripts in `package.json` for `process.env`, and look at the names in the pipeline files and in `.env.example`. Do not open `.env`, print it, or list the names in it: in a broken line, a part of a secret can look like a name.
+1. If there is a `.env`, check which of the names that you found are in it. Put them in the first line. This prints only the names that you give it:
 
    ```bash
-   sed -nE 's/^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*=.*/\2/p' .env
+   for name in API_URL API_TIMEOUT; do
+     if grep -qE "^[[:space:]]*(export[[:space:]]+)?${name}[[:space:]]*=" .env; then echo "${name}: in .env"; else echo "${name}: not in .env"; fi
+   done
    ```
 
 1. If there is a `.env`, `git check-ignore .env` prints its name. If it prints nothing, tell the person: the file can hold secrets, and Git does not ignore it.
 
 ## Ask the person first
 
-- Which variables are required, and which are optional? Show the names that you found, and suggest as required those that the build cannot do without. If you found none, ask whether they want the plugin without a schema. It then checks nothing, and says so in each build
+- Which variables are required, and which are optional? Show the names that you found, and suggest as required those that the build cannot do without. If there is a `.env`, ask whether it has others that the build needs, and let the person name them. If you found none, ask whether they want the plugin without a schema. It then checks nothing, and says so in each build
 - Does every place that builds the project, such as a build server, set the required variables? If not, those builds will fail
 - Write `.env.example` (`"writeExample": true`)? Suggest yes if the project uses a `.env`
 

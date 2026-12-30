@@ -28,17 +28,17 @@ KEY=
     expect({ ...parseEnv(text) }).toEqual({ API_URL: '', MODE: '', KEY: '' });
   });
 
-  it('changes nothing the second time', () => {
+  it('adds nothing the second time', () => {
     const { text } = addToExample(undefined, variables);
-    expect(addToExample(text, variables)).toEqual({ text, added: [] });
+    expect(addToExample(text, variables)).toEqual({ text: '', added: [] });
   });
 
-  it('keeps every line of an existing file, and adds what is missing', () => {
+  it('adds only what an existing file does not list', () => {
     const existing = '# my own note\nOLD=1\n  export API_URL = https://example.com\n#MODE=dev';
-    expect(addToExample(existing, variables)).toEqual({ text: `${existing}\n\n# Required\nKEY=\n`, added: ['KEY'] });
+    expect(addToExample(existing, variables)).toEqual({ text: '\n\n# Required\nKEY=\n', added: ['KEY'] });
   });
 
-  it('keeps Windows line ends', () => {
-    expect(addToExample('API_URL=\r\nMODE=\r\n', variables).text).toBe('API_URL=\r\nMODE=\r\n\r\n# Required\r\nKEY=\r\n');
+  it('uses the line ends of the file', () => {
+    expect(addToExample('API_URL=\r\nMODE=\r\n', variables).text).toBe('\r\n# Required\r\nKEY=\r\n');
   });
 });

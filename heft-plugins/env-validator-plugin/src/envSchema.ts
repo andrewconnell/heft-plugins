@@ -1,9 +1,10 @@
-import { Ajv, type AnySchemaObject, type ErrorObject, type Options } from 'ajv';
+import { Ajv, type AnySchemaObject, type ErrorObject, type Options, type ValidateFunction } from 'ajv';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import formatsPlugin from 'ajv-formats';
 
 // Values can be secrets. Nothing in this file puts one in a message: the
-// texts are made from the schema, and never from the validator's data.
+// texts are made from the schema, and never from the validator's data. A name
+// can hold a part of a value too, when a line in .env is broken.
 
 export interface IVariable {
   name: string;
@@ -14,8 +15,11 @@ export interface IVariable {
 
 export interface IEnvSchema {
   variables: IVariable[];
-  /** Returns one message for each problem. `sources` says where each variable is set. */
-  check(env: Record<string, string | undefined>, sources: Record<string, string>): string[];
+  /**
+   * Returns one message for each problem. `inEnvironment` has the names that
+   * are set in the real environment. The others come from the env file.
+   */
+  check(env: Record<string, string | undefined>, inEnvironment: ReadonlySet<string>): string[];
 }
 
 // These count or name every variable, and the environment always holds
@@ -37,20 +41,55 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** The part of a schema that a `$ref` such as `#/definitions/port` names. */
+function lookUp(root: AnySchemaObject, $ref: string): unknown {
+  return $ref
+    .slice(2)
+    .split('/')
+    .map((part) => decodeURIComponent(part).replaceAll('~1', '/').replaceAll('~0', '~'))
+    .reduce<unknown>((parent, part) => (isObject(parent) || Array.isArray(parent) ? (parent as Record<string, unknown>)[part] : undefined), root);
+}
+
 /** Follows a `$ref` to another place in the same schema. */
 function resolve(root: AnySchemaObject, schema: unknown): Record<string, unknown> {
   let found = schema;
   // A limit, because a $ref can lead back to itself.
   for (let step = 0; step < 10 && isObject(found) && typeof found.$ref === 'string' && found.$ref.startsWith('#/'); step++) {
     const { $ref, ...own } = found;
-    const target = String($ref)
-      .slice(2)
-      .split('/')
-      .map((part) => decodeURIComponent(part).replaceAll('~1', '/').replaceAll('~0', '~'))
-      .reduce<unknown>((parent, part) => (isObject(parent) ? parent[part] : undefined), root);
+    const target = lookUp(root, String($ref));
     found = isObject(target) ? { ...target, ...own } : own;
   }
   return isObject(found) ? found : {};
+}
+
+/** Every key and text in a schema, which are safe to show. */
+function textsIn(value: unknown): string[] {
+  if (typeof value === 'string') return [value];
+  if (typeof value !== 'object' || value === null) return [];
+  return [...(Array.isArray(value) ? [] : Object.keys(value)), ...Object.values(value).flatMap(textsIn)];
+}
+
+/**
+ * Puts the target of each local `$ref` in its place. Ajv's errors then say
+ * which part of an `anyOf` they are in, which a `$ref` hides. A `$ref` that
+ * leads back to itself stays.
+ */
+function inline(root: AnySchemaObject, schema: unknown, open: string[] = []): unknown {
+  if (Array.isArray(schema)) return schema.map((item) => inline(root, item, open));
+  if (!isObject(schema)) return schema;
+  const { $ref, ...own } = schema;
+  const local = typeof $ref === 'string' && $ref.startsWith('#/') && !open.includes($ref) ? $ref : undefined;
+  const rest = Object.fromEntries(
+    Object.entries(local ? own : schema).map(([key, value]) => [
+      key,
+      // These hold values, or the targets themselves.
+      ['const', 'enum', 'default', 'examples', 'definitions', '$defs'].includes(key) ? value : inline(root, value, open)
+    ])
+  );
+  if (!local) return rest;
+  const target = inline(root, lookUp(root, local), [...open, local]);
+  if (Object.keys(own).length === 0) return target;
+  return { ...rest, allOf: [...(Array.isArray(rest.allOf) ? rest.allOf : []), target] };
 }
 
 function typesOf({ type }: Record<string, unknown>): string[] {
@@ -105,7 +144,19 @@ export function readEnvSchema(text: string, envFile: string): IEnvSchema {
   }
   // $schema only picks the validator, which knows one spelling of its address.
   const root: AnySchemaObject = { ...rest, type: 'object' };
-  const validate = createValidator($schema).compile(root);
+  const compile = (schema: AnySchemaObject): ValidateFunction => createValidator($schema).compile(schema);
+  // First as it is, so that an error names the place in the user's file.
+  let validate = compile(root);
+  const { $id: _id, ...withoutId } = root;
+  // An $id or anchor inside the schema changes what a $ref means.
+  if (!/"\$(id|anchor|dynamicAnchor)":/.test(JSON.stringify(withoutId))) {
+    try {
+      validate = compile(inline(root, root) as AnySchemaObject);
+    } catch {
+      // Strict mode can refuse types side by side that a $ref kept apart.
+      // The schema is valid, so use it as it is.
+    }
+  }
 
   const properties = (root.properties ?? {}) as Record<string, unknown>;
   const required = new Set((root.required ?? []) as string[]);
@@ -122,7 +173,8 @@ export function readEnvSchema(text: string, envFile: string): IEnvSchema {
     }
   }
 
-  const check: IEnvSchema['check'] = (env, sources) => {
+  const safeNames = new Set(textsIn(root));
+  const check: IEnvSchema['check'] = (env, inEnvironment) => {
     // No prototype, or a variable named "constructor" would always be set.
     const data = Object.create(null) as Record<string, string | number | boolean>;
     for (const [name, value] of Object.entries(env)) if (value) data[name] = value;
@@ -131,7 +183,7 @@ export function readEnvSchema(text: string, envFile: string): IEnvSchema {
       if (typeof value === 'string') data[name] = convert(value, typesOf(schema));
     }
 
-    const where = (name: string): string => (Object.hasOwn(sources, name) ? ` (set in ${sources[name]})` : '');
+    const where = (name: string): string => ` (set in ${inEnvironment.has(name) ? 'the environment' : envFile})`;
     const missing = (name: string): string => (env[name] === '' ? `${name} is empty${where(name)}` : `${name} is missing`);
     const describe = ({ keyword, instancePath, params, message }: ErrorObject): string => {
       const name = instancePath.slice(1).replaceAll('~1', '/').replaceAll('~0', '~');
@@ -146,19 +198,26 @@ export function readEnvSchema(text: string, envFile: string): IEnvSchema {
         if (keyword === 'false schema') return 'must not be set';
         return SAFE_MESSAGES.has(keyword) ? String(message) : `does not meet "${keyword}"`;
       };
-      return `${name} ${rule()}${where(name)}`;
+      // Node.js takes all text before a "=" as the name, so in a broken line
+      // of the env file that can be a value.
+      const shown = safeNames.has(name) || inEnvironment.has(name) ? name : 'A variable whose name is not in the schema';
+      return `${shown} ${rule()}${where(name)}`;
     };
 
     validate(data);
     // "if" adds nothing to the problems that its "then" or "else" found.
-    const errors = (validate.errors ?? []).filter(({ keyword }) => keyword !== 'if');
+    // The same goes for the parts of a nested "propertyNames".
+    const errors = (validate.errors ?? []).filter(({ keyword, propertyName }) => keyword !== 'if' && propertyName === undefined);
     // One problem for a choice, and not one for each way to meet it.
     const choices = errors.filter(({ keyword }) => keyword === 'anyOf' || keyword === 'oneOf');
     const inside = (error: ErrorObject, choice: ErrorObject): boolean => error.schemaPath.startsWith(`${choice.schemaPath}/`);
+    const partsOf = (choice: ErrorObject): ErrorObject[] => errors.filter((error) => inside(error, choice));
     const problems = errors
       .filter((error) => !choices.some((choice) => inside(error, choice)))
       .map((error) => {
-        const ways = choices.includes(error) ? errors.filter((other) => inside(other, error)).map(describe) : [];
+        // A choice inside this one adds only its parts.
+        const parts = choices.includes(error) ? partsOf(error) : [];
+        const ways = parts.filter((part) => !choices.includes(part) || partsOf(part).length === 0).map(describe);
         return ways.length > 0 ? `One of these must be fixed: ${[...new Set(ways)].join('; ')}` : describe(error);
       });
     return [...new Set(problems)].map((problem) =>

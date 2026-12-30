@@ -26,16 +26,15 @@ function unlisted(text: string, variables: IVariable[]): IVariable[] {
 }
 
 /**
- * Returns the new text of `.env.example`, and the names that it adds. Gets
- * the schema's variables only, so that it cannot write a value. The lines of
- * an existing file stay as they are.
+ * Returns the text to add at the end of `.env.example`, and the names in it.
+ * Gets the schema's variables only, so that it cannot write a value.
  */
 export function addToExample(existing: string | undefined, variables: IVariable[]): { text: string; added: string[] } {
   const added = unlisted(existing ?? '', variables);
   const names = added.map(({ name }) => name);
-  if (existing !== undefined && added.length === 0) return { text: existing, added: names };
+  if (existing !== undefined && added.length === 0) return { text: '', added: names };
   const lines = added.flatMap(describe);
   if (!existing) return { text: `${[...HEADER, ...lines].join('\n')}\n`, added: names };
   const end = existing.includes('\r\n') ? '\r\n' : '\n';
-  return { text: `${existing.replace(/(\r?\n)*$/, '')}${end}${lines.join(end)}${end}`, added: names };
+  return { text: `${existing.endsWith('\n') ? '' : end}${lines.join(end)}${end}`, added: names };
 }

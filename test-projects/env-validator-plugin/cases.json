@@ -96,6 +96,26 @@
       }
     },
     {
+      "name": "a broken line in .env fails the build, and no part of it is shown",
+      "files": "broken-env",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "A variable whose name is not in the schema must match format \"uri\" \\(set in \\.env\\)"
+        ],
+        "noOutput": [
+          "not-a-real-secret",
+          "KEYnotARealSecret",
+          "tok",
+          "\\[build:"
+        ]
+      }
+    },
+    {
       "name": "a schemaFile that does not exist fails the build and names the option",
       "files": "missing-schema",
       "command": [

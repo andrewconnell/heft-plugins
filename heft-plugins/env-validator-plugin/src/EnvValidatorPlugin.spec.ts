@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
 import EnvValidatorPlugin, { type IEnvValidatorPluginOptions } from './EnvValidatorPlugin.js';
 import { withFakeHeft, type IFakeHeft } from './fakeHeft.spec.util.js';
@@ -68,6 +68,28 @@ describe('EnvValidatorPlugin', () => {
     });
   });
 
+  it('prefers the environment for a variable that is not at the top of the schema', async () => {
+    const schema = { if: true, then: { properties: { [NAME]: { const: 'good' } }, required: [NAME] } };
+    await use(undefined, { 'env.schema.json': JSON.stringify(schema), '.env': `${NAME}=bad` }, async (heft) => {
+      process.env[NAME] = 'good';
+      await heft.run();
+      expect(heft.errors).toEqual([]);
+      process.env[NAME] = 'wrong';
+      heft.write('.env', `${NAME}=good`);
+      await heft.run();
+      expect(heft.errors).toEqual([`${NAME} must be good (set in the environment)`]);
+    });
+  });
+
+  it('never shows a name that it read from a broken line of .env', async () => {
+    const schema = { patternProperties: { '^CONTOSO_': { type: 'string', format: 'uri' } } };
+    const env = `CONTOSO_API_KEY: https://h/?tok=abc\nCONTOSO_TOKEN ${SECRET}==\nCONTOSO_KEYs3cr3t==\n`;
+    await use(undefined, { 'env.schema.json': JSON.stringify(schema), '.env': env }, async (heft) => {
+      await heft.run();
+      expect(heft.errors).toEqual(['A variable whose name is not in the schema must match format "uri" (set in .env)']);
+    });
+  });
+
   it('does not change the environment', async () => {
     await use(undefined, { 'env.schema.json': SCHEMA, '.env': `${NAME}=1` }, async (heft) => {
       await heft.run();
@@ -128,6 +150,30 @@ describe('EnvValidatorPlugin', () => {
       await heft.run();
       expect(heft.lines).toContain(`Added to .env.example: ${NAME}`);
       expect(readFileSync(file, 'utf-8')).toBe(`# mine\n\n# Required, integer\n${NAME}=\n`);
+    });
+  });
+
+  it('keeps every byte of an existing .env.example', async () => {
+    await use({ writeExample: true }, { 'env.schema.json': SCHEMA, '.env.example': '\uFEFFOLD=1 \r\n\r\n\r\n' }, async (heft) => {
+      const file = path.join(heft.root, '.env.example');
+      const before = readFileSync(file);
+      await heft.run();
+      const after = readFileSync(file);
+      expect(after.subarray(0, before.length).equals(before)).toBe(true);
+      expect(after.subarray(before.length).toString()).toBe(`\r\n# Required, integer\r\n${NAME}=\r\n`);
+    });
+  });
+
+  it.each([
+    ['Latin-1', Buffer.from('# caf\u00e9\n', 'latin1')],
+    ['UTF-16', Buffer.from('\uFEFFOLD=1\n', 'utf16le')],
+    ['UTF-16 without a mark', Buffer.from('OLD=1\n', 'utf16le')]
+  ])('leaves a .env.example in %s alone, and says so', async (_encoding, bytes) => {
+    await use({ writeExample: true }, { 'env.schema.json': SCHEMA }, async (heft) => {
+      const file = path.join(heft.root, '.env.example');
+      writeFileSync(file, bytes);
+      await expect(heft.run()).rejects.toThrow('Could not write .env.example: it is not UTF-8 text. Save it as UTF-8');
+      expect(readFileSync(file).equals(bytes)).toBe(true);
     });
   });
 

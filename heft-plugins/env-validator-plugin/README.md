@@ -105,6 +105,7 @@ A variable is always text. The plugin converts it to the `type` that the schema 
 
 - **Rules for one variable:** `enum`, `const`, `pattern`, `format`, `minLength`, `maxLength`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum` and `multipleOf`. The formats are those of [`ajv-formats`](https://ajv.js.org/packages/ajv-formats.html), such as `uri`, `email`, `uuid` and `date`
 - **Rules between variables:** `required`, `if` with `then` and `else`, `anyOf`, `oneOf`, `allOf`, `not`, and `dependencies` or `dependentRequired`. A `type` inside one of these checks the variable, and does not convert it. Give the variable its `type` in `properties` too
+- **Rules for names that the schema does not list:** `patternProperties`, and `additionalProperties` inside `allOf` and the like. When a variable from `envFile` breaks such a rule, the message says `A variable whose name is not in the schema`. The plugin does not show the name, because Node.js takes everything before the first `=` of a line as the name, and in a broken line that can be a part of a secret. Several of them give one message. List a variable in `properties` to see its name
 - **Ignored:** `additionalProperties` at the top of the schema. The environment always has variables that the schema does not list, such as `PATH`
 - **Not possible:** `propertyNames`, `minProperties`, `maxProperties` and `unevaluatedProperties` at the top of the schema, a variable that is an `array` or an `object`, and a `$ref` to another file. These fail the build
 
@@ -114,7 +115,7 @@ A keyword or format that does not exist fails the build, so a typing error such 
 
 It writes `.env.example` in the project folder, from the schema only. Each variable gets its description, whether it is required, its type or allowed values, and an empty value. Commit the file.
 
-If the file exists, every line in it stays. The plugin adds only the variables that the file does not list, at the end. A variable in a comment, such as `#API_URL=`, counts as listed. It does not remove old variables, or update a description that changed. Delete the file to have it written again.
+If the file exists, everything in it stays. The plugin adds only the variables that the file does not list, at the end. A file that is not UTF-8 text fails the build, and is not changed. A variable in a comment, such as `#API_URL=`, counts as listed. It does not remove old variables, or update a description that changed. Delete the file to have it written again.
 
 It is written in every kind of build, also when the check then fails.
 
@@ -158,11 +159,13 @@ Use other files, and keep `.env.example` up to date. In `config/heft.json`:
 - **`… is missing. Set it in the environment or in .env`** The variable is required and not set.
 - **`… is empty (set in …)`** The variable is required and has no value. If it is empty in the environment, a value in `.env` does not help: remove it from the environment, or give it a value there. On a build server, this is often a secret that does not exist or that the build may not read.
 - **`… must be integer (set in …)`,** or another rule: the value does not fit the schema. The message says where the value comes from, and does not show it.
+- **`A variable whose name is not in the schema must … (set in .env)`** A rule such as `patternProperties` found it. Look in `envFile` for a line without a `=` after the name, or a value that is on more than one line without quotes. Otherwise, check the variables that the rule is for.
 - **`One of these must be fixed: …`** The schema has an `anyOf` or `oneOf`, and no choice in it fits.
 - **`the variables do not meet "…"`** A rule between variables does not fit, such as a `oneOf` with more than one choice that does.
 - **`… is not a schema that this plugin can use: …`** The message has the reason. `strict mode: missing type "string"` means that a rule such as `pattern` needs `"type": "string"` next to it.
 - **`The "schemaFile" option is "…", and … does not exist.`** The path starts at the project folder, not at `config/`.
 - **`Could not read …`, `Could not write .env.example …`** The build has no access, or a folder has that name.
+- **`Could not write .env.example: it is not UTF-8 text.`** Save the file as UTF-8 in your editor, or delete it to have it written again.
 - **`"writeExample" writes .env.example, which is also the "envFile" option.`** Read from another file, or turn off `writeExample`.
 - **The check passes, and the variable is `undefined` in the build.** It is only in `.env`, and nothing loads that file. See the top of this page.
 - **Other tasks start before the check is done.** The task is in the `build` phase, or `build` does not have `"phaseDependencies": ["check-env"]`.

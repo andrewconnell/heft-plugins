@@ -4,8 +4,12 @@ const SECRET = 'not-a-real-secret';
 
 /** Checks `env`, which is set in the environment, with a schema. */
 function check(schema: object, env: Record<string, string>): string[] {
-  const sources = Object.fromEntries(Object.keys(env).map((name) => [name, 'the environment']));
-  return readEnvSchema(JSON.stringify(schema), '.env').check(env, sources);
+  return readEnvSchema(JSON.stringify(schema), '.env').check(env, new Set(Object.keys(env)));
+}
+
+/** Checks `env`, which is set in `.env`, with a schema. */
+function checkFile(schema: object, env: Record<string, string>): string[] {
+  return readEnvSchema(JSON.stringify(schema), '.env').check(env, new Set());
 }
 
 const one = (schema: object): object => ({ properties: { A: schema } });
@@ -88,6 +92,31 @@ describe('readEnvSchema', () => {
     expect(check({ oneOf: schema.anyOf }, { KEY: SECRET, CERT: SECRET })).toEqual(['the variables do not meet "oneOf"']);
   });
 
+  it('reports a choice through a $ref as one problem', () => {
+    const definitions = {
+      key: { type: 'object', required: ['KEY'], properties: { ID: { $ref: '#/definitions/id' } } },
+      cert: { type: 'object', required: ['CERT'] },
+      id: { type: 'string', minLength: 2 },
+      choice: { type: 'object', anyOf: [{ $ref: '#/definitions/key' }, { $ref: '#/definitions/cert' }] }
+    };
+    const expected = ['One of these must be fixed: KEY is missing; CERT is missing. Set it in the environment or in .env'];
+    expect(check({ definitions, anyOf: definitions.choice.anyOf }, {})).toEqual(expected);
+    expect(check({ definitions, allOf: [{ $ref: '#/definitions/choice' }] }, {})).toEqual(expected);
+    expect(check({ definitions, anyOf: [{ $ref: '#/definitions/choice' }, { required: ['CERT'] }] }, {})).toEqual(expected);
+    // the same rule outside the choice is a problem of its own
+    expect(check({ definitions, allOf: [{ $ref: '#/definitions/key' }], ...definitions.choice }, {})).toHaveLength(2);
+  });
+
+  it('still reads a $ref that leads back to itself, or to a schema with an $id', () => {
+    const loop = { definitions: { a: { type: 'object', required: ['A'], allOf: [{ anyOf: [true, { $ref: '#/definitions/a' }] }] } }, $ref: '#/definitions/a' };
+    expect(check(loop, {})).toEqual(['A is missing. Set it in the environment or in .env']);
+    const id = { definitions: { a: { $id: 'a', type: 'object', required: ['A'] } }, allOf: [{ $ref: '#/definitions/a' }, { $ref: '#/definitions/a' }] };
+    expect(check(id, {})).toEqual(['A is missing. Set it in the environment or in .env']);
+    // Ajv takes these types through a $ref, and refuses them in one place
+    const items = { a: { type: 'number', allOf: [{ $ref: '#/definitions/b' }] }, b: { type: 'number', maximum: 5 } };
+    expect(check({ definitions: items, ...one({ type: 'integer', $ref: '#/definitions/a' }) }, { A: '6' })).toHaveLength(1);
+  });
+
   it('ignores the variables that the schema does not list', () => {
     expect(check({ ...one({ type: 'string' }), additionalProperties: false }, { A: 'x', PATH: '/bin' })).toEqual([]);
   });
@@ -95,6 +124,33 @@ describe('readEnvSchema', () => {
   it('does not name a variable that a nested additionalProperties finds', () => {
     const problems = check({ allOf: [{ additionalProperties: false }] }, { [SECRET]: 'x' });
     expect(problems).toEqual(['the variables do not meet "additionalProperties"']);
+  });
+
+  // A broken line in .env can put a part of a value in a name.
+  it.each([
+    ['patternProperties', { patternProperties: { '^KEY': { type: 'integer' } } }],
+    ['a nested additionalProperties', { allOf: [{ additionalProperties: { type: 'integer' } }] }],
+    ['a $ref', { definitions: { a: { type: 'object', patternProperties: { '^KEY': { type: 'integer' } } } }, allOf: [{ $ref: '#/definitions/a' }] }],
+    ['then', { if: true, then: { patternProperties: { '^KEY': { type: 'integer' } } } }],
+    ['anyOf', { anyOf: [{ patternProperties: { '^KEY': { type: 'integer' } } }] }],
+    ['a nested propertyNames', { allOf: [{ propertyNames: { maxLength: 2 } }] }],
+    ['a choice for one variable', { patternProperties: { '^KEY': { anyOf: [{ type: 'integer' }, { type: 'boolean' }] } } }],
+    ['dependentSchemas', { dependencies: { MODE: { patternProperties: { '^KEY': false } } } }]
+  ])('does not show a name that only .env has, with %s', (_keyword, schema) => {
+    for (const name of [`KEY: https://h/?tok${SECRET}`, 'KEYs3cr3t', `KEY ${SECRET}`]) {
+      const problems = checkFile(schema, { MODE: 'x', [name]: 'x' });
+      expect(problems).toHaveLength(1);
+      expect(problems.join()).not.toMatch(/s3cr3t|not-a-real|https/);
+    }
+  });
+
+  it('shows a name that the schema or the environment has', () => {
+    const schema = { patternProperties: { '^KEY': { type: 'integer' } }, then: { properties: { KEY_A: { type: 'integer' } } }, if: false };
+    expect(checkFile(schema, { KEY_A: 'x' })).toEqual(['KEY_A must be integer (set in .env)']);
+    expect(checkFile(schema, { KEY_B: 'x' })).toEqual([
+      'A variable whose name is not in the schema must be integer (set in .env)'
+    ]);
+    expect(check(schema, { KEY_B: 'x' })).toEqual(['KEY_B must be integer (set in the environment)']);
   });
 
   it.each(['http://json-schema.org/draft-07/schema#', 'https://json-schema.org/draft-07/schema', 'https://json-schema.org/draft/2020-12/schema'])(

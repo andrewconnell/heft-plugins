@@ -1,4 +1,5 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { isUtf8 } from 'node:buffer';
+import { appendFile, readFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { parseEnv } from 'node:util';
 import type { HeftConfiguration, IHeftTaskPlugin, IHeftTaskSession } from '@rushstack/heft';
@@ -25,13 +26,20 @@ interface IInputs {
 }
 
 /** Returns undefined for a file that does not exist. */
-async function read(file: string): Promise<string | undefined> {
+async function read(file: string): Promise<Buffer | undefined> {
   try {
-    return await readFile(file, 'utf-8');
+    return await readFile(file);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw error;
   }
+}
+
+/** Throws when the text has another encoding, such as Latin-1 or UTF-16. */
+function decode(bytes: Buffer): string {
+  // UTF-16 without a mark is valid UTF-8, with zeros in it.
+  if (isUtf8(bytes) && !bytes.includes(0)) return bytes.toString('utf-8');
+  throw new Error('it is not UTF-8 text. Save it as UTF-8, or delete it to have it written again');
 }
 
 export default class EnvValidatorPlugin implements IHeftTaskPlugin<IEnvValidatorPluginOptions> {
@@ -47,7 +55,7 @@ export default class EnvValidatorPlugin implements IHeftTaskPlugin<IEnvValidator
 
     const readInput = async (option: string, name: string, file: string): Promise<string | undefined> => {
       try {
-        return await read(file);
+        return (await read(file))?.toString('utf-8');
       } catch (error) {
         throw new Error(
           `Could not read ${name}: ${(error as Error).message}. Make it a file that the build can read, or change the "${option}" option in config/heft.json.`
@@ -67,10 +75,12 @@ export default class EnvValidatorPlugin implements IHeftTaskPlugin<IEnvValidator
         );
       }
       try {
-        const existing = await read(examplePath);
+        const bytes = await read(examplePath);
+        const existing = bytes && decode(bytes);
         const { text, added } = addToExample(existing, variables);
-        if (text === existing) return;
-        await writeFile(examplePath, text);
+        if (!text) return;
+        // Only adds, so that what is in the file stays as it is.
+        await appendFile(examplePath, text);
         logger.terminal.writeLine(existing === undefined ? `Wrote ${EXAMPLE_FILE}` : `Added to ${EXAMPLE_FILE}: ${added.join(', ')}`);
       } catch (error) {
         throw new Error(
@@ -103,20 +113,18 @@ export default class EnvValidatorPlugin implements IHeftTaskPlugin<IEnvValidator
       const fromFile = inputs.env === undefined ? {} : parseEnv(inputs.env.replace(/^\uFEFF/, ''));
       // Read now and not in apply(), because an earlier task can set variables.
       const env: NodeJS.Dict<string> = { ...fromFile, ...process.env };
-      const sources = Object.fromEntries(
-        Object.keys(env).map((name) => [name, process.env[name] === undefined ? envFile : 'the environment'])
-      );
+      const inEnvironment = new Set(Object.keys(process.env));
       for (const { name } of schema.variables) {
         // On Windows, only a lookup by name ignores upper and lower case.
         const value = process.env[name];
         if (value === undefined) continue;
         env[name] = value;
-        sources[name] = 'the environment';
+        inEnvironment.add(name);
       }
       const count = schema.variables.length === 1 ? '1 variable' : `${schema.variables.length} variables`;
       const source = inputs.env === undefined ? `the environment. There is no ${envFile}` : `the environment and ${envFile}`;
       logger.terminal.writeLine(`Checked ${count} with ${schemaFile}, from ${source}`);
-      return schema.check(env, sources);
+      return schema.check(env, inEnvironment);
     };
 
     const report = (problems: string[]): void => {
