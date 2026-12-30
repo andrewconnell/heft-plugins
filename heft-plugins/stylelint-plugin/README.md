@@ -2,9 +2,13 @@
 
 Checks the stylesheets of a SharePoint Framework project with Stylelint, in every build.
 
+[Documentation](https://heftplugins.andrewconnell.com/plugins/stylelint/) · [Runbook for AI agents](https://heftplugins.andrewconnell.com/plugins/stylelint/llms.txt) · [All plugins](https://heftplugins.andrewconnell.com/)
+
 SharePoint Framework (SPFx) projects lint TypeScript, but not SCSS. This plugin runs [Stylelint](https://stylelint.io/) as a Heft task, and fails the build when it finds an error. It works without any options and collects no data.
 
 ## Install
+
+The project must build with Heft, as new projects do from SPFx 1.22 on. A project that builds with gulp cannot use this plugin.
 
 ```bash
 npm install --save-dev @andrewconnell/heft-stylelint-plugin
@@ -35,6 +39,8 @@ Add the task to `config/heft.json`. A new SPFx project does not have this file, 
 ```
 
 If the file exists, add only the `stylelint` task to `phasesByName.build.tasksByName`.
+
+Then run `npx heft build --clean`. The output has a line such as `[build:stylelint] Stylelint 18.3.0: checked 1 file with …`.
 
 The task runs in `heft build`, `heft test` and `heft start`. While `heft start` runs, it checks again when a stylesheet or the Stylelint config changes.
 

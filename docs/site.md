@@ -32,6 +32,8 @@ A new plugin needs no change in `site/`.
 | `llms.txt`, which the agent prompt points to | `RUNBOOK.md` |
 | `index.md` | `README.md`, with the version and the links that the page adds |
 
+The README's line of links to the site is for people who come from npm. The page and its `index.md` have those links already, so the build leaves the line out.
+
 The build fails, and names the file, when:
 
 - the README has no "Install", "Configure", "Options" or "Supported versions" section

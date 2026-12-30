@@ -56,7 +56,7 @@
     "sharepoint-framework",
     "spfx"
   ],
-  "homepage": "https://github.com/andrewconnell/heft-plugins/tree/main/heft-plugins/{{name}}-plugin#readme",
+  "homepage": "https://heftplugins.andrewconnell.com/plugins/{{name}}/",
   "bugs": {
     "url": "https://github.com/andrewconnell/heft-plugins/issues"
   },

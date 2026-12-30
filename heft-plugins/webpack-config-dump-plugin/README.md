@@ -2,9 +2,13 @@
 
 Writes the final webpack config of a SharePoint Framework build to a JSON file.
 
+[Documentation](https://heftplugins.andrewconnell.com/plugins/webpack-config-dump/) · [Runbook for AI agents](https://heftplugins.andrewconnell.com/plugins/webpack-config-dump/llms.txt) · [All plugins](https://heftplugins.andrewconnell.com/)
+
 SharePoint Framework (SPFx) projects have no `webpack.config.js`. The build creates the config, and patches and plugins change it, so there is no file that shows what webpack gets. This plugin writes that file in every build. It does not change the config, works without any options and collects no data.
 
 ## Install
+
+The project must build with Heft, as new projects do from SPFx 1.22 on. A project that builds with gulp cannot use this plugin.
 
 ```bash
 npm install --save-dev @andrewconnell/heft-webpack-config-dump-plugin
@@ -33,6 +37,8 @@ Add the task to `config/heft.json`. A new SPFx project does not have this file, 
 ```
 
 If the file exists, add only the `webpack-config-dump` task to `phasesByName.build.tasksByName`.
+
+Then run `npx heft build --clean`. The output has the line `[build:webpack-config-dump] Wrote temp/webpack/config/webpack.dev.json`.
 
 Each kind of build writes its own file in `temp/webpack/config`:
 

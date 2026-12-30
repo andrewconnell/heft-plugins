@@ -15,7 +15,7 @@ Packages that are not Heft plugins, in `packages/`, meet the rules that apply to
 
 - The folder is a project in `rush.json`, and has an entry in `release-please-config.json` and in `.release-please-manifest.json`, where a new package starts at `0.0.0` **(checked)**
 - The package is `@andrewconnell/heft-<name>-plugin`, in `heft-plugins/<name>-plugin` **(checked)**
-- `package.json` has the same fields, in the same order, as the stylelint plugin's. Repository **(checked)**, homepage and issue links point to this repo
+- `package.json` has the same fields, in the same order, as the stylelint plugin's. Repository **(checked)** and issue links point to this repo. `homepage` is the plugin's page on the site **(checked)**
 - npm gets `lib/`, `heft-plugin.json`, `package.json`, `README.md`, `RUNBOOK.md` and `LICENSE`, and nothing else. Compiled tests stay out **(checked)**
 - `LICENSE` is MIT, and names Andrew Connell as the copyright holder **(checked: the holder)**
 - No telemetry, and no install scripts (`preinstall`, `install`, `postinstall`, `prepare`) **(checked)**. The check knows common telemetry packages by name, so review still looks for others
@@ -51,6 +51,8 @@ Packages that are not Heft plugins, in `packages/`, meet the rules that apply to
 ## Docs
 
 - `README.md`, in this order: what it does, install, `heft.json` snippet, options, examples, troubleshooting
+- Above its first section, `README.md` has the line that links to the plugin's page, its runbook and the catalog **(checked)**. The site leaves this line out of the page
+- Links in `README.md` are full addresses, so that they work on npm
 - The options table matches the JSON schema
 - Before its first release, the plugin gets a row in the root `README.md`, under its category, with links to its page, its npm package and its runbook **(checked by `scripts/root-readme.mts`, once it is released)**
 - `RUNBOOK.md` for agents, in this order: what it does and where it ends, what to check first, what needs the person's approval, steps with a check after each, how to undo it, what to hand back. It adds to an existing `heft.json` and never replaces it, is safe to run again, and never merges
