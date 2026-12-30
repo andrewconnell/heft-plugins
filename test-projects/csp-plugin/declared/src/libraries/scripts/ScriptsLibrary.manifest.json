@@ -1,0 +1,9 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx/client-side-library-manifest.schema.json",
+  "id": "5a1d3c0e-7f3b-4a53-9a55-0e2f1d7c8b46",
+  "alias": "ScriptsLibrary",
+  "componentType": "Library",
+  "version": "*",
+  "manifestVersion": 2,
+  "requiresCustomScript": false
+}

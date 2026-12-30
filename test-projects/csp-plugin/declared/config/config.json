@@ -1,0 +1,32 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/config.2.0.schema.json",
+  "version": "2.0",
+  "bundles": {
+    "hello-world-web-part": {
+      "components": [
+        {
+          "entrypoint": "./lib/webparts/helloWorld/HelloWorldWebPart.js",
+          "manifest": "./src/webparts/helloWorld/HelloWorldWebPart.manifest.json"
+        }
+      ]
+    },
+    "scripts-library": {
+      "components": [
+        {
+          "entrypoint": "./lib/libraries/scripts/ScriptsLibrary.js",
+          "manifest": "./src/libraries/scripts/ScriptsLibrary.manifest.json"
+        }
+      ]
+    }
+  },
+  "externals": {
+    "example-chart": {
+      "path": "https://chart.example.com/npm/chart.min.js",
+      "globalName": "ExampleChart"
+    },
+    "never-imported": "https://never.example.com/a.js"
+  },
+  "localizedResources": {
+    "HelloWorldWebPartStrings": "lib/webparts/helloWorld/loc/{locale}.js"
+  }
+}

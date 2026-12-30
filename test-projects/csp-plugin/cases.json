@@ -1,0 +1,154 @@
+{
+  "cases": [
+    {
+      "name": "a new project passes with no options, and needs no origins",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:csp\\] Found no script origins in the bundles"
+        ]
+      }
+    },
+    {
+      "name": "a new project needs no origins in a production build",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:csp\\] Found no script origins in the bundles"
+        ]
+      }
+    },
+    {
+      "name": "lists externals and scripts that the code loads, and not links or unused externals",
+      "files": "scripts",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:csp\\] Found 2 script origins in the bundles",
+          "https://analytics\\.example\\.net\\s+(?:\\[build:csp\\])?\\s+Add it to \"Trusted script sources\" in the SharePoint admin center: src/libraries/scripts/ScriptsLibrary\\.ts$",
+          "https://chart\\.example\\.com\\s+(?:\\[build:csp\\])?\\s+SharePoint adds it when the solution is installed: \"example-chart\" in \"externals\""
+        ],
+        "noOutput": [
+          "docs\\.example\\.com",
+          "never\\.example\\.com"
+        ]
+      }
+    },
+    {
+      "name": "lists the same origins in a production build",
+      "files": "scripts",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:csp\\] Found 2 script origins in the bundles",
+          "https://analytics\\.example\\.net\\s+(?:\\[build:csp\\])?\\s+Add it to \"Trusted script sources\" in the SharePoint admin center: src/libraries/scripts/ScriptsLibrary\\.ts$",
+          "https://chart\\.example\\.com\\s+(?:\\[build:csp\\])?\\s+SharePoint adds it when the solution is installed: \"example-chart\" in \"externals\""
+        ],
+        "noOutput": [
+          "docs\\.example\\.com",
+          "never\\.example\\.com"
+        ]
+      }
+    },
+    {
+      "name": "lists cdnBasePath when the package does not have the bundles",
+      "files": "own-cdn",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "https://cdn\\.example\\.com$",
+          "SharePoint adds it when the solution is installed: \"cdnBasePath\" in config/write-manifests\\.json",
+          "Add a slash to the end of \"cdnBasePath\""
+        ]
+      }
+    },
+    {
+      "name": "passes when every origin is declared",
+      "files": "declared",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:csp\\] Found 2 script origins in the bundles",
+          "https://analytics\\.example\\.net\\s+(?:\\[build:csp\\])?\\s+Add it to \"Trusted script sources\" in the SharePoint admin center: src/libraries/scripts/ScriptsLibrary\\.ts$",
+          "https://chart\\.example\\.com\\s+(?:\\[build:csp\\])?\\s+SharePoint adds it when the solution is installed: \"example-chart\" in \"externals\""
+        ],
+        "noOutput": [
+          "not in the \"declared\" option",
+          "not found in the bundles"
+        ]
+      }
+    },
+    {
+      "name": "an origin that is not declared fails the build",
+      "files": "undeclared",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "The bundles load scripts from https://analytics\\.example\\.net, which is not in the \"declared\" option: src/libraries/scripts/ScriptsLibrary\\.ts"
+        ],
+        "noOutput": [
+          "load scripts from https://chart"
+        ]
+      }
+    },
+    {
+      "name": "a declared entry with a path fails the build and names the option",
+      "files": "wrong",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "The \"declared\" option has \"https://cdn\\.example\\.com/npm/\""
+        ]
+      }
+    },
+    {
+      "name": "a misspelled option fails the build and names it",
+      "files": "misspelled",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\\bdeclare\\b"
+        ]
+      }
+    }
+  ]
+}

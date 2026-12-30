@@ -22,6 +22,11 @@
       "packageName": "@andrewconnell/heft-webpack-config-dump-plugin",
       "projectFolder": "heft-plugins/webpack-config-dump-plugin",
       "reviewCategory": "plugins"
+    },
+    {
+      "packageName": "@andrewconnell/heft-csp-plugin",
+      "projectFolder": "heft-plugins/csp-plugin",
+      "reviewCategory": "plugins"
     }
   ]
 }
