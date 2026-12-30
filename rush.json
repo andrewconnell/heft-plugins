@@ -47,6 +47,11 @@
       "packageName": "@andrewconnell/heft-app-catalog-deploy-plugin",
       "projectFolder": "heft-plugins/app-catalog-deploy-plugin",
       "reviewCategory": "plugins"
+    },
+    {
+      "packageName": "@andrewconnell/heft-define-plugin",
+      "projectFolder": "heft-plugins/define-plugin",
+      "reviewCategory": "plugins"
     }
   ]
 }
