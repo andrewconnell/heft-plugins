@@ -37,17 +37,23 @@ Option 1.
 
 - Add the webpack plugin in `onConfigure`, to every config when there is a list. Give each config a new `plugins` array, because configs can share one
 - Tap `done`, and never throw or reject there. Add an `Error` to `stats.compilation.errors` to fail the build
-- Look for webpack's own errors in a second tap on `done`, at stage `Number.MIN_SAFE_INTEGER`, and use that value in the normal tap. Do not call `stats.hasErrors()` in the normal tap: it is also true when another plugin has added an error, and plugins would then switch each other off. Never add an error in the early tap
+- Do not call `stats.hasErrors()` in `done`. It is also true when the bundles are fine and another plugin, or webpack's own `performance.hints: 'error'`, has added an error about them. Plugins would then switch each other off
+- Look for errors in `afterEmit` instead, at stage `Number.MIN_SAFE_INTEGER`, which is right after webpack wrote the bundles. Webpack does not run that hook when it writes nothing because of errors, as in a production build, so set the value to `true` in `compile` first. A development build writes its bundles in spite of errors, and `afterEmit` finds those
+- Use `compilation.getStats().hasErrors()` there, and not `compilation.errors.length`, which leaves out the errors of child compilations
+- Never add an error before `done`
 - When webpack has errors, stop and log one line that says so: the bundles are missing or incomplete
-- Keep that value per compiler, inside `apply`. Each config in a list has its own `stats`. In watch mode, the early tap sets the value again in each round
+- Keep that value per compiler, inside `apply`. Each config in a list has its own `stats`. In watch mode, `compile` sets the value again in each round
 - In watch mode, compare `stats.hash` with the last round. Webpack also runs when a file was saved without a change
 - Name the plugin's option in the message, because `[build:webpack]` does not say where it comes from
 
 ```ts
 apply(compiler: Compiler): void {
-  let webpackFailed = false;
-  compiler.hooks.done.tap({ name: TAP_NAME, stage: Number.MIN_SAFE_INTEGER }, (stats) => {
-    webpackFailed = stats.hasErrors();
+  let webpackFailed = true;
+  compiler.hooks.compile.tap(TAP_NAME, () => {
+    webpackFailed = true;
+  });
+  compiler.hooks.afterEmit.tap({ name: TAP_NAME, stage: Number.MIN_SAFE_INTEGER }, (compilation) => {
+    webpackFailed = compilation.getStats().hasErrors();
   });
   compiler.hooks.done.tapPromise(TAP_NAME, async (stats) => {
     if (webpackFailed) {
@@ -74,7 +80,7 @@ apply(compiler: Compiler): void {
 **Trade-offs**
 
 - The plugin is part of the webpack config, so a project's `config/spfx-customize-webpack.js` can remove it
-- A plugin that adds errors in the early stage, against this rule, looks like a webpack failure to the others
+- An error that a plugin adds before the bundles are written, such as a lint error, counts as a webpack failure
 
 ## References
 

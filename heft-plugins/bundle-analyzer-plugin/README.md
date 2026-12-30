@@ -76,8 +76,8 @@ The report has the names and folders of your source files. SPFx projects ignore 
 | `heft build --production` | Writes a report, unless `runIn` is `"development"` or `"none"` |
 | `heft build` | Writes a report only when `runIn` is `"development"` or `"all"`. Otherwise it says why there is none |
 | `heft build-watch`, `heft start` | The same, for each change that changes the bundles. Reload the page to see the new report |
-| A build with webpack errors | Writes no report, and says so. A normal build also has removed the old one by then. Watch mode keeps the report of the last good round |
-| A build that fails because another plugin adds an error after webpack, such as for a bundle that is too large | Writes a report |
+| A build with errors before webpack has written the bundles | Writes no report, and says so. A normal build also has removed the old one by then. Watch mode keeps the report of the last good round |
+| A build that fails after webpack has written the bundles, such as for a bundle that is over a size limit of webpack or of another plugin | Writes a report |
 
 `heft start` opens the SharePoint workbench in a browser. SPFx does that and not this plugin. `heft start --nobrowser` turns it off.
 

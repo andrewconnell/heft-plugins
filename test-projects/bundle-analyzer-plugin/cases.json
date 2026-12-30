@@ -103,6 +103,62 @@
       }
     },
     {
+      "name": "a build over webpack's own size limit still has a report",
+      "files": "too-large",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "size limit",
+          "\\[build:bundle-analyzer\\] Wrote temp/bundle-analyzer/report\\.html"
+        ],
+        "files": [
+          "temp/bundle-analyzer/report.html"
+        ]
+      }
+    },
+    {
+      "name": "webpack's errors stop the report of a production build",
+      "files": "webpack-error",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "missing-loader",
+          "\\[build:bundle-analyzer\\] Did not write temp/bundle-analyzer/report\\.html: webpack has errors"
+        ],
+        "noFiles": [
+          "temp/bundle-analyzer/report.html"
+        ]
+      }
+    },
+    {
+      "name": "webpack's errors stop the report of a development build",
+      "files": "webpack-error",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "missing-loader",
+          "\\[build:bundle-analyzer\\] Did not write temp/bundle-analyzer/report\\.html: webpack has errors"
+        ],
+        "noFiles": [
+          "temp/bundle-analyzer/report.html"
+        ]
+      }
+    },
+    {
       "name": "two bundles share a report, next to the project's own analyzer and SPFx's stats",
       "files": "two-bundles",
       "command": [

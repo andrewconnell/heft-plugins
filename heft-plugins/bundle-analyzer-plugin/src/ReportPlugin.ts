@@ -27,11 +27,16 @@ export class ReportPlugin {
 
   public apply(compiler: Compiler): void {
     // Heft's onEmitStats hook does not run in watch mode, and this one does.
-    // Other plugins add errors of their own in it, and the report matters
-    // most then. So look for webpack's errors before any of them runs.
-    let webpackFailed = false;
-    compiler.hooks.done.tap({ name: TAP_NAME, stage: Number.MIN_SAFE_INTEGER }, (stats) => {
-      webpackFailed = stats.hasErrors();
+    // By then, webpack's size limits and other plugins can have added errors
+    // about bundles that are fine, and the report matters most then. So look
+    // for errors right after the bundles are written. Webpack skips afterEmit
+    // when it writes none because of errors.
+    let webpackFailed = true;
+    compiler.hooks.compile.tap(TAP_NAME, () => {
+      webpackFailed = true;
+    });
+    compiler.hooks.afterEmit.tap({ name: TAP_NAME, stage: Number.MIN_SAFE_INTEGER }, (compilation) => {
+      webpackFailed = compilation.getStats().hasErrors();
     });
     compiler.hooks.done.tapPromise(TAP_NAME, async (stats) => {
       if (webpackFailed) {

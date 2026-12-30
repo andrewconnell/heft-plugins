@@ -33,35 +33,26 @@ function listProject(...configs: string[]): Record<string, string> {
   return { ...SOURCES, 'webpack.config.js': `const plugins = [];\nmodule.exports = ({ production }) => [${items.join(',\n')}];\n` };
 }
 
-/**
- * Counts the servers and programs that are started while `use` runs, and
- * stops them from starting. exec, execFile, fork and spawn all end in
- * ChildProcess.spawn, and every kind of server in net.Server.listen.
- */
-async function countStarts(use: () => Promise<void>): Promise<{ servers: number; programs: number }> {
-  const count = { servers: 0, programs: 0 };
-  const server = net.Server.prototype;
-  const program = ChildProcess.prototype as unknown as { spawn: () => number };
-  const { listen } = server;
-  const { spawn } = program;
-  server.listen = function (this: net.Server) {
-    count.servers += 1;
-    return this;
-  } as typeof listen;
-  program.spawn = () => {
-    count.programs += 1;
-    return 0;
-  };
-  try {
-    await use();
-  } finally {
-    server.listen = listen;
-    program.spawn = spawn;
-  }
-  return count;
-}
+// Stops every server and program in this file from starting, and counts them.
+// exec, execFile, fork and spawn all end in ChildProcess.spawn, and every kind
+// of server in net.Server.listen. The real ones never come back: a build that
+// goes on after its test timed out could then still open a browser.
+const starts = { servers: 0, programs: 0 };
+net.Server.prototype.listen = function (this: net.Server) {
+  // It never says that it listens, so nothing that waits for that happens.
+  starts.servers += 1;
+  return this;
+};
+(ChildProcess.prototype as unknown as { spawn: () => number }).spawn = () => {
+  starts.programs += 1;
+  return 0;
+};
 
 describe('BundleAnalyzerPlugin', () => {
+  beforeEach(() => {
+    starts.servers = starts.programs = 0;
+  });
+
   it('writes one report with every bundle of a production build', async () => {
     await withWebpack(
       PROJECT,
@@ -226,6 +217,39 @@ describe('BundleAnalyzerPlugin', () => {
     });
   });
 
+  it('leaves no report of a development build with errors, which still writes bundles', async () => {
+    await withWebpack(
+      { ...PROJECT, 'src/shared.js': 'import "./missing.js";\n' },
+      async ({ heft, build, list }) => {
+        await build();
+        expect(list('dist')).toEqual(['a.js', 'b.js']);
+        expect(heft.lines).toEqual([`Did not write ${REPORT}: webpack has errors`]);
+        expect(list(FOLDER)).toEqual([]);
+      },
+      { options: { runIn: 'all' } }
+    );
+  });
+
+  it('counts the errors of a child compilation too', async () => {
+    const files = {
+      ...SOURCES,
+      'webpack.config.js': `module.exports = ({ production }) => ({ ${COMMON}, entry: './src/a.js', output: { path: __dirname + '/dist' },
+        plugins: [{ apply: (compiler) => compiler.hooks.make.tapAsync('child', (compilation, callback) => {
+          const child = compilation.createChildCompiler('child', { filename: 'child.js' });
+          child.hooks.afterCompile.tap('child', (own) => void own.errors.push(new Error('broken child')));
+          child.runAsChild((error) => callback(error));
+        }) }] });\n`
+    };
+    await withWebpack(
+      files,
+      async ({ heft, build }) => {
+        await build();
+        expect(heft.lines).toEqual([`Did not write ${REPORT}: webpack has errors`]);
+      },
+      { options: { runIn: 'all' } }
+    );
+  });
+
   describe('when another plugin adds an error after the build', () => {
     // What ADR 0012 tells plugins to do. It taps before this plugin does.
     const guard = `const guard = { apply: (compiler) => compiler.hooks.done.tap('guard', (stats) => {
@@ -244,6 +268,23 @@ describe('BundleAnalyzerPlugin', () => {
           expect(errors).toEqual(['bundle too big']);
           expect(heft.lines).toEqual([`Wrote ${REPORT}`]);
           expect(report(REPORT)).toEqual({ 'main.js': ['./src/a.js', './src/shared.js'] });
+        },
+        { production: true }
+      );
+    });
+
+    it('still writes the report when webpack adds the error after it wrote the bundles', async () => {
+      const files = {
+        ...SOURCES,
+        'webpack.config.js': `module.exports = ({ production }) => ({ ${COMMON}, entry: './src/a.js',
+          output: { path: __dirname + '/dist' }, performance: { hints: 'error', maxAssetSize: 1 } });\n`
+      };
+      await withWebpack(
+        files,
+        async ({ heft, build, errors }) => {
+          await build();
+          expect(errors.join()).toContain('size limit');
+          expect(heft.lines).toEqual([`Wrote ${REPORT}`]);
         },
         { production: true }
       );
@@ -403,54 +444,45 @@ describe('BundleAnalyzerPlugin', () => {
 
   describe('never opens a browser or starts a server', () => {
     it('in a build', async () => {
-      const count = await countStarts(() =>
-        withWebpack(
-          PROJECT,
-          async ({ build, list }) => {
-            await build();
-            expect(list(FOLDER)).toEqual(['report.html']);
-          },
-          { production: true }
-        )
+      await withWebpack(
+        PROJECT,
+        async ({ build, list }) => {
+          await build();
+          expect(list(FOLDER)).toEqual(['report.html']);
+        },
+        { production: true }
       );
-      expect(count).toEqual({ servers: 0, programs: 0 });
+      expect(starts).toEqual({ servers: 0, programs: 0 });
     });
 
     it('in watch mode', async () => {
-      const count = await countStarts(() =>
-        withWebpack(
-          PROJECT,
-          async ({ heft, watch, list }) => {
-            await watch();
-            heft.write('src/a.js', 'console.log("changed");\n');
-            await watch();
-            expect(heft.lines).toEqual([`Wrote ${REPORT}`]);
-            expect(list(FOLDER)).toEqual(['report.html']);
-          },
-          { options: { runIn: 'all' } }
-        )
+      await withWebpack(
+        PROJECT,
+        async ({ heft, watch, list }) => {
+          await watch();
+          heft.write('src/a.js', 'console.log("changed");\n');
+          await watch();
+          expect(heft.lines).toEqual([`Wrote ${REPORT}`]);
+          expect(list(FOLDER)).toEqual(['report.html']);
+        },
+        { options: { runIn: 'all' } }
       );
-      expect(count).toEqual({ servers: 0, programs: 0 });
+      expect(starts).toEqual({ servers: 0, programs: 0 });
     });
 
-    it('and this test would notice: the analyzer does both with its own defaults', async () => {
+    it.each([
+      ['{ analyzerMode: "static" }', { servers: 0, programs: 1 }],
+      ['', { servers: 1, programs: 0 }]
+    ])('and these tests would notice: the analyzer with the options "%s" does', async (options, expected) => {
       const own = createRequire(import.meta.url).resolve('webpack-bundle-analyzer');
-      const config = (options: string): Record<string, string> => ({
+      const files = {
         ...SOURCES,
         'webpack.config.js': `const { BundleAnalyzerPlugin } = require(${JSON.stringify(own)});
           module.exports = ({ production }) => ({ ${COMMON}, entry: './src/a.js', output: { path: __dirname + '/dist' },
             infrastructureLogging: { level: 'none' }, plugins: [new BundleAnalyzerPlugin(${options})] });\n`
-      });
-      const opened = await countStarts(() => withWebpack(config('{ analyzerMode: "static" }'), ({ build }) => build()));
-      expect(opened).toEqual({ servers: 0, programs: 1 });
-      // The server never listens here, so the build would not end.
-      const served = await countStarts(() =>
-        withWebpack(config(''), async ({ build }) => {
-          void build();
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-        })
-      );
-      expect(served.servers).toBe(1);
+      };
+      await withWebpack(files, ({ build }) => build());
+      expect(starts).toEqual(expected);
     });
   });
 

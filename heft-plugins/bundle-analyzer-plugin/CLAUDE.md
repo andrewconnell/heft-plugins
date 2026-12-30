@@ -23,4 +23,4 @@ Notes for work on `@andrewconnell/heft-bundle-analyzer-plugin`. The rules for ev
 
 A test has 30 seconds, because a busy computer can take more than 5 to notice a changed file in watch mode.
 
-`countStarts` stops every program and server from starting. Use it in any test that lets `webpack-bundle-analyzer` use its defaults, or the test opens a browser.
+`BundleAnalyzerPlugin.spec.ts` replaces what starts servers and programs for the whole file, and never puts it back. Keep it that way: `webpack-bundle-analyzer` opens a browser with its defaults, and a build can go on after its test timed out. A test that uses those defaults belongs in that file.
