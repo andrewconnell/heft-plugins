@@ -63,8 +63,7 @@
           ]
         },
         "noFiles": [
-          "temp/build-metrics.json.lock",
-          "temp/build-metrics.json.tmp"
+          "temp/build-metrics.json.lock"
         ]
       }
     },

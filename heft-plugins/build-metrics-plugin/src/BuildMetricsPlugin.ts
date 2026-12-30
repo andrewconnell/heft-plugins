@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import type {
   HeftConfiguration,
@@ -54,17 +53,13 @@ export default class BuildMetricsPlugin implements IHeftLifecyclePlugin<IBuildMe
     options: IBuildMetricsPluginOptions = {}
   ): void {
     const { outputFile = DEFAULT_OUTPUT_FILE, history = DEFAULT_HISTORY } = options;
-    const filePath = path.resolve(buildFolderPath, outputFile);
-    const file = new MetricsFile(filePath, outputFile, history);
+    const file = new MetricsFile(path.resolve(buildFolderPath, outputFile), outputFile, history);
 
     // SPFx's clean deletes temp/*.json when the build phase starts. Keep
     // the earlier builds in memory until they are in the file again.
     let earlier: IBuildMetrics[] = [];
-    const phases = new Map<string, { record: PhaseRecord; tasks: IStepMetrics[] }>();
-
-    const restore = (): void => {
-      if (earlier.length > 0 && !existsSync(filePath)) file.add(earlier);
-    };
+    let failed = false;
+    const phases = new Map<string, { record: PhaseRecord; tasks: IStepMetrics[]; saved: boolean }>();
 
     // This runs before the clean. It also writes the file, so that a file
     // that cannot be written fails the build now and not a minute later.
@@ -74,16 +69,23 @@ export default class BuildMetricsPlugin implements IHeftLifecyclePlugin<IBuildMe
     });
 
     hooks.phaseStart.tap(PLUGIN_NAME, ({ operation }) => {
-      phases.set(operation.metadata.phase.phaseName, { record: operation, tasks: [] });
+      phases.set(operation.metadata.phase.phaseName, { record: operation, tasks: [], saved: false });
     });
 
-    // The clean is done when a task starts. Put the file back now, so that
-    // a build that is killed does not take the history with it.
-    hooks.taskStart.tap(PLUGIN_NAME, () => {
+    // A phase's clean is done when its first task starts. Put the builds
+    // back now, so that a build that is killed does not take them with it.
+    // Do not look whether the file exists: another build can have started
+    // after the clean, and made an empty one. Do it once, so that a file
+    // that the user deletes stays deleted.
+    hooks.taskStart.tap(PLUGIN_NAME, ({ operation }) => {
+      const phase = phases.get(operation.metadata.task.parentPhase.phaseName);
+      if (earlier.length === 0 || !phase || phase.saved) return;
+      phase.saved = true;
       try {
-        restore();
+        file.add(earlier);
       } catch {
         // the end of the build tries again, and reports it
+        failed = true;
       }
     });
 
@@ -104,7 +106,9 @@ export default class BuildMetricsPlugin implements IHeftLifecyclePlugin<IBuildMe
         // One change in a file gives several rounds, most of them cancelled
         // or of a few milliseconds. They would push out the real builds.
         try {
-          restore();
+          // also when a phase had a clean and no tasks
+          const missing = failed || [...phases.values()].some(({ saved }) => !saved);
+          if (earlier.length > 0 && missing) file.add(earlier);
         } catch (error) {
           // an exception would end watch mode
           logger.emitError(error as Error);

@@ -137,6 +137,72 @@ describe('BuildMetricsPlugin', () => {
     });
   });
 
+  it('keeps the earlier builds when the clean deletes the file and no task runs', async () => {
+    await withFakeHeft(create, undefined, async (heft) => {
+      writeEarlier(heft);
+      await heft.run({ clean: () => removeFile(heft), phases: { build: [] } });
+      expect(read(heft).builds.map(({ command }) => command)).toEqual(['earlier', 'build']);
+    });
+  });
+
+  it.each([true, false])('keeps the earlier builds when another build starts right after the clean, watch: %s', async (watch) => {
+    await withFakeHeft(
+      create,
+      undefined,
+      async (heft) => {
+        writeEarlier(heft);
+        let during: unknown;
+        await heft.start();
+        await heft.round({
+          // the other build finds no file, and writes an empty one
+          clean: () => heft.write(FILE, JSON.stringify({ version: 1, builds: [] })),
+          phases: { build: [{ name: 'typescript', during: () => (during = read(heft).builds) }] }
+        });
+        expect(during).toEqual([EARLIER]);
+        expect(read(heft).builds[0]).toEqual(EARLIER);
+      },
+      { watch, clean: true }
+    );
+  });
+
+  it('keeps the earlier builds when a later phase has the clean', async () => {
+    await withFakeHeft(create, undefined, async (heft) => {
+      writeEarlier(heft);
+      let during: unknown;
+      await heft.run({
+        clean: () => removeFile(heft),
+        cleanIn: 'build',
+        phases: { prepare: [{ name: 'a' }], build: [{ name: 'b', during: () => (during = read(heft).builds) }] }
+      });
+      expect(during).toEqual([EARLIER]);
+    });
+  });
+
+  it('in watch mode, keeps the earlier builds when no task runs, and not a file that the user deletes', async () => {
+    await withFakeHeft(
+      create,
+      undefined,
+      async (heft) => {
+        writeEarlier(heft);
+        await heft.start();
+        await heft.round({ clean: () => removeFile(heft), phases: { build: [] } });
+        expect(read(heft).builds).toEqual([EARLIER]);
+      },
+      { watch: true, clean: true }
+    );
+    await withFakeHeft(
+      create,
+      undefined,
+      async (heft) => {
+        writeEarlier(heft);
+        await heft.start();
+        await heft.round({ phases: { build: [{ name: 'a', during: () => removeFile(heft) }, { name: 'b' }] } });
+        expect(existsSync(path.join(heft.root, FILE))).toBe(false);
+      },
+      { watch: true }
+    );
+  });
+
   it('keeps a build that another process recorded in the meantime', async () => {
     await withFakeHeft(create, undefined, async (heft) => {
       writeEarlier(heft);

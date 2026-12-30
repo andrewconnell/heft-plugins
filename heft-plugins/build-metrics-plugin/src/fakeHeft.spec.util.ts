@@ -18,8 +18,10 @@ export interface IFakeTask {
 export interface IFakeBuild {
   /** The tasks that run, by phase. */
   phases?: Record<string, IFakeTask[]>;
-  /** What the clean of the first phase does. */
+  /** What the clean does, when its phase starts. */
   clean?: () => void;
+  /** The phase that has the clean. The default is the first one. */
+  cleanIn?: string;
   /** Heft reports an error, also one that no task has. */
   failed?: boolean;
   /** Ctrl+C before every task of the last phase ran. */
@@ -74,7 +76,7 @@ export async function withFakeHeft<TOptions extends object>(
       createPlugin().apply(session, { buildFolderPath: root, heftPackageJson: { version: '1.3.2' } } as HeftConfiguration, options);
       await call('toolStart');
     },
-    round: async ({ phases = { build: [{ name: 'typescript' }] }, clean, failed = false, cancelled = false } = {}) => {
+    round: async ({ phases = { build: [{ name: 'typescript' }] }, clean, cleanIn, failed = false, cancelled = false } = {}) => {
       const names = Object.keys(phases);
       let hasFailures = false;
       for (const [index, [phaseName, tasks]] of Object.entries(phases).entries()) {
@@ -92,7 +94,7 @@ export async function withFakeHeft<TOptions extends object>(
             hasCancellations: statuses.includes('ABORTED')
           }
         });
-        if (index === 0) clean?.();
+        if (phaseName === (cleanIn ?? names[0])) clean?.();
         for (const { name, status = 'SUCCESS', during } of tasks) {
           const operation = {
             metadata: { task: { taskName: name, parentPhase: phase } },

@@ -4,7 +4,7 @@ Records the duration and result of SharePoint Framework builds in a local JSON f
 
 [Documentation](https://heftplugins.andrewconnell.com/plugins/build-metrics/) · [Runbook for AI agents](https://heftplugins.andrewconnell.com/plugins/build-metrics/llms.txt) · [All plugins](https://heftplugins.andrewconnell.com/)
 
-The build of a SharePoint Framework (SPFx) project prints how long it took, and the next build scrolls that away. This plugin keeps it: each build, with its phases and tasks, how long each one took, and whether it failed. You can then see when builds became slower, and which task did it.
+The build of a SharePoint Framework (SPFx) project prints how long it took, and the next build scrolls that away. This plugin keeps it: each build outside watch mode, with its phases and tasks, how long each one took, and whether it failed. You can then see when builds became slower, and which task did it.
 
 **The file stays on your computer.** The plugin has no network code, never sends anything anywhere, and collects no data for its author. It works without any options, and does not change the build.
 
@@ -47,6 +47,8 @@ Then run `npx heft build --clean`. The output has a line such as `[lifecycle:bui
 | `heft clean` | Nothing, and it deletes the file. See below |
 
 A build that fails before its first phase starts, for example because of an error in `config/heft.json`, is not recorded.
+
+To get the time of one `npm run build`, add the `durationMs` of its `test` build to that of the `package-solution` build that follows it. The sum does not have the time that Heft needs to start, which it does twice.
 
 ### When the project is cleaned
 
@@ -142,7 +144,8 @@ Keep more builds, in a file that `heft clean` does not delete. In `config/heft.j
 - **`Plugin undefined specified by task … is not a task plugin`** The entry is in the wrong place. This plugin goes in `heftPlugins`, not in `phasesByName`.
 - **The history is gone.** `heft clean` or somebody deleted the file, or it is a new clone of the project. On a build server, every build starts with an empty folder, so keep the file as an artifact or in a cache.
 - **Two builds at the same time** in one project are both recorded. The exception is a build that ends in the moment in which another one is starting its clean.
-- **A build waits 5 seconds** once, when an earlier one was killed while it wrote the file and left a `.lock` folder. The plugin then removes that folder.
+- **A build waits 5 seconds** once, when an earlier one was killed while it wrote the file and left an empty `.lock` folder next to it. The plugin then removes that folder.
+- **`… .lock is in the way`** The plugin uses a folder with this name while it writes, and found something that it cannot remove, such as a file. The build fails. Delete what the message names.
 
 ## Supported versions
 
