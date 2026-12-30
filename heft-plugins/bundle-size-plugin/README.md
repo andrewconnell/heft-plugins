@@ -147,7 +147,8 @@ Errors are about the result of webpack, so they start with `[build:webpack]`.
 - **`Skipped: this is a … build …`** Set `runIn` if you want to check this kind of build too.
 - **`Turned off: the "runIn" option is "none"`** The plugin checks nothing, limits included. Remove `runIn` to check production builds.
 - **`Nothing to check: this phase has no webpack task …`** The build passes. Move the task to the phase that runs webpack, which is `build` in SPFx projects.
-- **`Did not check the bundle sizes: a child compilation of webpack has an error …`** A webpack plugin of the project ran a compilation of its own, and it failed. Fix the error in the message. The build can pass without this, and without writing all files.
+- **`Did not check the bundle sizes …: a child compilation of webpack has an error …`** A webpack plugin of the project ran a compilation of its own, and it failed. Fix the error at the end of the message. Heft does not report this error, and webpack may not have written all files. With `limits`, the build fails, because the limits were not checked. Without `limits`, this is only a line, and the build can pass.
+- **`Did not check the bundle sizes …: webpack did not write the files, and gives no error`** A webpack plugin of the project stopped webpack from writing files. Remove it from this build. With `limits`, the build fails here too.
 - **No report, and other errors:** the plugin does not check a build that webpack could not finish. Fix those errors first.
 
 ## Supported versions

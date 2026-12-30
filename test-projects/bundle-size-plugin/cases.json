@@ -257,6 +257,73 @@
           "must NOT have additional properties: limit\\b"
         ]
       }
+    },
+    {
+      "name": "with limits, a production build fails when Heft does not report why the sizes could not be checked, with one error",
+      "files": "child-error-limits",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\\[build:webpack\\] .*Did not check the bundle sizes, so the \"limits\" option in config/heft\\.json has no effect: a child compilation of webpack has an error, which Heft does not report: The child compilation failed$",
+          "Encountered 1 error$"
+        ],
+        "noOutput": [
+          "(Error: |\\[build:bundle-size\\] )Did not check[\\s\\S]*\\1Did not check",
+          "Bundle sizes in bytes"
+        ],
+        "noFiles": [
+          "config/bundle-sizes.json"
+        ]
+      }
+    },
+    {
+      "name": "and so does a development build that runIn covers",
+      "files": "child-error-limits",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\\[build:webpack\\] .*Did not check the bundle sizes, so the \"limits\" option in config/heft\\.json has no effect: a child compilation of webpack has an error, which Heft does not report: The child compilation failed$",
+          "Encountered 1 error$"
+        ],
+        "noOutput": [
+          "(Error: |\\[build:bundle-size\\] )Did not check[\\s\\S]*\\1Did not check",
+          "Bundle sizes in bytes"
+        ],
+        "noFiles": [
+          "config/bundle-sizes.json"
+        ]
+      }
+    },
+    {
+      "name": "without limits, it passes, says why, and saves no baseline",
+      "files": "child-error",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:bundle-size\\] Did not check the bundle sizes: a child compilation of webpack has an error, which Heft does not report: The child compilation failed$"
+        ],
+        "noOutput": [
+          "(Error: |\\[build:bundle-size\\] )Did not check[\\s\\S]*\\1Did not check",
+          "Bundle sizes in bytes"
+        ],
+        "noFiles": [
+          "config/bundle-sizes.json"
+        ]
+      }
     }
   ]
 }

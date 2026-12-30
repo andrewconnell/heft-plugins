@@ -146,9 +146,13 @@ export default class BundleSizePlugin implements IHeftTaskPlugin<IBundleSizePlug
               compiler.done.tap(PLUGIN_NAME, ({ compilation }) => {
                 if (written.has(compilation)) results.set(one, compilation);
                 else if (compilation.errors.length === 0) {
-                  // Heft shows errors of the compilation itself, and not these.
-                  const [error] = compilation.children.flatMap(({ errors }) => errors);
-                  print(`Did not check the bundle sizes: a child compilation of webpack has an error, which Heft does not report: ${message(error)}`);
+                  // Heft shows the errors of the compilation itself, but lets a
+                  // build pass that only has these. A limit must not.
+                  const reason = whyNotChecked(compilation);
+                  if (limits.size > 0) {
+                    const text = `Did not check the bundle sizes, so the "limits" option in config/heft.json has no effect: ${reason}`;
+                    compilation.errors.push(new Error(text) as Compilation['errors'][number]);
+                  } else print(`Did not check the bundle sizes: ${reason}`);
                 }
                 const all = [...results.values()];
                 // In watch mode, a config that did not change keeps its old result.
@@ -183,4 +187,13 @@ export default class BundleSizePlugin implements IHeftTaskPlugin<IBundleSizePlug
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/** Why webpack did not finish, when the compilation itself has no errors. */
+function whyNotChecked(compilation: Compilation): string {
+  const errors = ({ children }: Compilation): Error[] => children.flatMap((child) => [...child.errors, ...errors(child)]);
+  const [error] = errors(compilation);
+  return error
+    ? `a child compilation of webpack has an error, which Heft does not report: ${message(error)}`
+    : 'webpack did not write the files, and gives no error';
 }

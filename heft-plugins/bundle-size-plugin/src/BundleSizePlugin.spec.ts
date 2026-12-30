@@ -496,19 +496,75 @@ describe('BundleSizePlugin', () => {
     }, setup);
   });
 
-  it('says that it does not check when a child compilation of webpack has an error', async () => {
-    const child = `{ apply: (compiler) => compiler.hooks.make.tapAsync('parent', (compilation, done) => {
-      const child = compilation.createChildCompiler('child', {});
-      child.hooks.thisCompilation.tap('child', (inner) => inner.errors.push(new Error('child error')));
-      child.runAsChild(() => done());
-    }) }`;
-    const files = { ...PROJECT, 'webpack.config.js': CONFIG.replace("mode: 'none',", `mode: 'none', plugins: [${child}],`) };
-    await withWebpack(files, { options: { limits: { main: 1 }, baselineFile: 'sizes.json' } }, async ({ heft, build, errors }) => {
-      await build();
-      // The webpack task does not report this error, and lets the build pass.
-      expect(errors).toEqual([]);
-      expect(heft.lines).toEqual(['Did not check the bundle sizes: a child compilation of webpack has an error, which Heft does not report: child error']);
-      expect(existsSync(path.join(heft.root, 'sizes.json'))).toBe(false);
+  describe('when webpack does not finish, and the webpack task does not report it', () => {
+    /** A project with a plugin that runs `code` in a compilation of its own: `inner`, or one inside that. */
+    const withChild = (code: string, depth = 1): Record<string, string> => {
+      const plugin = `{ apply: (compiler) => compiler.hooks.make.tapAsync('parent', (compilation, done) => {
+        const child = (outer, depth, end) => {
+          const compiler = outer.createChildCompiler('child' + depth, {});
+          if (depth > 1) compiler.hooks.make.tapAsync('child', (inner, next) => child(inner, depth - 1, next));
+          else compiler.hooks.thisCompilation.tap('child', (inner) => { ${code} });
+          compiler.runAsChild(() => end());
+        };
+        child(compilation, ${depth}, done);
+      }) }`;
+      return { ...PROJECT, 'webpack.config.js': CONFIG.replace("mode: 'none',", `mode: 'none', plugins: [${plugin}],`) };
+    };
+    const FAILS = "inner.errors.push(new Error('child error'));";
+
+    it.each([true, false])('fails with limits, names them and the error, and saves nothing, with production %s', async (production) => {
+      const options = { limits: { main: 1_000_000 }, baselineFile: 'sizes.json', runIn: 'all' as const };
+      await withWebpack(withChild(FAILS), { options, production }, async ({ heft, build, errors }) => {
+        await build();
+        expect(errors).toEqual([
+          expect.stringMatching(/^Did not check the bundle sizes, so the "limits" option in config\/heft\.json has no effect.*Heft does not report.*: child error$/)
+        ]);
+        expect(heft.lines).toEqual([]);
+        expect(existsSync(path.join(heft.root, 'sizes.json'))).toBe(false);
+      });
+    });
+
+    it.each([undefined, {}])('passes and says so when limits is %s', async (limits) => {
+      const options = { baselineFile: 'sizes.json', ...(limits && { limits }) };
+      await withWebpack(withChild(FAILS), { options }, async ({ heft, build, errors }) => {
+        await build();
+        expect(errors).toEqual([]);
+        expect(heft.lines).toEqual([expect.stringMatching(/^Did not check the bundle sizes: .*Heft does not report.*: child error$/)]);
+        expect(existsSync(path.join(heft.root, 'sizes.json'))).toBe(false);
+      });
+    });
+
+    it('finds the error of a compilation inside a child', async () => {
+      await withWebpack(withChild(FAILS, 3), {}, async ({ heft, build }) => {
+        await build();
+        expect(heft.lines).toEqual([expect.stringMatching(/: child error$/)]);
+      });
+    });
+
+    it('has a general text when webpack wrote no files and has no error', async () => {
+      const plugin = "{ apply: (compiler) => compiler.hooks.shouldEmit.tap('other', () => false) }";
+      const files = { ...PROJECT, 'webpack.config.js': CONFIG.replace("mode: 'none',", `mode: 'none', plugins: [${plugin}],`) };
+      await withWebpack(files, {}, async ({ heft, build, errors }) => {
+        await build();
+        expect(errors).toEqual([]);
+        expect(heft.lines).toEqual(['Did not check the bundle sizes: webpack did not write the files, and gives no error']);
+      });
+    });
+
+    it('fails and recovers in watch mode', async () => {
+      const files = withChild(`if (require('node:fs').readFileSync(__dirname + '/src/lazy.js', 'utf8').includes('bad')) ${FAILS}`);
+      const options = { limits: { main: 1_000_000 }, baselineFile: 'sizes.json', runIn: 'all' as const };
+      await withWebpack(files, { options, production: false }, async ({ heft, watch, edit, errors, read }) => {
+        await watch();
+        expect(errors).toEqual([]);
+        const saved = read('sizes.json');
+        await edit('src/lazy.js', "export const text = 'bad';\n");
+        expect(errors).toEqual([expect.stringMatching(/"limits" option.*: child error$/)]);
+        await edit('src/lazy.js', "export const text = 'good again';\n");
+        expect(errors).toEqual([]);
+        expect(heft.lines[0]).toMatch(/^Bundle sizes in bytes/);
+        expect(read('sizes.json')).toBe(saved);
+      });
     });
   });
 

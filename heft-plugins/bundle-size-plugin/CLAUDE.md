@@ -19,6 +19,7 @@ Notes for work on `@andrewconnell/heft-bundle-size-plugin`. The rules for every 
 - **A build writes the baseline only when it has no sizes for that kind of build.** Updating it means deleting the file. That needs no fourth option, and a normal build leaves nothing to commit
 - **Locales come from Heft's own `--locales` parameter,** because SPFx then leaves the other localized files out
 - **A limit for an unknown bundle is an error,** because a guard that turns itself off is worse than none
+- **With `limits`, a build that could not be checked fails.** Microsoft's webpack task does not report an error that is only in a child compilation, and lets the build pass. In a production build webpack writes no files then, so there is nothing to check. A development build can write them, but the result is not complete. Without `limits`, the plugin only prints a line, because then it never fails a build for its sizes. When the compilation has errors of its own, Heft reports them, and the plugin adds nothing
 - **With several configs, each error is listed twice.** Microsoft's webpack task does this with webpack's own errors too. This plugin adds each error once
 
 ## Tests
