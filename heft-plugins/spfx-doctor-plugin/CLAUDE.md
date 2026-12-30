@@ -21,7 +21,7 @@ Notes for work on `@andrewconnell/heft-spfx-doctor-plugin`. The rules for every 
 
 - **How it connects to webpack** is in ADR [0008](../../docs/adrs/0008-webpack-plugins-use-the-heft-accessor-hooks.md)
 - **Errors about the bundle go in `stats.compilation.errors`, and never throw.** An error that is thrown in webpack's `done` hook stops it before Heft's own tap, and watch mode waits forever
-- **Whether webpack failed is read at the very start of `done`.** Another plugin can add its own error there, and this check must still run
+- **Whether webpack failed is read at the very start of `afterEmit`.** Later in that hook webpack's `performance.hints: 'error'` adds an error, and other plugins add theirs in `done`. The bundles are there, so this check must still run. A build that writes nothing never gets to `afterEmit`
 - **The externals are read in `onConfigure` at the default stage.** The project's own files change the config later. That is how the plugin sees that React was taken out
 - **Imports are read in `afterOptimizeDependencies`.** After that, webpack joins modules in production builds, and who imports what is lost
 - **Only the entry file of React counts as a copy of React.** `react-dom/server` and `react/jsx-runtime` are not in what SharePoint loads. For `@microsoft/sp-*` every file counts, because these packages keep state

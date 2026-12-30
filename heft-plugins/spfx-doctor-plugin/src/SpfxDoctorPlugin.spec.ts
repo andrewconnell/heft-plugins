@@ -335,6 +335,20 @@ describe('the bundle and other parts of the build', () => {
     );
   });
 
+  it.each(['build', 'watch'] as const)("still checks when webpack's own size limit fails the build (%s)", async (mode) => {
+    const limit = `performance: { hints: 'error', maxAssetSize: 1, maxEntrypointSize: 1 }`;
+    await withWebpack(
+      project(USES_LODASH, LODASH, limit),
+      async (current) => {
+        await current[mode]();
+        expect(current.errors.join()).toContain('size limit');
+        expect(current.errors.join()).toContain('whole-lodash');
+        expect(current.heft.lines).toEqual(['Checked 1 bundle: 1 finding']);
+      },
+      { options: { strict: true } }
+    );
+  });
+
   it('says when it cannot check the bundle, and fails the build only when "strict" is on', async () => {
     const files = {
       ...library('node_modules/a', '1.0.0', `module.exports = require('dates');`),

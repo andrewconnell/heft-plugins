@@ -25,7 +25,7 @@ export class BundlePlugin {
 
   public apply(compiler: Compiler): void {
     let graph: IGraph | undefined;
-    let webpackFailed = false;
+    let webpackFailed = true;
     let lastHash: string | undefined;
     let lastErrors: Error[] = [];
 
@@ -37,10 +37,14 @@ export class BundlePlugin {
       });
     });
 
-    // Other plugins can add their own errors in this hook. Only an error of
-    // webpack itself means that there are no bundles, so look before them.
-    compiler.hooks.done.tap({ name: NAME, stage: -Infinity }, (stats) => {
-      webpackFailed = stats.hasErrors();
+    // Only an error of webpack itself means that there are no bundles, and
+    // then webpack never gets to `afterEmit`. Later in that hook, webpack's
+    // own check of sizes adds errors, and other plugins do so in `done`.
+    compiler.hooks.compile.tap(NAME, () => {
+      webpackFailed = true;
+    });
+    compiler.hooks.afterEmit.tap({ name: NAME, stage: Number.MIN_SAFE_INTEGER }, (compilation: Compilation) => {
+      webpackFailed = compilation.getStats().hasErrors();
     });
 
     // Heft's onEmitStats hook does not run in watch mode, and this one does.
