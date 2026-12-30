@@ -32,6 +32,9 @@
     },
     "heft-plugins/define-plugin": {
       "component": "heft-define-plugin"
+    },
+    "heft-plugins/bundle-analyzer-plugin": {
+      "component": "heft-bundle-analyzer-plugin"
     }
   }
 }

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx/client-side-library-manifest.schema.json",
+  "id": "7a0f3c52-1f0e-4a52-9d3a-6c1a9f7c2b11",
+  "alias": "SharedLibrary",
+  "componentType": "Library",
+  "version": "*",
+  "manifestVersion": 2
+}

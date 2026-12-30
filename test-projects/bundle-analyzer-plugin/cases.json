@@ -1,0 +1,146 @@
+{
+  "cases": [
+    {
+      "name": "a production build of a new project writes a report with no options",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:bundle-analyzer\\] Wrote temp/bundle-analyzer/report\\.html"
+        ],
+        "noOutput": [
+          "Error parsing bundle",
+          "No bundles were parsed"
+        ],
+        "contents": {
+          "temp/bundle-analyzer/report.html": [
+            "\"label\":\"hello-world-web-part_\\w+\\.js\",\"isAsset\":true,\"statSize\":\\d+,\"parsedSize\":[1-9]",
+            "HelloWorldWebPart\\.js",
+            "window\\.enableWebSocket = false;"
+          ]
+        },
+        "noContents": {
+          "temp/bundle-analyzer/report.html": [
+            "<script[^>]+src="
+          ]
+        }
+      }
+    },
+    {
+      "name": "a development build writes no report by default, and says why",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "No report: this is a development build, and the \\\"runIn\\\" option is \\\"production\\\""
+        ],
+        "noFiles": [
+          "temp/bundle-analyzer/report.html"
+        ]
+      }
+    },
+    {
+      "name": "runIn development writes a report in a development build",
+      "files": "development",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:bundle-analyzer\\] Wrote temp/bundle-analyzer/report\\.html"
+        ],
+        "contents": {
+          "temp/bundle-analyzer/report.html": [
+            "\"label\":\"hello-world-web-part\\.js\""
+          ]
+        }
+      }
+    },
+    {
+      "name": "two bundles share a report, next to the project's own analyzer and SPFx's stats",
+      "files": "two-bundles",
+      "command": [
+        "build",
+        "--clean",
+        "--production",
+        "--emit-stats"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:bundle-analyzer\\] Wrote temp/bundle-analyzer/report\\.html"
+        ],
+        "files": [
+          "temp/own-report.json",
+          "release/webpack-stats/bundle-analyzer-plugin.stats.json"
+        ],
+        "contents": {
+          "temp/bundle-analyzer/report.html": [
+            "\"label\":\"hello-world-web-part_\\w+\\.js\"",
+            "\"label\":\"shared-library_\\w+\\.js\""
+          ]
+        }
+      }
+    },
+    {
+      "name": "an unknown value for runIn fails the build and names the option",
+      "files": "unknown-run-in",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "runIn"
+        ],
+        "noFiles": [
+          "temp/bundle-analyzer/report.html"
+        ]
+      }
+    },
+    {
+      "name": "an outputFile that is not an HTML file fails the build, and the file stays",
+      "files": "not-html",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "outputFile"
+        ],
+        "files": [
+          "package.json"
+        ]
+      }
+    },
+    {
+      "name": "a report that cannot be written fails the build and names the option",
+      "files": "cannot-write",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "Could not write package\\.json/report\\.html: .*\\\"outputFile\\\" option is \\\"package\\.json/report\\.html\\\""
+        ]
+      }
+    }
+  ]
+}
