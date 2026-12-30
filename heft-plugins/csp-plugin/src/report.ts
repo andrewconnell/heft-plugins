@@ -49,6 +49,9 @@ function list(names: Iterable<string>): string {
 
 /** What is needed for one origin, one line for each way to get it allowed. */
 function describe(origin: string, { settings, files }: INeeds): string[] {
+  if (origin.startsWith('http:')) {
+    return [`Change the address to https. Browsers block http scripts on SharePoint's https pages: ${list([...settings, ...files])}`];
+  }
   const lines: string[] = [];
   if (settings.size > 0) lines.push(`SharePoint adds it when the solution is installed: ${list(settings)}`);
   if (files.size > 0) {
@@ -64,7 +67,7 @@ function describe(origin: string, { settings, files }: INeeds): string[] {
 export function createReport({ origins, unread, notes, declared, all }: IReportInput): { lines: string[]; errors: string[] } {
   const sorted = [...origins].sort(([a], [b]) => (a < b ? -1 : 1));
   const count = `${sorted.length || 'no'} script origin${sorted.length === 1 ? '' : 's'}`;
-  const lines = [`Found ${count} in the bundles. Addresses that are put together at run time are not included.`];
+  const lines = [`Found ${count} in the bundles. Addresses that are put together at run time, or passed through a function, an object or a package's own loader, can be missing.`];
   for (const [origin, needs] of sorted) lines.push(`  ${origin}`, ...describe(origin, needs).map((line) => `    ${line}`));
   lines.push(...notes);
   if (unread.length > 0) lines.push(`Could not read the code of ${list(unread)}. Look for scripts in it yourself.`);

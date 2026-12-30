@@ -37,9 +37,11 @@
       "expect": {
         "build": "passes",
         "output": [
-          "\\[build:csp\\] Found 2 script origins in the bundles",
+          "\\[build:csp\\] Found 4 script origins in the bundles",
           "https://analytics\\.example\\.net\\s+(?:\\[build:csp\\])?\\s+Add it to \"Trusted script sources\" in the SharePoint admin center: src/libraries/scripts/ScriptsLibrary\\.ts$",
-          "https://chart\\.example\\.com\\s+(?:\\[build:csp\\])?\\s+SharePoint adds it when the solution is installed: \"example-chart\" in \"externals\""
+          "https://chart\\.example\\.com\\s+(?:\\[build:csp\\])?\\s+SharePoint adds it when the solution is installed: \"example-chart\" in \"externals\"",
+          "https://maps\\.example\\.net\\s+(?:\\[build:csp\\])?\\s+Add it to \"Trusted script sources\" in the SharePoint admin center: src/libraries/scripts/ScriptsLibrary\\.ts$",
+          "https://tags\\.example\\.net\\s+(?:\\[build:csp\\])?\\s+Add it to \"Trusted script sources\" in the SharePoint admin center: src/libraries/scripts/ScriptsLibrary\\.ts$"
         ],
         "noOutput": [
           "docs\\.example\\.com",
@@ -58,9 +60,11 @@
       "expect": {
         "build": "passes",
         "output": [
-          "\\[build:csp\\] Found 2 script origins in the bundles",
+          "\\[build:csp\\] Found 4 script origins in the bundles",
           "https://analytics\\.example\\.net\\s+(?:\\[build:csp\\])?\\s+Add it to \"Trusted script sources\" in the SharePoint admin center: src/libraries/scripts/ScriptsLibrary\\.ts$",
-          "https://chart\\.example\\.com\\s+(?:\\[build:csp\\])?\\s+SharePoint adds it when the solution is installed: \"example-chart\" in \"externals\""
+          "https://chart\\.example\\.com\\s+(?:\\[build:csp\\])?\\s+SharePoint adds it when the solution is installed: \"example-chart\" in \"externals\"",
+          "https://maps\\.example\\.net\\s+(?:\\[build:csp\\])?\\s+Add it to \"Trusted script sources\" in the SharePoint admin center: src/libraries/scripts/ScriptsLibrary\\.ts$",
+          "https://tags\\.example\\.net\\s+(?:\\[build:csp\\])?\\s+Add it to \"Trusted script sources\" in the SharePoint admin center: src/libraries/scripts/ScriptsLibrary\\.ts$"
         ],
         "noOutput": [
           "docs\\.example\\.com",
@@ -95,9 +99,11 @@
       "expect": {
         "build": "passes",
         "output": [
-          "\\[build:csp\\] Found 2 script origins in the bundles",
+          "\\[build:csp\\] Found 4 script origins in the bundles",
           "https://analytics\\.example\\.net\\s+(?:\\[build:csp\\])?\\s+Add it to \"Trusted script sources\" in the SharePoint admin center: src/libraries/scripts/ScriptsLibrary\\.ts$",
-          "https://chart\\.example\\.com\\s+(?:\\[build:csp\\])?\\s+SharePoint adds it when the solution is installed: \"example-chart\" in \"externals\""
+          "https://chart\\.example\\.com\\s+(?:\\[build:csp\\])?\\s+SharePoint adds it when the solution is installed: \"example-chart\" in \"externals\"",
+          "https://maps\\.example\\.net\\s+(?:\\[build:csp\\])?\\s+Add it to \"Trusted script sources\" in the SharePoint admin center: src/libraries/scripts/ScriptsLibrary\\.ts$",
+          "https://tags\\.example\\.net\\s+(?:\\[build:csp\\])?\\s+Add it to \"Trusted script sources\" in the SharePoint admin center: src/libraries/scripts/ScriptsLibrary\\.ts$"
         ],
         "noOutput": [
           "not in the \"declared\" option",
@@ -115,7 +121,9 @@
       "expect": {
         "build": "fails",
         "output": [
-          "The bundles load scripts from https://analytics\\.example\\.net, which is not in the \"declared\" option: src/libraries/scripts/ScriptsLibrary\\.ts"
+          "The bundles load scripts from https://analytics\\.example\\.net, which is not in the \"declared\" option: src/libraries/scripts/ScriptsLibrary\\.ts",
+          "The bundles load scripts from https://maps\\.example\\.net, which is not in the \"declared\" option: src/libraries/scripts/ScriptsLibrary\\.ts",
+          "The bundles load scripts from https://tags\\.example\\.net, which is not in the \"declared\" option: src/libraries/scripts/ScriptsLibrary\\.ts"
         ],
         "noOutput": [
           "load scripts from https://chart"

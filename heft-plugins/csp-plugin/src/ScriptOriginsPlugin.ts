@@ -69,36 +69,38 @@ export class ScriptOriginsPlugin {
   }
 
   public apply(compiler: Compiler): void {
-    let webpackFailed = false;
+    // Whether webpack wrote the bundles in this round, and had no errors by
+    // then. Without that, they are missing or incomplete. Errors that come
+    // later are about something else, such as the size of a bundle, or are
+    // from another plugin.
+    let isComplete = false;
     let hash: string | undefined;
     let errors: string[] = [];
     let found: { origins: Origins; unread: string[] } | undefined;
 
     // The bundles are complete here, and webpack still has their text.
     compiler.hooks.emit.tap({ name: TAP_NAME, stage: Number.MAX_SAFE_INTEGER }, (compilation) => {
+      // compilation.errors does not have the errors of a child compilation
+      isComplete = !compilation.getStats().hasErrors();
       // In watch mode, webpack also runs when a file was saved without a change.
-      if (compilation.hash === hash) return;
+      if (!isComplete || compilation.hash === hash) return;
       found = this._read(compilation);
     });
 
-    // Other plugins add errors of their own in this hook. So look for
-    // webpack's errors before any of them runs.
-    compiler.hooks.done.tap({ name: TAP_NAME, stage: Number.MIN_SAFE_INTEGER }, (stats) => {
-      webpackFailed = stats.hasErrors();
-    });
     compiler.hooks.done.tap(TAP_NAME, (stats) => {
-      if (webpackFailed) {
-        // The bundles are missing or incomplete.
+      if (!isComplete) {
         this._options.writeLine('Did not look for script origins: webpack has errors');
         hash = undefined;
+        errors = [];
       } else if (found) {
         errors = this._options.report(found);
         hash = stats.hash;
       }
       found = undefined;
+      isComplete = false;
       // An error that is thrown here would stop the hook before Heft's own
       // tap, and watch mode would wait forever. Heft reports these.
-      if (!webpackFailed) stats.compilation.errors.push(...errors.map((text) => new Error(text) as WebpackError));
+      stats.compilation.errors.push(...errors.map((text) => new Error(text) as WebpackError));
     });
   }
 

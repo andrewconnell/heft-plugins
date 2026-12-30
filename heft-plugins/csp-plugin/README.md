@@ -6,7 +6,7 @@ Lists the script origins that a SharePoint Framework solution needs in the Conte
 
 SharePoint Online has a Content Security Policy (CSP), and modern pages do not load a script from an origin that the tenant does not trust. This plugin lists the origins that the bundles of a SharePoint Framework (SPFx) solution load scripts from, and says which ones a person must still add. It works without any options, contacts none of the origins and collects no data. Microsoft explains the policy in [Support for Content Security Policy in SharePoint Online](https://learn.microsoft.com/sharepoint/dev/spfx/content-securty-policy-trusted-script-sources).
 
-**The list is not complete.** The plugin reads the result of the build, and cannot see an address that is put together at run time. See [What it cannot find](#what-it-cannot-find).
+**The list is not complete, and an empty list is no proof that the solution loads no scripts.** The plugin reads the result of the build. It cannot see an address that is put together at run time, and can miss one that goes through a function, an object or a package's own loader. See [What it cannot find](#what-it-cannot-find).
 
 ## Install
 
@@ -43,7 +43,7 @@ If the file exists, add only the `csp` task to `phasesByName.build.tasksByName`.
 Then run `npx heft build --clean`. The output has the list:
 
 ```text
-[build:csp] Found 2 script origins in the bundles. Addresses that are put together at run time are not included.
+[build:csp] Found 2 script origins in the bundles. Addresses that are put together at run time, or passed through a function, an object or a package's own loader, can be missing.
 [build:csp]   https://cdn.jsdelivr.net
 [build:csp]     SharePoint adds it when the solution is installed: "jquery" in "externals" in config/config.json
 [build:csp]   https://www.googletagmanager.com
@@ -56,7 +56,7 @@ It does this in development and production builds. In `heft start` and `heft bui
 
 | Option | Type | Default | What it does |
 | --- | --- | --- | --- |
-| `declared` | `string[]` | none | Origins that the solution may load scripts from. A script origin that is not in the list fails the build, in every kind of build. An empty list allows none. Without this option, the plugin only reports |
+| `declared` | `string[]` | none | Origins that the solution may load scripts from. A script origin that is not in the list fails the build, in every kind of build. An empty list allows none of the origins that the plugin finds. Without this option, the plugin only reports |
 
 An option with the wrong name or type fails the build, and so does an entry that is not an origin.
 
@@ -84,11 +84,13 @@ An option with the wrong name or type fails the build, and so does an entry that
 | `cdnBasePath` in `config/write-manifests.json`, when `includeClientSideAssets` in `config/package-solution.json` is not `true` | The same |
 | Code in the bundles that loads a script, also in npm packages | Nothing. A person must add it |
 
-In code, the plugin finds an address when the file itself has at least the complete host, in:
+In code, the plugin finds an address when the same file has at least the complete host, in:
 
 - A call such as `SPComponentLoader.loadScript(…)`, `$.getScript(…)` or `importScripts(…)`, and a dynamic `import(…)`
 - The `src` of an element from `createElement('script')`, and a `<script src="…">` tag in a text
 - A text that is the address of a `.js` or `.mjs` file, whatever the code does with it
+
+The address can be a template string, a constant, a field of a class, a value of an enum or of an object in the same file. It can also be an argument of a function in that file that loads scripts, when the plugin can follow it.
 
 Links and addresses of APIs are not script origins, so they are not in the list. It shows only origins, and never the rest of an address, which can have a key in it.
 
@@ -97,6 +99,8 @@ Some origins belong to Microsoft, and are in the policy that its documentation s
 ### What it cannot find
 
 - An address that comes from a web part property, a list, a service or another file, or whose host is put together at run time
+- Many addresses that are passed through a function or an object: `loadScript(id, url)` and `loadScript({ url })` of a package, `$.ajax({ dataType: 'script' })`, a list with `forEach`, what a function or a getter returns, or a helper that also makes other elements
+- Many addresses in a package's own loader, such as `@googlemaps/js-api-loader` and `@monaco-editor/loader`. Look in the documentation of a package that loads something from a CDN
 - Scripts that another script loads after it runs. A tag manager does that, for example
 - Code in the files of `externals`, and in files that webpack does not read, such as those in `loc`
 - Inline scripts, such as `onclick="…"` or a `<script>` block without `src`. SharePoint blocks them, whatever the tenant trusts. `eval` is allowed
@@ -116,7 +120,7 @@ Fail the build when a new origin comes in, for example with an npm package. In `
 }
 ```
 
-Make sure that a solution never loads scripts from elsewhere:
+Fail the build for every script origin that the plugin finds. This does not prove that the solution loads no scripts from elsewhere, because of [what it cannot find](#what-it-cannot-find):
 
 ```json
 "options": {
@@ -136,6 +140,7 @@ Add-SPOContentSecurityPolicy -Source "https://cdn.jsdelivr.net/npm/"
 - **`The "declared" option has "…"`** The entry is not an origin. The message says why.
 - **`In the "declared" option, and not found in the bundles: …`** Nothing in the build needs these entries. Remove them, unless the solution loads them at run time.
 - **`Add a slash to the end of "cdnBasePath" …`** SharePoint adds the address as it is, and an address of a folder must end with a slash. If the solution is installed already, correct the entry in the SharePoint admin center too.
+- **`Change the address to https …`** SharePoint pages use `https`, and browsers block scripts from an `http` address there. Trusting the origin in SharePoint does not help.
 - **`Could not read config/…`** The file is not valid JSON. The plugin needs it to know where the bundles are loaded from.
 - **`Could not read the code of …`** The file has code that the plugin does not understand. The build passes. Look for scripts in that file yourself.
 - **`Did not look for script origins: webpack has errors`** Fix the errors of webpack first.

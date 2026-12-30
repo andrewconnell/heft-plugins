@@ -6,7 +6,7 @@ For AI agents. Follow the steps in order.
 
 It adds a task that lists the origins that the solution's bundles load scripts from. SharePoint Online blocks scripts from origins that the tenant does not trust. If the person wants it, the task also fails the build for an origin that is not declared.
 
-It ends with a working build and an open pull request. It does not merge, deploy, change source files, or change the tenant's policy. The list has no addresses that are put together at run time, so never call it complete.
+It ends with a working build and an open pull request. It does not merge, deploy, change source files, or change the tenant's policy. The list can miss addresses that are put together at run time, or passed through a function, an object or a package's own loader. So never call it complete, and never say that an empty list means that the solution loads no scripts.
 
 ## Check first
 
@@ -59,7 +59,7 @@ It ends with a working build and an open pull request. It does not merge, deploy
    npx heft build --clean
    ```
 
-   Check: the build passes, and the output has a line that starts with `[build:csp] Found`. Keep the list below it for the person. An origin with "Add it to" is a task for the tenant's administrator, and one with "SharePoint adds it" is not.
+   Check: the build passes, and the output has a line that starts with `[build:csp] Found`. Keep the list below it for the person. An origin with "Add it to" is a task for the tenant's administrator, and one with "SharePoint adds it" is not. One with "Change the address to https" is a task for the developers.
 
    If the build fails with `Could not read config/…`, that file is not valid JSON: ask the person before you change it.
 
@@ -89,6 +89,6 @@ If the change is a commit of its own, revert it and install again. Otherwise:
 - The pull request link
 - The list of origins, and for each one whether SharePoint adds it or an administrator must
 - A line about a missing slash in `cdnBasePath`, if there is one
-- That addresses which are put together at run time are not in the list, and that the solution must be tested on a modern page
+- That the list can miss addresses that are put together at run time, or passed through a function, an object or a package's own loader, also when it is empty. So the solution must be tested on a modern page
 - Whether `declared` is set, and with what
 - Anything you skipped, and why

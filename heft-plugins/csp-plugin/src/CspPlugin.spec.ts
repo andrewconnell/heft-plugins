@@ -2,7 +2,7 @@ import CspPlugin from './CspPlugin.js';
 import { withFakeHeft } from './fakeHeft.spec.util.js';
 import { withWebpack } from './webpackTask.spec.util.js';
 
-const HEAD = (count: string): string => `Found ${count} in the bundles. Addresses that are put together at run time are not included.`;
+const HEAD = (count: string): string => `Found ${count} in the bundles. Addresses that are put together at run time, or passed through a function, an object or a package's own loader, can be missing.`;
 const MANUAL = '    Add it to "Trusted script sources" in the SharePoint admin center:';
 const AUTOMATIC = '    SharePoint adds it when the solution is installed:';
 
@@ -131,6 +131,16 @@ describe('CspPlugin', () => {
       expect(heft.lines).toHaveLength(5);
       expect(heft.lines[2]).toMatch(/^ {4}SharePoint Online allows it by default, according to Microsoft\. Check that/);
       expect(heft.lines[4]).toBe(heft.lines[2]);
+    });
+  });
+
+  it('says that an http address must become https, and not that SharePoint must trust it', async () => {
+    await withWebpack({ ...PROJECT, 'lib/used.js': loads('cdn.example.com').replace('https:', 'http:') }, async ({ heft, build }) => {
+      await build();
+      expect(heft.lines.slice(1)).toEqual([
+        '  http://cdn.example.com',
+        "    Change the address to https. Browsers block http scripts on SharePoint's https pages: src/used.ts"
+      ]);
     });
   });
 
@@ -271,6 +281,53 @@ describe('CspPlugin', () => {
         await build();
         expect(errors).toEqual([expect.stringContaining('missing.js')]);
         expect(heft.lines).toEqual(['Did not look for script origins: webpack has errors']);
+      },
+      { options: { declared: [] } }
+    );
+  });
+
+  for (const emitOnErrors of [true, false]) {
+    it(`says the same when webpack ${emitOnErrors ? 'writes the bundles anyway' : 'writes nothing'}, and recovers`, async () => {
+      const files = { ...PROJECT, 'webpack.config.js': CONFIG(`optimization: { emitOnErrors: ${emitOnErrors} }`), 'lib/used.js': `import './missing.js';` };
+      await withWebpack(files, async ({ heft, watch, errors }) => {
+        await watch();
+        expect(errors).toHaveLength(1);
+        expect(heft.lines).toEqual(['Did not look for script origins: webpack has errors']);
+        heft.write('lib/used.js', loads('cdn.example.com'));
+        await watch();
+        expect(errors).toEqual([]);
+        expect(heft.lines).toHaveLength(3);
+        heft.write('lib/used.js', `import './missing.js';`);
+        await watch();
+        expect(heft.lines).toEqual(['Did not look for script origins: webpack has errors']);
+      });
+    }, 20_000);
+  }
+
+  it('sees an error that only a child compilation has', async () => {
+    const child = `plugins: [{ apply: (compiler) => compiler.hooks.make.tapAsync('child', (compilation, done) => {
+      const child = compilation.createChildCompiler('child', {}, [new compiler.webpack.EntryPlugin(__dirname, './lib/missing.js', 'child')]);
+      child.runAsChild((error) => {
+        // some plugins keep the errors of their child to themselves
+        compilation.errors.length = 0;
+        done(error);
+      });
+    }) }]`;
+    await withWebpack({ ...PROJECT, 'webpack.config.js': CONFIG(child) }, async ({ heft, build }) => {
+      await build();
+      expect(heft.lines).toEqual(['Did not look for script origins: webpack has errors']);
+    });
+  });
+
+  it('does its work when webpack finds the bundles too large, after it wrote them', async () => {
+    const files = { ...PROJECT, 'webpack.config.js': CONFIG(`performance: { hints: 'error', maxAssetSize: 1, maxEntrypointSize: 1 }`) };
+    await withWebpack(
+      files,
+      async ({ heft, build, errors }) => {
+        await build();
+        expect(errors.join()).toContain('size limit');
+        expect(errors.at(-1)).toContain('https://cdn.example.com');
+        expect(heft.lines[0]).toBe(HEAD('1 script origin'));
       },
       { options: { declared: [] } }
     );
