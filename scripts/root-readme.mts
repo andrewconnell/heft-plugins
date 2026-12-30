@@ -1,11 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
-import { CATEGORIES, publishedPackages, readJson } from './plugin-rules.mts';
+import { join } from 'node:path';
+import { CATEGORIES, pageSlug, pluginPage, publishedPackages, readJson } from './plugin-rules.mts';
 
-// Checks that the README.md of the repo lists every released plugin.
+// Checks that the README.md of the repo lists every released package.
 // root-readme.test.mts runs it on every pull request.
-
-const SITE = 'https://heftplugins.andrewconnell.com';
 
 /** The table rows below a `### ` heading, up to the next heading. */
 function tableRows(markdown: string, heading: string): string[] {
@@ -18,8 +16,8 @@ function tableRows(markdown: string, heading: string): string[] {
 }
 
 /**
- * Returns one message for each released plugin without a complete row. A
- * plugin that is not released may have a row, because its row has to be on
+ * Returns one message for each released package without a complete row. A
+ * package that is not released may have a row, because its row has to be on
  * `main` before its release pull request can pass.
  */
 export function checkRootReadme(root: string): string[] {
@@ -28,10 +26,10 @@ export function checkRootReadme(root: string): string[] {
   const readme = readFileSync(path, 'utf8');
   const versions = readJson<Record<string, string>>(join(root, '.release-please-manifest.json'));
   return publishedPackages(root)
-    .filter((folder) => folder.startsWith('heft-plugins/') && (versions[folder] ?? '0.0.0') !== '0.0.0')
+    .filter((folder) => (versions[folder] ?? '0.0.0') !== '0.0.0')
     .flatMap((folder) => {
       const { name, category } = readJson<{ name: string; category: keyof typeof CATEGORIES }>(join(root, folder, 'package.json'));
-      const page = `${SITE}/plugins/${basename(folder).replace(/-plugin$/, '')}/`;
+      const page = pluginPage(pageSlug(folder));
       const links = [page, `${page}llms.txt`, `https://www.npmjs.com/package/${name}`];
       const heading = CATEGORIES[category];
       const missing = tableRows(readme, heading)

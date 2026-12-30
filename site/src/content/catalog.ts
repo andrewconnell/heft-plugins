@@ -85,7 +85,7 @@ function readRunbook(text: string, base: string, slug: string): PluginPage["runb
   // the page has its own heading in place of the title, which is now one level down
   const [first] = blocks;
   if (first?.type === "heading" && first.depth === 2) blocks.shift();
-  const more = `## More\n\n- \`README.md\` of this plugin: ${agentUrls(slug).markdown}\n- Every plugin: ${agentUrls().runbook}\n`;
+  const more = `## More\n\n- \`README.md\` of this package: ${agentUrls(slug).markdown}\n- Every plugin: ${agentUrls().runbook}\n`;
   return { blocks, markdown: `${absoluteLinks(text, base).trimEnd()}\n\n${more}` };
 }
 

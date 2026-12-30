@@ -208,7 +208,7 @@ export function checkPackage(root: string, folder: string): string[] {
   const [readme, runbook] = ['README.md', 'RUNBOOK.md'].map((file) =>
     existsSync(join(dir, file)) ? heftSnippet(readFileSync(join(dir, file), 'utf8')) : undefined
   );
-  if (readme && runbook && readme !== runbook) {
+  if (isPlugin && readme && runbook && readme !== runbook) {
     report('the heft.json snippets in README.md and RUNBOOK.md differ');
   }
   const license = join(dir, 'LICENSE');

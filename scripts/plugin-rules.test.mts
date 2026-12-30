@@ -142,6 +142,8 @@ test('a package that is not a Heft plugin needs a page, and nothing about Heft',
   const problems = (change: (dir: string) => void) =>
     problemsAfter((dir) => { asPackage(dir); change(dir); }, 'packages/jest-config-spfx');
   assert.deepEqual(problems(() => {}), []);
+  const example = '\n```json\n{ "extends": "@andrewconnell/jest-config-spfx/react" }\n```\n';
+  assert.deepEqual(problems(editReadme((text) => text.replace('\n## ', `${example}\n## `))), []);
   assert.match(problems(editJson('package.json', (p) => { delete p.homepage; })).join(), /homepage must be/);
   assert.match(problems(editJson('package.json', (p) => { delete p.category; })).join(), /category must be one of/);
   assert.match(problems(editReadme((text) => text.replace(siteLinks('jest-config-spfx'), ''))).join(), /README\.md must have this line once/);
