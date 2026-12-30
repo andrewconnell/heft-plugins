@@ -26,6 +26,9 @@
     },
     "heft-plugins/spfx-doctor-plugin": {
       "component": "heft-spfx-doctor-plugin"
+    },
+    "heft-plugins/app-catalog-deploy-plugin": {
+      "component": "heft-app-catalog-deploy-plugin"
     }
   }
 }

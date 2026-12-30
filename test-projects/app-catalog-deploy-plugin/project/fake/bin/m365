@@ -1,0 +1,9 @@
+#!/bin/sh
+# A fake CLI for Microsoft 365. FAKE_M365 says what it does.
+echo "m365 $*" >> temp/fake-calls.txt
+if [ "$FAKE_M365" = "signed-in" ]; then
+  echo "fake-header.fake-payload.fake-signature"
+else
+  echo "Error: Log in to Microsoft 365 first" >&2
+  exit 1
+fi
