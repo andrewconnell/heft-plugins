@@ -3,6 +3,8 @@ import { rm } from 'node:fs/promises';
 import type { Compiler, Stats, WebpackError } from 'webpack';
 import { writeReport } from './writeReport.js';
 
+const TAP_NAME: string = 'heft-bundle-analyzer-plugin';
+
 export interface IReportPluginOptions {
   /** The full path of the report. */
   file: string;
@@ -25,9 +27,18 @@ export class ReportPlugin {
 
   public apply(compiler: Compiler): void {
     // Heft's onEmitStats hook does not run in watch mode, and this one does.
-    compiler.hooks.done.tapPromise('heft-bundle-analyzer-plugin', async (stats) => {
-      // Webpack writes no bundles then, and reports its errors itself.
-      if (stats.hasErrors()) return;
+    // Other plugins add errors of their own in it, and the report matters
+    // most then. So look for webpack's errors before any of them runs.
+    let webpackFailed = false;
+    compiler.hooks.done.tap({ name: TAP_NAME, stage: Number.MIN_SAFE_INTEGER }, (stats) => {
+      webpackFailed = stats.hasErrors();
+    });
+    compiler.hooks.done.tapPromise(TAP_NAME, async (stats) => {
+      if (webpackFailed) {
+        // The bundles are missing or incomplete.
+        this._options.writeLine(`Did not write ${this._options.name}: webpack has errors`);
+        return;
+      }
       await this._report(stats, compiler);
     });
   }

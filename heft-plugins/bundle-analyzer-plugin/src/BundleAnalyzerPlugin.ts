@@ -15,7 +15,7 @@ const DEFAULT_FILE: string = 'temp/bundle-analyzer/report.html';
 /** Every option is described in the JSON schema, which Heft checks. */
 export interface IBundleAnalyzerPluginOptions {
   outputFile?: string;
-  runIn?: 'production' | 'development' | 'both';
+  runIn?: 'production' | 'development' | 'all' | 'none';
 }
 
 /**
@@ -37,7 +37,7 @@ export default class BundleAnalyzerPlugin implements IHeftTaskPlugin<IBundleAnal
     const { hooks, logger, parameters } = session;
     const { outputFile = DEFAULT_FILE, runIn = 'production' } = options;
     const build = parameters.production ? 'production' : 'development';
-    const isWanted = runIn === 'both' || runIn === build;
+    const isWanted = runIn === 'all' || runIn === build;
     let hasWebpack = false;
 
     const nameOf = (file: string): string => path.relative(root, file).replaceAll('\\', '/');
@@ -87,7 +87,8 @@ export default class BundleAnalyzerPlugin implements IHeftTaskPlugin<IBundleAnal
           `No report: this phase has no webpack task (${WEBPACK_PACKAGE}). Add this task to the phase that runs webpack.`
         );
       } else if (!told && !isWanted) {
-        logger.terminal.writeLine(`No report: this is a ${build} build, and the "runIn" option is "${runIn}"`);
+        const reason = runIn === 'none' ? '' : `this is a ${build} build, and `;
+        logger.terminal.writeLine(`No report: ${reason}the "runIn" option is "${runIn}"`);
       }
       told = true;
     });

@@ -9,9 +9,9 @@
       "pattern": "\\.html$"
     },
     "runIn": {
-      "description": "The builds that write a report: \"production\", \"development\" or \"both\". The default is \"production\".",
+      "description": "The builds that write a report: \"production\", \"development\", \"all\" or \"none\". The default is \"production\".",
       "type": "string",
-      "enum": ["production", "development", "both"]
+      "enum": ["production", "development", "all", "none"]
     }
   },
   "additionalProperties": false

@@ -63,7 +63,7 @@ Ask only what applies:
    npx heft build --clean --production
    ```
 
-   Check: the build passes, and the output has `[build:bundle-analyzer] Wrote temp/bundle-analyzer/report.html`. The file is another one if `outputFile` is set. If the line says `No report`, it also says why.
+   Check: the build passes, and the output has `[build:bundle-analyzer] Wrote temp/bundle-analyzer/report.html`. The file is another one if `outputFile` is set. If the line says `No report`, it also says why. `runIn` in the options takes `production` (the default), `development`, `all` or `none`.
 
 1. Check that the report has the project's bundles:
 
@@ -73,7 +73,7 @@ Ask only what applies:
 
    Check: the list has a file for each name under `bundles` in `config/config.json`, with a size after it that is not `undefined`.
 
-1. Run `npx heft build --clean`. Check: it passes. Without `runIn`, the output says `No report: this is a development build`, which is correct.
+1. Run `npx heft build --clean`. Check: it passes. Without `runIn`, or when it is `production`, the output says `No report: this is a development build`, which is correct.
 1. Run the project's own production build, which is usually `npm run build`. Check: it passes.
 1. `git status`. Check: it does not list `temp`.
 1. Commit `package.json`, the lockfile and `config/heft.json`, and `.gitignore` if you changed it. Push, and open a pull request.

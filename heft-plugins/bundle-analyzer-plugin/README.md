@@ -40,7 +40,7 @@ Add the task to `config/heft.json`. A new SPFx project does not have this file, 
 
 If the file exists, add only the `bundle-analyzer` task to `phasesByName.build.tasksByName`.
 
-Then run `npx heft build --clean --production`. The output has the line `[build:bundle-analyzer] Wrote temp/bundle-analyzer/report.html`. Open that file in a browser. It has everything in it, so it works offline, and you can send it to somebody.
+Then run `npx heft build --clean --production`. The output has the line `[build:bundle-analyzer] Wrote temp/bundle-analyzer/report.html`. Open that file in a browser. It has everything in it, so it works offline, and you can send it to somebody. It shows the names and sizes of the bundles, the names, folders and sizes of the modules in them, the names of the libraries they load, the time of the build and, when npm or npx started the build, the project's name from `package.json`. It does not contain your code.
 
 ### Read the report
 
@@ -63,7 +63,7 @@ Options go in `options`, next to `pluginPackage`.
 | Option | Type | Default | What it does |
 | --- | --- | --- | --- |
 | `outputFile` | `string` | `"temp/bundle-analyzer/report.html"` | File to write the report to, relative to the project folder. It must end in `.html`. It can be outside the project, as `../reports/web-part.html` or a full path |
-| `runIn` | `"production"`, `"development"` or `"both"` | `"production"` | The builds that write a report. A production build is one with `--production` |
+| `runIn` | `"production"`, `"development"`, `"all"` or `"none"` | `"production"` | The builds that write a report. A production build is one with `--production`. With `"none"`, no build does |
 
 An option with the wrong name, type or value fails the build.
 
@@ -73,10 +73,11 @@ The report has the names and folders of your source files. SPFx projects ignore 
 
 | Build | What happens |
 | --- | --- |
-| `heft build --production` | Writes a report |
-| `heft build` | Writes a report only when `runIn` is `"development"` or `"both"`. Otherwise it says why there is none |
+| `heft build --production` | Writes a report, unless `runIn` is `"development"` or `"none"` |
+| `heft build` | Writes a report only when `runIn` is `"development"` or `"all"`. Otherwise it says why there is none |
 | `heft build-watch`, `heft start` | The same, for each change that changes the bundles. Reload the page to see the new report |
-| A build with webpack errors | Writes no report. A normal build also has removed the old one by then. Watch mode keeps the report of the last good round |
+| A build with webpack errors | Writes no report, and says so. A normal build also has removed the old one by then. Watch mode keeps the report of the last good round |
+| A build that fails because another plugin adds an error after webpack, such as for a bundle that is too large | Writes a report |
 
 `heft start` opens the SharePoint workbench in a browser. SPFx does that and not this plugin. `heft start --nobrowser` turns it off.
 
@@ -95,7 +96,7 @@ Write a report in every build, to a file of your choice. In `config/heft.json`:
   "pluginPackage": "@andrewconnell/heft-bundle-analyzer-plugin",
   "options": {
     "outputFile": "temp/reports/bundles.html",
-    "runIn": "both"
+    "runIn": "all"
   }
 }
 ```
@@ -113,11 +114,13 @@ Then open `temp/before.html` and `temp/bundle-analyzer/report.html` next to each
 
 ## Troubleshooting
 
-- **`No report: this is a development build …`** The build passes. Add `--production`, or set `runIn` to `"both"`.
+- **`No report: this is a development build …`** The build passes. Add `--production`, or set `runIn` to `"all"`.
+- **`No report: the "runIn" option is "none"`** The build passes. Remove `runIn`, or set it to the builds that need a report.
 - **`No report: this phase has no webpack task …`** The build passes. Move the task to the phase that runs webpack, which is `build` in SPFx projects.
 - **`#/runIn must be equal to one of the allowed values`, `#/outputFile must match pattern`** The option has a wrong value. See [Options](#options).
 - **`Could not write …`** The build cannot write to `outputFile`. The message has the reason, such as a folder with the name of the file. It fails the `webpack` task, so it starts with `[build:webpack]`.
 - **`Error parsing bundle asset …`, `No bundles were parsed …`** The build passes. The report has only the Stat sizes for these bundles. This happens when something changes or moves the bundles after webpack wrote them.
+- **`Did not write …: webpack has errors`** Fix the errors that the `webpack` task reports.
 - **`Did not write …: webpack-bundle-analyzer could not read the bundles`** The build passes. The line before it has the reason.
 - **A `hot-update.js` bundle in the report:** `heft start` adds it after a change. It is not in a production build.
 - **An old report stays** when the build fails before it gets to webpack, such as on a TypeScript error, and when you change `outputFile` or `runIn`. `heft clean` does not remove it. Delete the file.

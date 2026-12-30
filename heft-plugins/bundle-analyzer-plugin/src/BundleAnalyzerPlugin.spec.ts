@@ -110,8 +110,10 @@ describe('BundleAnalyzerPlugin', () => {
   it.each([
     ['development', false, true],
     ['development', true, false],
-    ['both', false, true],
-    ['both', true, true],
+    ['all', false, true],
+    ['all', true, true],
+    ['none', false, false],
+    ['none', true, false],
     ['production', true, true]
   ] as const)('with runIn "%s" and production %s, writes a report: %s', async (runIn, production, writes) => {
     await withWebpack(
@@ -121,6 +123,19 @@ describe('BundleAnalyzerPlugin', () => {
         expect(list(FOLDER)).toEqual(writes ? ['report.html'] : []);
       },
       { options: { runIn }, production }
+    );
+  });
+
+  it('says once that runIn is "none"', async () => {
+    await withWebpack(
+      PROJECT,
+      async ({ heft }) => {
+        await heft.run();
+        expect(heft.lines).toEqual(['No report: the "runIn" option is "none"']);
+        await heft.run();
+        expect(heft.lines).toEqual([]);
+      },
+      { options: { runIn: 'none' }, production: true }
     );
   });
 
@@ -204,9 +219,72 @@ describe('BundleAnalyzerPlugin', () => {
           await build();
           expect(errors.join()).toContain('missing.js');
           expect(list(FOLDER)).toEqual([]);
-          expect(heft.lines).toEqual([]);
+          expect(heft.lines).toEqual([`Did not write ${REPORT}: webpack has errors`]);
         },
         { production: true }
+      );
+    });
+  });
+
+  describe('when another plugin adds an error after the build', () => {
+    // What ADR 0009 tells plugins to do. It taps before this plugin does.
+    const guard = `const guard = { apply: (compiler) => compiler.hooks.done.tap('guard', (stats) => {
+      stats.compilation.errors.push(new Error('bundle too big')); }) };\n`;
+
+    it('still writes the report', async () => {
+      const files = {
+        ...SOURCES,
+        'webpack.config.js': `${guard}module.exports = ({ production }) => ({ ${COMMON}, entry: './src/a.js',
+          output: { path: __dirname + '/dist' }, plugins: [guard] });\n`
+      };
+      await withWebpack(
+        files,
+        async ({ heft, build, report, errors }) => {
+          await build();
+          expect(errors).toEqual(['bundle too big']);
+          expect(heft.lines).toEqual([`Wrote ${REPORT}`]);
+          expect(report(REPORT)).toEqual({ 'main.js': ['./src/a.js', './src/shared.js'] });
+        },
+        { production: true }
+      );
+    });
+
+    it('goes by the errors of each config in a list', async () => {
+      const files = listProject('plugins: [guard], entry: "./src/a.js"', 'plugins: [guard], entry: "./src/missing.js"');
+      files['webpack.config.js'] = guard + files['webpack.config.js'];
+      await withWebpack(
+        files,
+        async ({ heft, build, list }) => {
+          await build();
+          expect(list(FOLDER)).toEqual(['report.1.html']);
+          expect(heft.lines.slice().sort()).toEqual([
+            `Did not write ${FOLDER}/report.2.html: webpack has errors`,
+            `Wrote ${FOLDER}/report.1.html`
+          ]);
+        },
+        { production: true }
+      );
+    });
+
+    it('looks again in each round of watch mode', async () => {
+      const files = {
+        ...SOURCES,
+        'webpack.config.js': `${guard}module.exports = ({ production }) => ({ ${COMMON}, entry: './src/a.js',
+          output: { path: __dirname + '/dist' }, plugins: [guard] });\n`
+      };
+      await withWebpack(
+        files,
+        async ({ heft, watch }) => {
+          await watch();
+          expect(heft.lines).toEqual([`Wrote ${REPORT}`]);
+          heft.write('src/a.js', 'import "./missing.js";\n');
+          await watch();
+          expect(heft.lines).toEqual([`Did not write ${REPORT}: webpack has errors`]);
+          heft.write('src/a.js', 'console.log("fixed");\n');
+          await watch();
+          expect(heft.lines).toEqual([`Wrote ${REPORT}`]);
+        },
+        { options: { runIn: 'all' } }
       );
     });
   });
@@ -252,7 +330,7 @@ describe('BundleAnalyzerPlugin', () => {
           expect(errors).toEqual([]);
           expect(report(REPORT)).toMatchObject({ 'a.js': ['./src/a.js'] });
         },
-        { options: { runIn: 'both' } }
+        { options: { runIn: 'all' } }
       );
     });
   });
@@ -316,10 +394,10 @@ describe('BundleAnalyzerPlugin', () => {
         heft.write('src/a.js', 'import "./missing.js";\n');
         await watch();
         expect(errors.join()).toContain('missing.js');
-        expect(heft.lines).toEqual([]);
+        expect(heft.lines).toEqual([`Did not write ${REPORT}: webpack has errors`]);
         expect(report(REPORT)).toEqual({ ...BOTH, 'a.js': ['./src/a.js'] });
       },
-      { options: { runIn: 'both' } }
+      { options: { runIn: 'all' } }
     );
   });
 
@@ -349,7 +427,7 @@ describe('BundleAnalyzerPlugin', () => {
             expect(heft.lines).toEqual([`Wrote ${REPORT}`]);
             expect(list(FOLDER)).toEqual(['report.html']);
           },
-          { options: { runIn: 'both' } }
+          { options: { runIn: 'all' } }
         )
       );
       expect(count).toEqual({ servers: 0, programs: 0 });

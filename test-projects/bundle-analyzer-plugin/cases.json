@@ -66,6 +66,43 @@
       }
     },
     {
+      "name": "runIn none writes no report, and says so",
+      "files": "none",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "No report: the \\\"runIn\\\" option is \\\"none\\\""
+        ],
+        "noFiles": [
+          "temp/bundle-analyzer/report.html"
+        ]
+      }
+    },
+    {
+      "name": "a build that another plugin fails after webpack still has a report",
+      "files": "other-error",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "bundle too big",
+          "\\[build:bundle-analyzer\\] Wrote temp/bundle-analyzer/report\\.html"
+        ],
+        "files": [
+          "temp/bundle-analyzer/report.html"
+        ]
+      }
+    },
+    {
       "name": "two bundles share a report, next to the project's own analyzer and SPFx's stats",
       "files": "two-bundles",
       "command": [

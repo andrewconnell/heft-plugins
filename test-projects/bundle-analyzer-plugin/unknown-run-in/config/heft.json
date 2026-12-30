@@ -8,7 +8,7 @@
           "taskPlugin": {
             "pluginPackage": "@andrewconnell/heft-bundle-analyzer-plugin",
             "options": {
-              "runIn": "prod"
+              "runIn": "both"
             }
           }
         }
