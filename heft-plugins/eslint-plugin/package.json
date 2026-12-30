@@ -1,0 +1,72 @@
+{
+  "name": "@andrewconnell/heft-eslint-plugin",
+  "description": "Lints a SharePoint Framework project with its own ESLint and config, in place of the SPFx lint task.",
+  "category": "quality",
+  "version": "0.1.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andrewconnell/heft-plugins.git",
+    "directory": "heft-plugins/eslint-plugin"
+  },
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
+  "type": "module",
+  "main": "lib/index.js",
+  "typings": "lib/index.d.ts",
+  "files": [
+    "lib/",
+    "!lib/**/*.spec.*",
+    "heft-plugin.json",
+    "RUNBOOK.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "heft build --clean",
+    "test": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/@rushstack/heft/bin/heft test --clean",
+    "start": "heft build-watch"
+  },
+  "devDependencies": {
+    "@rushstack/heft": "1.4.3",
+    "@rushstack/heft-jest-plugin": "2.0.26",
+    "@rushstack/heft-typescript-plugin": "1.3.31",
+    "@types/jest": "30.0.0",
+    "@types/node": "22.20.8",
+    "@typescript-eslint/parser": "8.79.0",
+    "@typescript-eslint/eslint-plugin": "8.79.0",
+    "eslint": "9.39.5",
+    "eslint-8": "npm:eslint@8.57.1",
+    "eslint-10": "npm:eslint@10.17.0",
+    "fast-glob": "3.3.3",
+    "jest": "~30.3.0",
+    "jest-environment-node": "~30.3.0",
+    "ts-jest": "29.4.16",
+    "typescript": "5.9.3"
+  },
+  "peerDependencies": {
+    "@rushstack/heft": ">=1.0.0 <2.0.0"
+  },
+  "keywords": [
+    "heft",
+    "heft-plugin",
+    "rushstack",
+    "sharepoint-framework",
+    "spfx",
+    "eslint",
+    "typescript-eslint",
+    "lint"
+  ],
+  "homepage": "https://heftplugins.andrewconnell.com/plugins/eslint/",
+  "bugs": {
+    "url": "https://github.com/andrewconnell/heft-plugins/issues"
+  },
+  "author": "Andrew Connell"
+}
