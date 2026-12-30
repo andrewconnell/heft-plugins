@@ -159,7 +159,7 @@ An error of this plugin fails the `webpack` task, so it starts with `[build:webp
 - **`The "required" option … names that the code would not get: …`** Use the name of the variable and not the name in the code, and add it to `map` if it does not start with the prefix. If `map` gives that name to another variable, require the other one, or use another name in `map`.
 - **`The "map" option … names that code cannot use: …`** The name in the code comes first, and the variable second.
 - **`The "envFile" option … does not exist`, `cannot be read` or `is not UTF-8 text`:** Correct the path, or save the file as UTF-8. On a build server that needs no file, create an empty one. In Windows PowerShell 5, `>` writes UTF-16: use `Set-Content -Encoding utf8`.
-- **`heft-define-plugin and another webpack plugin both set …`** Use another name in `map` or another `prefix`, or remove the name from `config/spfx-customize-webpack.js`.
+- **`heft-define-plugin and another webpack plugin both set …`** Use another name in `map` or another `prefix`, or remove the name from `config/spfx-customize-webpack.js`. If the message shows a count, compare the names in `envFile` with those in that file.
 - **`Conflicting values for …` from webpack:** a plugin that this one cannot see sets the same name, such as a dotenv plugin. Remove the name from one of them.
 - **`The code gets … names that only … has`:** the names that are in `envFile`, and not in the environment or the options. Add one to `required` to see its name.
 - **`No values for the code: no variable starts with …`** The build passes, and the bundle did not change. Check the spelling, and that the variable reaches the build: in Bash or zsh, `export` it.

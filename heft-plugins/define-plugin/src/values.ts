@@ -83,7 +83,7 @@ export function readValues(root: string, options: IDefinePluginOptions): IValues
   if (unreachable.length > 0) {
     throw new Error(
       `The "required" option of heft-define-plugin has names that the code would not get: ${unreachable.join(', ')}. ` +
-        `A required variable is one of the variables in "map", or starts with "${prefix}" has only letters, digits, _ and $, and is not a name that "map" gives to another variable.`
+        `A required variable is one of the variables in "map", or starts with "${prefix}", has only letters, digits, _ and $, and is not a name that "map" gives to another variable.`
     );
   }
   const missing = required.filter((name) => !read(name));
