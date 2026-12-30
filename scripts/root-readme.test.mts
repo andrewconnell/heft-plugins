@@ -41,6 +41,22 @@ test('accepts a listed plugin that is not released, so that its row can come fir
   assert.deepEqual(problemsWith(`### Webpack\n\n${ROW}\n`, '0.0.0'), []);
 });
 
+test('covers a package that is not a Heft plugin', () => {
+  const root = mkdtempSync(join(tmpdir(), 'root-readme-'));
+  try {
+    const folder = 'packages/jest-config-spfx';
+    mkdirSync(join(root, folder), { recursive: true });
+    writeFileSync(join(root, folder, 'package.json'), JSON.stringify({ name: '@andrewconnell/jest-config-spfx', category: 'testing' }));
+    writeFileSync(join(root, '.release-please-manifest.json'), JSON.stringify({ [folder]: '0.1.0' }));
+    writeFileSync(join(root, 'README.md'), '### Testing\n');
+    const problems = checkRootReadme(root);
+    assert.equal(problems.length, 1);
+    assert.match(problems[0]!, /"### Testing".*\/plugins\/jest-config-spfx\/,/);
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
 const broken: [name: string, readme: string | undefined, expected: RegExp][] = [
   ['no README', undefined, /README\.md is missing/],
   ['a released plugin that is not listed', '### Webpack\n', /heft-one-plugin.*"### Webpack"/],

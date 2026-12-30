@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, w
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { publishedPackages } from './plugin-rules.mts';
-import { checkResult, checkTestProject, isStale, readCases, resetProject } from './test-project.mts';
+import { findFolder, checkResult, checkTestProject, isStale, readCases, resetProject } from './test-project.mts';
 
 function withFiles<T>(files: Record<string, string>, use: (root: string) => T): T {
   const root = mkdtempSync(join(tmpdir(), 'test-project-'));
@@ -151,11 +151,16 @@ test('checks what is in a file', () => {
   assert.throws(() => read([{ ...pass, expect: { build: 'passes', contents: { 'temp/a.json': 'a' } } }, fail]), /contents/);
 });
 
-const plugins = ['heft-plugins/a-plugin', 'heft-plugins/b-plugin'];
+test('finds a package by its folder name, and refuses a name that is not one', () => {
+  const folders = ['heft-plugins/a-plugin', 'packages/b'];
+  assert.equal(findFolder(folders, 'a-plugin'), 'heft-plugins/a-plugin');
+  assert.equal(findFolder(folders, 'b'), 'packages/b');
+  assert.throws(() => findFolder(folders, 'a'), /no package "a".*a-plugin, b/);
+});
 
-test('every plugin has a test project with a pass case and a fail case', () => {
+test('every package has a test project with a pass case and a fail case', () => {
   const root = join(import.meta.dirname, '..');
-  const folders = publishedPackages(root).filter((folder) => folder.startsWith('heft-plugins/'));
+  const folders = publishedPackages(root);
   assert.deepEqual(folders.flatMap((folder) => checkTestProject(root, folder)), []);
 });
 

@@ -18,3 +18,5 @@ It is a working sample: it fails the build when a file holds a forbidden text. R
 1. `category` in `package.json`, which decides where the site lists the plugin. `CATEGORIES` in `scripts/plugin-rules.mts` has the choices
 
 A correction that every new plugin needs belongs here, in the same pull request.
+
+There is no template for a package that is not a Heft plugin. Create it in `packages/<name>`, with its test project in `test-projects/<name>`, and add it to `rush.json`, `release-please-config.json` (component `<name>`) and `.release-please-manifest.json` (`0.0.0`). `node scripts/plugin-rules.mts` says what is missing.

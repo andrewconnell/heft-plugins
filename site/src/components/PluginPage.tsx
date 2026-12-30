@@ -82,7 +82,7 @@ export function PluginPage({ plugin }: { plugin: Plugin }) {
               {RUNBOOK.title}
             </h2>
             <p>
-              The steps that an AI agent follows to add this plugin to your project, with what it checks, what it asks you and how to undo it. Give your agent the prompt, which points to{" "}
+              The steps that an AI agent follows to add this package to your project, with what it checks, what it asks you and how to undo it. Give your agent the prompt, which points to{" "}
               <a href="llms.txt" className={textLink}>
                 the runbook as plain text
               </a>

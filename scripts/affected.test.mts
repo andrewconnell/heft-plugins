@@ -95,11 +95,12 @@ test('the site is tested when it, or a file it shows, changes', () => {
   for (const file of [
     'site/src/App.tsx', 'heft-plugins/a-plugin/README.md', 'heft-plugins/a-plugin/RUNBOOK.md', 'heft-plugins/a-plugin/package.json',
     'heft-plugins/a-plugin/heft-plugin.json', 'heft-plugins/a-plugin/src/schemas/x.schema.json', '.release-please-manifest.json',
+    'packages/shared/README.md', 'packages/shared/RUNBOOK.md', 'packages/shared/package.json',
     'scripts/plugin-rules.mts', 'scripts/test-project.mts', 'scripts/pack.mts', '.github/workflows/pull-request.yml',
   ]) {
     assert.ok(site(file), file);
   }
-  for (const file of ['heft-plugins/a-plugin/src/x.ts', 'heft-plugins/a-plugin/CHANGELOG.md', 'docs/site.md', 'common/config/rush/pnpm-lock.yaml']) {
+  for (const file of ['heft-plugins/a-plugin/src/x.ts', 'packages/shared/src/x.ts', 'heft-plugins/a-plugin/CHANGELOG.md', 'docs/site.md', 'common/config/rush/pnpm-lock.yaml']) {
     assert.ok(!site(file), file);
   }
 });

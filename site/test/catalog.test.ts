@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -37,7 +37,7 @@ describe("loadCatalog", () => {
   it("loads every released plugin in this repo", async () => {
     const plugins = await loadCatalog(REPO, unknown);
     const versions = JSON.parse(readFileSync(join(REPO, ".release-please-manifest.json"), "utf8")) as Record<string, string>;
-    const released = Object.entries(versions).filter(([folder, version]) => folder.startsWith("heft-plugins/") && version !== "0.0.0");
+    const released = Object.entries(versions).filter(([, version]) => version !== "0.0.0");
     expect(plugins.map((plugin) => plugin.name).sort()).toEqual(
       released.map(([folder]) => (JSON.parse(readFileSync(join(REPO, folder, "package.json"), "utf8")) as { name: string }).name).sort(),
     );
@@ -119,6 +119,23 @@ describe("loadCatalog", () => {
     const readme = join(root, FOLDER, "README.md");
     writeFileSync(readme, readFileSync(readme, "utf8").replace("## Options", "## Settings"));
     await expect(loadCatalog(root, unknown)).rejects.toThrow(/README\.md.*Options/);
+  });
+
+  it("has a page for a package that is not a Heft plugin", async () => {
+    const root = repoWith(`${FOLDER}/README.md`, (text) => text.replace("## Options", "## Mocks"));
+    const folder = "packages/jest-config-spfx";
+    mkdirSync(join(root, "packages"));
+    renameSync(join(root, FOLDER), join(root, folder));
+    rmSync(join(root, folder, "heft-plugin.json"));
+    writeFileSync(join(root, ".release-please-manifest.json"), JSON.stringify({ [folder]: "0.1.0" }));
+    const plugins = await loadCatalog(root, unknown);
+    expect(plugins).toMatchObject([{ slug: "jest-config-spfx", sourceUrl: expect.stringMatching(/\/packages\/jest-config-spfx$/) }]);
+  });
+
+  it("fails for a Heft plugin without a manifest", async () => {
+    const root = repoWith();
+    rmSync(join(root, FOLDER, "heft-plugin.json"));
+    await expect(loadCatalog(root, unknown)).rejects.toThrow(/heft-plugin\.json/);
   });
 
   it.each([

@@ -4,11 +4,11 @@ import { basename, join } from 'node:path';
 import { packPackage } from './pack.mts';
 import { publishedPackages } from './plugin-rules.mts';
 
-// Builds each plugin's test project the way a user would: a real SPFx
-// project that installs the packed plugin with npm. Build the plugins
+// Builds each package's test project the way a user would: a real SPFx
+// project that installs the packed package with npm. Build the packages
 // first, then run:
 //
-//   node scripts/test-project.mts [plugin folder name...] [--spfx 1.24]
+//   node scripts/test-project.mts [package folder name...] [--spfx 1.24]
 //
 // How to write a test project: test-projects/README.md
 
@@ -136,7 +136,7 @@ export function checkResult(
   return problems;
 }
 
-/** Returns a message when a plugin has no usable test project. */
+/** Returns a message when a package has no usable test project. */
 export function checkTestProject(root: string, folder: string): string[] {
   const path = `test-projects/${basename(folder)}/cases.json`;
   if (!existsSync(join(root, path))) return [`${folder}: ${path} is missing`];
@@ -184,12 +184,20 @@ export function isStale(dir: string): boolean {
   return !existsSync(join(dir, 'lib')) || newest(join(dir, 'src')) > newest(join(dir, 'lib'));
 }
 
-/** Runs every case of one plugin, and returns the number that failed. */
-function testPlugin(root: string, work: string, base: string, installed: string, name: string): number {
+/** The package whose folder has this name, in heft-plugins/ or packages/. */
+export function findFolder(folders: string[], name: string): string {
+  const folder = folders.find((candidate) => basename(candidate) === name);
+  if (!folder) throw new Error(`There is no package "${name}". Use one of ${folders.map((candidate) => basename(candidate)).join(', ')}`);
+  return folder;
+}
+
+/** Runs every case of one package, and returns the number that failed. */
+function testPackage(root: string, work: string, base: string, installed: string, folder: string): number {
+  const name = basename(folder);
   const source = join(root, 'test-projects', name);
   const cases = readCases(source);
-  if (isStale(join(root, 'heft-plugins', name))) throw new Error(`${name} changed after its last build. Run rush rebuild first`);
-  const tarball = packPackage(root, `heft-plugins/${name}`, join(work, 'packed'));
+  if (isStale(join(root, folder))) throw new Error(`${name} changed after its last build. Run rush rebuild first`);
+  const tarball = packPackage(root, folder, join(work, 'packed'));
   const project = join(work, name);
   rmSync(project, { recursive: true, force: true });
   copy(installed, project);
@@ -225,12 +233,12 @@ function testPlugin(root: string, work: string, base: string, installed: string,
 function main(): void {
   const root = join(import.meta.dirname, '..');
   const args = process.argv.slice(2);
-  const plugins = publishedPackages(root).filter((folder) => folder.startsWith('heft-plugins/'));
+  const packages = publishedPackages(root);
 
   let spfx = NEWEST;
   const at = args.indexOf('--spfx');
   if (at >= 0) spfx = args.splice(at, 2)[1] ?? '';
-  const names = args.length > 0 ? args : plugins.map((folder) => basename(folder));
+  const folders = args.length > 0 ? args.map((name) => findFolder(packages, name)) : packages;
   const base = join(root, 'test-projects/_base', `spfx-${spfx}`);
   if (!existsSync(base)) throw new Error(`There is no base project for SPFx ${spfx}`);
 
@@ -242,7 +250,7 @@ function main(): void {
   npm(installed, 'ci');
 
   let failed = 0;
-  for (const name of names) failed += testPlugin(root, work, base, installed, name);
+  for (const folder of folders) failed += testPackage(root, work, base, installed, folder);
   console.log(failed === 0 ? `Every case passed on SPFx ${spfx}, Node.js ${process.version}` : `${failed} failed`);
   process.exitCode = failed === 0 ? 0 : 1;
 }

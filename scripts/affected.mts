@@ -26,7 +26,7 @@ const LOCKFILE = 'common/config/rush/pnpm-lock.yaml';
  * imports, also through other scripts. See docs/site.md.
  */
 const SITE =
-  /^(site\/|heft-plugins\/[^/]+\/(README\.md|RUNBOOK\.md|package\.json|heft-plugin\.json|src\/schemas\/)|\.release-please-manifest\.json$|scripts\/(affected|test-project|pack|plugin-rules)\.mts$|\.github\/workflows\/pull-request\.yml$)/;
+  /^(site\/|(heft-plugins|packages)\/[^/]+\/(README\.md|RUNBOOK\.md|package\.json|heft-plugin\.json|src\/schemas\/)|\.release-please-manifest\.json$|scripts\/(affected|test-project|pack|plugin-rules)\.mts$|\.github\/workflows\/pull-request\.yml$)/;
 
 export interface Change {
   /** Paths of the changed files. */
@@ -117,10 +117,12 @@ function main(root: string, base: string): void {
     },
     publishedPackages(root)
   );
+  const packageName = (folder: string): string => readJson<{ name: string }>(join(root, folder, 'package.json')).name;
   const outputs = {
     folders: affected.packages,
-    packages: affected.packages.map((folder) => readJson<{ name: string }>(join(root, folder, 'package.json')).name),
-    plugins: affected.packages.filter((folder) => folder.startsWith('heft-plugins/')).map((folder) => basename(folder)),
+    packages: affected.packages.map(packageName),
+    // one test project each
+    projects: affected.packages.map((folder) => ({ name: basename(folder), package: packageName(folder) })),
     template: affected.template,
     site: affected.site,
   };

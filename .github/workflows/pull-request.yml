@@ -29,7 +29,7 @@ jobs:
     outputs:
       folders: ${{ steps.affected.outputs.folders }}
       packages: ${{ steps.affected.outputs.packages }}
-      plugins: ${{ steps.affected.outputs.plugins }}
+      projects: ${{ steps.affected.outputs.projects }}
       template: ${{ steps.affected.outputs.template }}
       site: ${{ steps.affected.outputs.site }}
     steps:
@@ -99,18 +99,18 @@ jobs:
           mapfile -t folders < <(jq -r '.[]' <<< "$FOLDERS")
           node scripts/pack.mts "$RUNNER_TEMP/packed" "${folders[@]}"
 
-  # Installs each affected plugin in an SPFx project, as a user would.
+  # Installs each affected package in an SPFx project, as a user would.
   # test-projects.yml covers the other versions every week.
   test-projects:
-    name: Test ${{ matrix.plugin }} in SPFx
+    name: Test ${{ matrix.project.name }} in SPFx
     needs: affected
-    if: needs.affected.outputs.plugins != '[]'
+    if: needs.affected.outputs.projects != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        plugin: ${{ fromJSON(needs.affected.outputs.plugins) }}
+        project: ${{ fromJSON(needs.affected.outputs.projects) }}
     steps:
       - name: Checkout repo codebase
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -125,15 +125,15 @@ jobs:
 
       - name: 🏗️  Install and build
         env:
-          PLUGIN: ${{ matrix.plugin }}
+          PACKAGE: ${{ matrix.project.package }}
         run: |
           node common/scripts/install-run-rush.js install
-          node common/scripts/install-run-rush.js rebuild --verbose --to "@andrewconnell/heft-$PLUGIN"
+          node common/scripts/install-run-rush.js rebuild --verbose --to "$PACKAGE"
 
       - name: 🧪  Build the pass and fail cases
         env:
-          PLUGIN: ${{ matrix.plugin }}
-        run: node scripts/test-project.mts "$PLUGIN"
+          PROJECT: ${{ matrix.project.name }}
+        run: node scripts/test-project.mts "$PROJECT"
 
   # Creates a plugin from templates/ and takes it all the way to SPFx.
   template:
@@ -275,7 +275,7 @@ jobs:
             .affected.outputs as $affected
             | {
                 build: ($affected.packages == "[]"),
-                "test-projects": ($affected.plugins == "[]"),
+                "test-projects": ($affected.projects == "[]"),
                 template: ($affected.template == "false"),
                 site: ($affected.site == "false")
               } as $maySkip

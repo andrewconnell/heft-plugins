@@ -19,7 +19,7 @@ The browser tests need Chromium once: `npx playwright install chromium`.
 
 ## Where a plugin page comes from
 
-A new plugin needs no change in `site/`.
+A new plugin needs no change in `site/`. A package in `packages/` gets a page in the same way, at `/plugins/<folder name>/`, and needs no "Options" section.
 
 | On the page | From |
 | --- | --- |

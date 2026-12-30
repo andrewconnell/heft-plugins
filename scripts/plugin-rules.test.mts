@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkPackage, checkRegistration, publishedPackages, siteLinks } from './plugin-rules.mts';
+import { checkPackage, checkRegistration, pageSlug, publishedPackages, siteLinks } from './plugin-rules.mts';
 
 const ROOT = join(import.meta.dirname, '..');
 const FOLDER = 'heft-plugins/stylelint-plugin';
@@ -116,6 +116,37 @@ for (const [name, change, expected] of broken) {
 
 test('an unchanged copy has no problems', () => {
   assert.deepEqual(problemsAfter(() => {}), []);
+});
+
+test('names the page of a plugin and of another package', () => {
+  assert.equal(pageSlug('heft-plugins/stylelint-plugin'), 'stylelint');
+  assert.equal(pageSlug('packages/jest-config-spfx'), 'jest-config-spfx');
+  assert.equal(pageSlug('packages/x-plugin'), 'x-plugin');
+});
+
+/** Turns the copy of the stylelint plugin into a package without Heft. */
+function asPackage(dir: string): void {
+  rmSync(join(dir, 'heft-plugin.json'));
+  editJson('package.json', (p) => {
+    p.name = '@andrewconnell/jest-config-spfx';
+    p.homepage = 'https://heftplugins.andrewconnell.com/plugins/jest-config-spfx/';
+    p.repository.directory = 'packages/jest-config-spfx';
+    p.category = 'testing';
+    p.files = ['lib/'];
+    delete p.peerDependencies;
+  })(dir);
+  editReadme((text) => text.replace(LINKS, siteLinks('jest-config-spfx')))(dir);
+}
+
+test('a package that is not a Heft plugin needs a page, and nothing about Heft', () => {
+  const problems = (change: (dir: string) => void) =>
+    problemsAfter((dir) => { asPackage(dir); change(dir); }, 'packages/jest-config-spfx');
+  assert.deepEqual(problems(() => {}), []);
+  const example = '\n```json\n{ "extends": "@andrewconnell/jest-config-spfx/react" }\n```\n';
+  assert.deepEqual(problems(editReadme((text) => text.replace('\n## ', `${example}\n## `))), []);
+  assert.match(problems(editJson('package.json', (p) => { delete p.homepage; })).join(), /homepage must be/);
+  assert.match(problems(editJson('package.json', (p) => { delete p.category; })).join(), /category must be one of/);
+  assert.match(problems(editReadme((text) => text.replace(siteLinks('jest-config-spfx'), ''))).join(), /README\.md must have this line once/);
 });
 
 test('accepts other ways to write the files list', () => {

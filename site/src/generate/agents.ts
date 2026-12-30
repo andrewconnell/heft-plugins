@@ -40,7 +40,7 @@ export function renderPluginMarkdown(plugin: CatalogPlugin): string {
   const facts = [
     `- Version: ${plugin.version}`,
     `- SPFx: ${plugin.spfx}`,
-    `- Agent runbook, to add this plugin to a project: ${agentUrls(plugin.slug).runbook}`,
+    `- Agent runbook, to add this package to a project: ${agentUrls(plugin.slug).runbook}`,
     `- npm: ${npmUrl(plugin.name)}`,
     `- Source: ${plugin.sourceUrl}`,
   ];

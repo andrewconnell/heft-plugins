@@ -21,6 +21,8 @@ export const CATEGORIES = {
   configuration: 'Settings and secrets',
   'source-maps': 'Source maps',
   delivery: 'Packaging and deployment',
+  testing: 'Testing',
+  reporting: 'Reporting',
 } as const;
 
 interface PackageJson {
@@ -67,13 +69,19 @@ export function readJson<T>(path: string): T {
   return JSON.parse(readFileSync(path, 'utf8').replace(/^\s*\/\/.*$/gm, '')) as T;
 }
 
-/** The address of a plugin's page. `slug` is its folder without `-plugin`. */
+/** The last part of the page's address: the folder name, without `-plugin` for a Heft plugin. */
+export function pageSlug(folder: string): string {
+  const name = basename(folder);
+  return folder.startsWith('heft-plugins/') ? name.replace(/-plugin$/, '') : name;
+}
+
+/** The address of a package's page. */
 export function pluginPage(slug: string): string {
   return `${SITE_URL}plugins/${slug}/`;
 }
 
 /**
- * The line near the top of a plugin's README that leads from npm to the
+ * The line near the top of a package's README that leads from npm to the
  * site. The site leaves it out, because its page has these links already.
  */
 export function siteLinks(slug: string): string {
@@ -200,7 +208,7 @@ export function checkPackage(root: string, folder: string): string[] {
   const [readme, runbook] = ['README.md', 'RUNBOOK.md'].map((file) =>
     existsSync(join(dir, file)) ? heftSnippet(readFileSync(join(dir, file), 'utf8')) : undefined
   );
-  if (readme && runbook && readme !== runbook) {
+  if (isPlugin && readme && runbook && readme !== runbook) {
     report('the heft.json snippets in README.md and RUNBOOK.md differ');
   }
   const license = join(dir, 'LICENSE');
@@ -210,22 +218,23 @@ export function checkPackage(root: string, folder: string): string[] {
   if (existsSync(join(dir, 'binding.gyp'))) report('binding.gyp makes npm run a build on install');
   if (!pkg.scripts?.test) report('package.json has no test script, so Rush would skip its tests');
 
+  const slug = pageSlug(folder);
+  if (pkg.homepage !== pluginPage(slug)) report(`package.json homepage must be ${pluginPage(slug)}`);
+  const readmePath = join(dir, 'README.md');
+  if (existsSync(readmePath)) {
+    const text = readFileSync(readmePath, 'utf8');
+    const [top = ''] = text.split(/^## /m);
+    const links = siteLinks(slug);
+    // The site removes this one paragraph, so it must find it.
+    if (!top.includes(`\n\n${links}\n\n`) || text.split(links).length !== 2) {
+      report(`README.md must have this line once, as a paragraph above its first section: ${links}`);
+    }
+  }
+  if (!Object.hasOwn(CATEGORIES, pkg.category ?? '')) {
+    report(`package.json category must be one of ${Object.keys(CATEGORIES).join(', ')}, not ${pkg.category}`);
+  }
+
   if (isPlugin) {
-    const slug = basename(folder).replace(/-plugin$/, '');
-    if (pkg.homepage !== pluginPage(slug)) report(`package.json homepage must be ${pluginPage(slug)}`);
-    const readmePath = join(dir, 'README.md');
-    if (existsSync(readmePath)) {
-      const text = readFileSync(readmePath, 'utf8');
-      const [top = ''] = text.split(/^## /m);
-      const links = siteLinks(slug);
-      // The site removes this one paragraph, so it must find it.
-      if (!top.includes(`\n\n${links}\n\n`) || text.split(links).length !== 2) {
-        report(`README.md must have this line once, as a paragraph above its first section: ${links}`);
-      }
-    }
-    if (!Object.hasOwn(CATEGORIES, pkg.category ?? '')) {
-      report(`package.json category must be one of ${Object.keys(CATEGORIES).join(', ')}, not ${pkg.category}`);
-    }
     if (
       pkg.dependencies?.['@rushstack/heft'] ||
       pkg.optionalDependencies?.['@rushstack/heft'] ||
@@ -267,7 +276,7 @@ if (import.meta.main) {
     ...checkRegistration(root),
     ...publishedPackages(root).flatMap((folder) => [
       ...checkPackage(root, folder),
-      ...(folder.startsWith('heft-plugins/') ? checkTestProject(root, folder) : []),
+      ...checkTestProject(root, folder),
     ]),
   ];
   for (const problem of problems) console.error(problem);

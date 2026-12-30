@@ -1,8 +1,8 @@
 // Builds the catalog from the package files. Nothing about one plugin is
 // written in site/: a new plugin gets its page without a change here.
 import { readFileSync } from "node:fs";
-import { basename, join } from "node:path";
-import { CATEGORIES, publishedPackages, readJson, siteLinks } from "../../../scripts/plugin-rules.mts";
+import { join } from "node:path";
+import { CATEGORIES, pageSlug, publishedPackages, readJson, siteLinks } from "../../../scripts/plugin-rules.mts";
 import { absoluteLinks, parseMarkdown, plainText } from "./markdown.ts";
 import type { NpmLookup } from "./npm.ts";
 import { agentUrls, SITE } from "./site.ts";
@@ -26,7 +26,7 @@ interface Manifest {
   lifecyclePlugins?: { optionsSchema: string }[];
 }
 
-const REQUIRED_SECTIONS = ["Install", "Configure", "Options", "Supported versions"];
+const REQUIRED_SECTIONS = ["Install", "Configure", "Supported versions"];
 
 function readCategory(id: string | undefined): Category {
   if (typeof id !== "string" || !Object.hasOwn(CATEGORIES, id)) throw new Error(`package.json: ${id} is not a category`);
@@ -44,7 +44,7 @@ function optionNames(dir: string): string[] {
   });
 }
 
-function readReadme(text: string, base: string, description: string, options: string[]): { intro: Block[]; sections: Section[]; spfx: string } {
+function readReadme(text: string, base: string, description: string, options: string[] | undefined): { intro: Block[]; sections: Section[]; spfx: string } {
   const intro: Block[] = [];
   const sections: Section[] = [];
   for (const block of parseMarkdown(text, base)) {
@@ -62,10 +62,12 @@ function readReadme(text: string, base: string, description: string, options: st
   };
   REQUIRED_SECTIONS.forEach(section);
 
-  const table = section("Options").blocks.flatMap((block) => (block.type === "table" ? block.rows : []));
-  const documented = table.map(([name]) => plainText(name ?? []));
-  for (const option of options) {
-    if (!documented.includes(option)) throw new Error(`the options table has no row for ${option}`);
+  if (options) {
+    const table = section("Options").blocks.flatMap((block) => (block.type === "table" ? block.rows : []));
+    const documented = table.map(([name]) => plainText(name ?? []));
+    for (const option of options) {
+      if (!documented.includes(option)) throw new Error(`the options table has no row for ${option}`);
+    }
   }
 
   const versions = section("Supported versions")
@@ -83,7 +85,7 @@ function readRunbook(text: string, base: string, slug: string): PluginPage["runb
   // the page has its own heading in place of the title, which is now one level down
   const [first] = blocks;
   if (first?.type === "heading" && first.depth === 2) blocks.shift();
-  const more = `## More\n\n- \`README.md\` of this plugin: ${agentUrls(slug).markdown}\n- Every plugin: ${agentUrls().runbook}\n`;
+  const more = `## More\n\n- \`README.md\` of this package: ${agentUrls(slug).markdown}\n- Every plugin: ${agentUrls().runbook}\n`;
   return { blocks, markdown: `${absoluteLinks(text, base).trimEnd()}\n\n${more}` };
 }
 
@@ -100,11 +102,12 @@ async function loadPlugin(root: string, folder: string, released: boolean, npm: 
   const dir = join(root, folder);
   const pkg = readJson<PackageJson>(join(dir, "package.json"));
   const published = released ? await npm(pkg.name) : ({ state: "missing" } as const);
-  const slug = basename(folder).replace(/-plugin$/, "");
+  const slug = pageSlug(folder);
   const sourceUrl = `${SITE.repoUrl}/tree/main/${folder}`;
   try {
     const category = readCategory(pkg.category);
-    const options = inFile("heft-plugin.json", () => optionNames(dir));
+    // only a Heft plugin has a manifest, and options in heft.json
+    const options = folder.startsWith("heft-plugins/") ? inFile("heft-plugin.json", () => optionNames(dir)) : undefined;
     const base = `${SITE.repoUrl}/blob/main/${folder}/`;
     // on npm this line leads to the page, so on the page it would lead nowhere
     const markdown = readFileSync(join(dir, "README.md"), "utf8").replace(`${siteLinks(slug)}\n\n`, "");
@@ -142,7 +145,7 @@ async function loadPlugin(root: string, folder: string, released: boolean, npm: 
  */
 export async function loadCatalog(root: string, npm: NpmLookup, { unreleased = false } = {}): Promise<CatalogPlugin[]> {
   const versions = readJson<Record<string, string>>(join(root, ".release-please-manifest.json"));
-  const folders = publishedPackages(root).filter((folder) => folder.startsWith("heft-plugins/"));
+  const folders = publishedPackages(root);
   // a new package waits at 0.0.0 until its first release
   const isReleased = (folder: string): boolean => unreleased || (versions[folder] ?? "0.0.0") !== "0.0.0";
   const plugins = await Promise.all(folders.map((folder) => loadPlugin(root, folder, isReleased(folder), npm)));
