@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Options for heft-build-metrics-plugin",
+  "type": "object",
+  "properties": {
+    "outputFile": {
+      "description": "JSON file to record the builds in, relative to the project folder. The default is \"temp/build-metrics.json\".",
+      "type": "string",
+      "minLength": 1
+    },
+    "history": {
+      "description": "Number of builds to keep in the file. The oldest ones are removed first. The default is 50.",
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "additionalProperties": false
+}

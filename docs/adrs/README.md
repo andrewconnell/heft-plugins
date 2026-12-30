@@ -13,6 +13,7 @@ Architecture decisions for this repo. Use the [template](0000-adr-template.md) f
 | [0007](0007-site-generated-from-package-files.md) | The site is generated from the package files | Proposed |
 | [0008](0008-webpack-plugins-use-the-heft-accessor-hooks.md) | Webpack plugins use the accessor hooks of Microsoft's webpack task | Proposed |
 | [0009](0009-the-site-uses-the-shared-consent-script.md) | The site uses andrewconnell.com's shared consent script | Accepted |
+| [0017](0017-plugins-that-see-the-whole-build-are-lifecycle-plugins.md) | Plugins that see the whole build are lifecycle plugins | Proposed |
 
 - Design: [`issue-006-20261228-plugin-rollout-design.md`](../superpowers/specs/issue-006-20261228-plugin-rollout-design.md)
 - ADR rules: [`.claude/rules/ADR.md`](../../.claude/rules/ADR.md)

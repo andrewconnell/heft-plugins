@@ -1,0 +1,157 @@
+{
+  "cases": [
+    {
+      "name": "a new project records a build with no options",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[lifecycle:build-metrics-plugin\\] Recorded this build in temp/build-metrics\\.json: success, [\\d.]+ s"
+        ],
+        "contents": {
+          "temp/build-metrics.json": [
+            "^  \"version\": 1,",
+            "\"command\": \"build\"",
+            "\"production\": false",
+            "\"name\": \"webpack\",\\s+\"result\": \"success\",\\s+\"durationMs\": [1-9]"
+          ]
+        },
+        "noContents": {
+          "temp/build-metrics.json": [
+            "/Users/|/home/|[A-Z]:\\\\\\\\",
+            "build-metrics-plugin"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a production build with tests records both phases",
+      "command": [
+        "test",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "contents": {
+          "temp/build-metrics.json": [
+            "\"command\": \"test\"",
+            "\"production\": true",
+            "^          \"name\": \"build\"",
+            "^          \"name\": \"test\""
+          ]
+        }
+      }
+    },
+    {
+      "name": "the earlier builds survive a clean build",
+      "files": "with-history",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "contents": {
+          "temp/build-metrics.json": [
+            "\\[\\s+\\{\\s+\"startedAt\": \"2026-01-02T03:04:05\\.000Z\"",
+            "\"durationMs\": 1234",
+            "\"clean\": true"
+          ]
+        },
+        "noFiles": [
+          "temp/build-metrics.json.lock",
+          "temp/build-metrics.json.tmp"
+        ]
+      }
+    },
+    {
+      "name": "a failed build is recorded with the task that failed",
+      "files": "type-error",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "typeError\\.ts:1",
+          "\\[lifecycle:build-metrics-plugin\\] Recorded this build in temp/build-metrics\\.json: failure"
+        ],
+        "contents": {
+          "temp/build-metrics.json": [
+            "^      \"result\": \"failure\"",
+            "\"name\": \"typescript\",\\s+\"result\": \"failure\""
+          ]
+        }
+      }
+    },
+    {
+      "name": "a file that cannot be written fails the build and names the option",
+      "files": "cannot-write",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "Could not write package\\.json/build-metrics\\.json: .*\"outputFile\" option"
+        ],
+        "noOutput": [
+          "build started"
+        ]
+      }
+    },
+    {
+      "name": "a file with other content fails the build and stays as it is",
+      "files": "foreign-file",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "temp/build-metrics\\.json is not a file that this plugin can add to: .*\"outputFile\" option"
+        ],
+        "contents": {
+          "temp/build-metrics.json": [
+            "not a metrics file"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a misspelled option fails the build and names it",
+      "files": "misspelled",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "outputFil\\b"
+        ]
+      }
+    },
+    {
+      "name": "a history of 0 fails the build and names the option",
+      "files": "wrong-history",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "#/history\\s+must be >= 1"
+        ]
+      }
+    }
+  ]
+}

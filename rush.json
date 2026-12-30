@@ -27,6 +27,11 @@
       "packageName": "@andrewconnell/heft-csp-plugin",
       "projectFolder": "heft-plugins/csp-plugin",
       "reviewCategory": "plugins"
+    },
+    {
+      "packageName": "@andrewconnell/heft-build-metrics-plugin",
+      "projectFolder": "heft-plugins/build-metrics-plugin",
+      "reviewCategory": "plugins"
     }
   ]
 }
