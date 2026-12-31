@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Options for heft-bundle-analyzer-plugin",
+  "type": "object",
+  "properties": {
+    "outputFile": {
+      "description": "File to write the report to, relative to the project folder. It must end in \".html\". The default is \"temp/bundle-analyzer/report.html\".",
+      "type": "string",
+      "pattern": "\\.html$"
+    },
+    "runIn": {
+      "description": "The builds that write a report: \"production\", \"development\", \"all\" or \"none\". The default is \"production\".",
+      "type": "string",
+      "enum": ["production", "development", "all", "none"]
+    }
+  },
+  "additionalProperties": false
+}

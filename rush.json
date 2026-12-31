@@ -52,6 +52,11 @@
       "packageName": "@andrewconnell/heft-define-plugin",
       "projectFolder": "heft-plugins/define-plugin",
       "reviewCategory": "plugins"
+    },
+    {
+      "packageName": "@andrewconnell/heft-bundle-analyzer-plugin",
+      "projectFolder": "heft-plugins/bundle-analyzer-plugin",
+      "reviewCategory": "plugins"
     }
   ]
 }
