@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Options for heft-spfx-doctor-plugin",
+  "type": "object",
+  "properties": {
+    "strict": {
+      "description": "Fail the build when there is a finding that is not in \"ignore\". The default is false, which only reports.",
+      "type": "boolean"
+    },
+    "ignore": {
+      "description": "IDs of findings to leave out. The default is [].",
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  },
+  "additionalProperties": false
+}

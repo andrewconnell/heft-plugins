@@ -1,0 +1,24 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+  "phasesByName": {
+    "build": {
+      "tasksByName": {
+        "spfx-doctor": {
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-spfx-doctor-plugin",
+            "options": {
+              "strict": true,
+              "ignore": [
+                "bundled-external",
+                "duplicate-package",
+                "sass-not-module",
+                "whole-lodash"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

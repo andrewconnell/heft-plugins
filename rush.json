@@ -37,6 +37,11 @@
       "packageName": "@andrewconnell/jest-config-spfx",
       "projectFolder": "packages/jest-config-spfx",
       "reviewCategory": "plugins"
+    },
+    {
+      "packageName": "@andrewconnell/heft-spfx-doctor-plugin",
+      "projectFolder": "heft-plugins/spfx-doctor-plugin",
+      "reviewCategory": "plugins"
     }
   ]
 }
