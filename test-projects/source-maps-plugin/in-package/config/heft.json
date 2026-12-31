@@ -1,0 +1,63 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+  "phasesByName": {
+    "build": {
+      "tasksByName": {
+        "source-maps": {
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-source-maps-plugin"
+          }
+        },
+        "check-maps": {
+          "taskDependencies": [
+            "webpack"
+          ],
+          "taskPlugin": {
+            "pluginPackage": "@rushstack/heft",
+            "pluginName": "run-script-plugin",
+            "options": {
+              "scriptPath": "./checks/check-maps.mts",
+              "scriptOptions": {
+                "where": "dist"
+              }
+            }
+          }
+        }
+      }
+    },
+    "package-solution": {
+      "phaseDependencies": [
+        "build"
+      ],
+      "tasksByName": {
+        "source-maps": {
+          "taskDependencies": [
+            "package-solution"
+          ],
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-source-maps-plugin",
+            "options": {
+              "includeInPackage": true
+            }
+          }
+        },
+        "check-package": {
+          "taskDependencies": [
+            "source-maps"
+          ],
+          "taskPlugin": {
+            "pluginPackage": "@rushstack/heft",
+            "pluginName": "run-script-plugin",
+            "options": {
+              "scriptPath": "./checks/check-maps.mts",
+              "scriptOptions": {
+                "where": "package"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

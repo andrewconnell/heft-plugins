@@ -67,6 +67,11 @@
       "packageName": "@andrewconnell/heft-bundle-size-plugin",
       "projectFolder": "heft-plugins/bundle-size-plugin",
       "reviewCategory": "plugins"
+    },
+    {
+      "packageName": "@andrewconnell/heft-source-maps-plugin",
+      "projectFolder": "heft-plugins/source-maps-plugin",
+      "reviewCategory": "plugins"
     }
   ]
 }

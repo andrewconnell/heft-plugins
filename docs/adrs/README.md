@@ -14,6 +14,7 @@ Architecture decisions for this repo. Use the [template](0000-adr-template.md) f
 | [0008](0008-webpack-plugins-use-the-heft-accessor-hooks.md) | Webpack plugins use the accessor hooks of Microsoft's webpack task | Proposed |
 | [0009](0009-errors-after-a-webpack-build-go-on-the-compilation.md) | Errors after a webpack build go on the compilation | Proposed |
 | [0009](0009-the-site-uses-the-shared-consent-script.md) | The site uses andrewconnell.com's shared consent script | Accepted |
+| [0011](0011-source-maps-go-into-the-package-after-spfx-packs-it.md) | Source maps go into the package after SPFx packs it | Proposed |
 | [0012](0012-errors-after-a-webpack-build-go-on-the-compilation.md) | Errors after a webpack build go on the compilation | Proposed |
 | [0013](0013-deploys-sign-in-with-the-cli-for-microsoft-365.md) | App catalog deploys sign in with the CLI for Microsoft 365 | Proposed |
 | [0017](0017-plugins-that-see-the-whole-build-are-lifecycle-plugins.md) | Plugins that see the whole build are lifecycle plugins | Proposed |
