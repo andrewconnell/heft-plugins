@@ -35,6 +35,9 @@
     },
     "heft-plugins/bundle-analyzer-plugin": {
       "component": "heft-bundle-analyzer-plugin"
+    },
+    "heft-plugins/webpack-plugins-plugin": {
+      "component": "heft-webpack-plugins-plugin"
     }
   }
 }

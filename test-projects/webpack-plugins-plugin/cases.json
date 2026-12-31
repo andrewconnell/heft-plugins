@@ -1,0 +1,55 @@
+{
+  "cases": [
+    {
+      "name": "a plugin of webpack and one from another package run in a development build",
+      "command": ["build", "--clean"],
+      "expect": {
+        "build": "passes",
+        "output": ["\\[build:webpack-plugins\\] Added 2 webpack plugins: webpack BannerPlugin, terser-webpack-plugin$"],
+        "contents": { "dist/hello-world-web-part.js.notes.txt": ["^/\\*! Built by the test project \\*/$"] }
+      }
+    },
+    {
+      "name": "they run in a production build",
+      "command": ["build", "--clean", "--production"],
+      "expect": {
+        "build": "passes",
+        "output": ["\\[build:webpack-plugins\\] Added 2 webpack plugins: webpack BannerPlugin, terser-webpack-plugin$"]
+      }
+    },
+    {
+      "name": "without options it names the option and the build passes",
+      "files": "no-options",
+      "command": ["build", "--clean"],
+      "expect": {
+        "build": "passes",
+        "output": ["\\[build:webpack-plugins\\] Nothing to add\\. List webpack plugins in the \"plugins\" option"]
+      }
+    },
+    {
+      "name": "a package that is not installed fails the build",
+      "files": "not-installed",
+      "command": ["build", "--clean"],
+      "expect": {
+        "build": "fails",
+        "output": ["\\[build:webpack\\] .*\"plugins\\[1\\]\" \\(not-installed-webpack-plugin\\) in config/heft\\.json: it cannot be found in this project\\. Run \"npm install --save-dev not-installed-webpack-plugin\""]
+      }
+    },
+    {
+      "name": "options that the webpack plugin refuses fail the build, and are not shown",
+      "files": "wrong-options",
+      "command": ["build", "--clean"],
+      "expect": {
+        "build": "fails",
+        "output": ["\"plugins\\[0\\]\" \\(webpack IgnorePlugin\\) in config/heft\\.json: it could not be created\\. Correct \"options\"\\."],
+        "noOutput": ["not-a-real-secret"]
+      }
+    },
+    {
+      "name": "a misspelled option fails the build and names it",
+      "files": "misspelled",
+      "command": ["build", "--clean"],
+      "expect": { "build": "fails", "output": ["#/plugins/0\\s+must NOT have additional properties: exports"] }
+    }
+  ]
+}

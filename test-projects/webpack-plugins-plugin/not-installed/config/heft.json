@@ -1,0 +1,29 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+  "phasesByName": {
+    "build": {
+      "tasksByName": {
+        "webpack-plugins": {
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-webpack-plugins-plugin",
+            "options": {
+              "plugins": [
+                {
+                  "package": "webpack",
+                  "export": "BannerPlugin",
+                  "options": {
+                    "banner": "text"
+                  }
+                },
+                {
+                  "package": "not-installed-webpack-plugin"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
