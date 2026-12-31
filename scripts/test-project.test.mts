@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, w
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { publishedPackages } from './plugin-rules.mts';
-import { findFolder, checkResult, checkTestProject, isStale, readCases, resetProject } from './test-project.mts';
+import { findFolder, checkResult, checkTestProject, isStale, readCases, readInstall, resetProject, spfxVersions } from './test-project.mts';
 
 function withFiles<T>(files: Record<string, string>, use: (root: string) => T): T {
   const root = mkdtempSync(join(tmpdir(), 'test-project-'));
@@ -55,6 +55,19 @@ test('rejects a package.json that npm would never install', () => {
   withFiles({ 'cases.json': cases, 'project/package.json': '{}' }, (dir) => {
     assert.throws(() => readCases(dir), /project\/package\.json/);
   });
+});
+
+test('reads the packages to install for one SPFx version', () => {
+  const readFor = (install: unknown, spfx: string) =>
+    withFiles({ 'cases.json': JSON.stringify({ install, cases: [pass, fail] }) }, (dir) => readInstall(dir, spfx));
+  assert.deepEqual(readFor(undefined, '1.24'), []);
+  const install = { '1.22': ['a@1'], '1.24': ['a@2', 'b'] };
+  assert.deepEqual(readFor(install, '1.22'), ['a@1']);
+  assert.deepEqual(readFor(install, '1.24'), ['a@2', 'b']);
+  assert.throws(() => readFor(install, '1.25'), /install.*1\.25/);
+  for (const wrong of [null, ['a'], { '1.24': 'a' }, { '1.24': [''] }]) {
+    assert.throws(() => readFor(wrong, '1.24'), /install/);
+  }
 });
 
 test('every case starts from a clean project', () => {
@@ -162,6 +175,27 @@ test('every package has a test project with a pass case and a fail case', () => 
   const root = join(import.meta.dirname, '..');
   const folders = publishedPackages(root);
   assert.deepEqual(folders.flatMap((folder) => checkTestProject(root, folder)), []);
+});
+
+test('checks the packages to install for every SPFx version', () => {
+  const check = (extra: object) =>
+    withFiles(
+      {
+        'test-projects/_base/spfx-1.22/package.json': '{}',
+        'test-projects/_base/spfx-1.24/package.json': '{}',
+        'test-projects/a-plugin/cases.json': JSON.stringify({ ...extra, cases: [pass, fail] }),
+      },
+      (root) => checkTestProject(root, 'heft-plugins/a-plugin')
+    );
+  assert.deepEqual(check({}), []);
+  assert.deepEqual(check({ install: { '1.22': ['a@1'], '1.24': ['a@2'] } }), []);
+  assert.match(check({ install: { '1.24': ['a@2'] } })[0]!, /cases\.json: install.*1\.22/);
+  assert.match(check({ install: { '1.22': ['a@1'] } })[0]!, /cases\.json: install.*1\.24/);
+  assert.match(check({ instal: { '1.24': ['a@2'] } })[0]!, /unknown field: instal$/);
+});
+
+test('finds the SPFx versions that have a base project', () => {
+  assert.deepEqual(spfxVersions(join(import.meta.dirname, '..')).sort(), ['1.22', '1.24']);
 });
 
 test('reports a plugin with no test project', () => {

@@ -48,7 +48,12 @@ function isTextList(value: unknown): boolean {
 
 /** Reads and checks `cases.json` in a plugin's test project. */
 export function readCases(dir: string): TestCase[] {
-  const { cases } = JSON.parse(readFileSync(join(dir, 'cases.json'), 'utf8')) as { cases: TestCase[] };
+  const { cases, install, ...unknown } = JSON.parse(readFileSync(join(dir, 'cases.json'), 'utf8')) as {
+    cases: TestCase[];
+    install?: unknown;
+  };
+  const [field] = Object.keys(unknown);
+  if (field !== undefined) throw new Error(`cases.json has an unknown field: ${field}`);
   for (const file of INSTALLED) {
     // The project is installed by then, so npm would never read it.
     if (existsSync(join(dir, 'project', file))) throw new Error(`project/${file} is not supported. Put it in one case's folder`);
@@ -89,6 +94,19 @@ export function readCases(dir: string): TestCase[] {
   if (!cases.some((item) => item.expect.build === 'passes')) throw new Error('cases.json needs a case that passes');
   if (!cases.some((item) => item.expect.build === 'fails')) throw new Error('cases.json needs a case that fails');
   return cases;
+}
+
+/**
+ * The packages that a test project needs next to the tested one, as npm
+ * package specs. `install` in `cases.json` lists them for each SPFx version,
+ * because SPFx versions bring different versions of React.
+ */
+export function readInstall(dir: string, spfx: string): string[] {
+  const { install } = JSON.parse(readFileSync(join(dir, 'cases.json'), 'utf8')) as { install?: Record<string, unknown> };
+  if (install === undefined) return [];
+  const packages = install?.[spfx];
+  if (!isTextList(packages)) throw new Error(`install must have a list of packages for SPFx ${spfx}`);
+  return packages as string[];
 }
 
 /** Returns one message for each expectation that a build did not meet. */
@@ -136,12 +154,23 @@ export function checkResult(
   return problems;
 }
 
+/** The SPFx versions that have a base project, such as 1.24. */
+export function spfxVersions(root: string): string[] {
+  const folder = join(root, 'test-projects/_base');
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder)
+    .filter((name) => name.startsWith('spfx-'))
+    .map((name) => name.slice('spfx-'.length));
+}
+
 /** Returns a message when a package has no usable test project. */
 export function checkTestProject(root: string, folder: string): string[] {
   const path = `test-projects/${basename(folder)}/cases.json`;
   if (!existsSync(join(root, path))) return [`${folder}: ${path} is missing`];
   try {
-    readCases(join(root, 'test-projects', basename(folder)));
+    const dir = join(root, 'test-projects', basename(folder));
+    readCases(dir);
+    for (const spfx of spfxVersions(root)) readInstall(dir, spfx);
     return [];
   } catch (error) {
     return [`${path}: ${(error as Error).message}`];
@@ -192,16 +221,17 @@ export function findFolder(folders: string[], name: string): string {
 }
 
 /** Runs every case of one package, and returns the number that failed. */
-function testPackage(root: string, work: string, base: string, installed: string, folder: string): number {
+function testPackage(root: string, work: string, base: string, installed: string, folder: string, spfx: string): number {
   const name = basename(folder);
   const source = join(root, 'test-projects', name);
   const cases = readCases(source);
+  const extra = readInstall(source, spfx);
   if (isStale(join(root, folder))) throw new Error(`${name} changed after its last build. Run rush rebuild first`);
   const tarball = packPackage(root, folder, join(work, 'packed'));
   const project = join(work, name);
   rmSync(project, { recursive: true, force: true });
   copy(installed, project);
-  npm(project, 'install', '--save-dev', tarball);
+  npm(project, 'install', '--save-dev', tarball, ...extra);
   const saved = join(work, `${name}-installed`);
   mkdirSync(saved, { recursive: true });
   for (const file of INSTALLED) copy(join(project, file), join(saved, file));
@@ -250,7 +280,7 @@ function main(): void {
   npm(installed, 'ci');
 
   let failed = 0;
-  for (const folder of folders) failed += testPackage(root, work, base, installed, folder);
+  for (const folder of folders) failed += testPackage(root, work, base, installed, folder, spfx);
   console.log(failed === 0 ? `Every case passed on SPFx ${spfx}, Node.js ${process.version}` : `${failed} failed`);
   process.exitCode = failed === 0 ? 0 : 1;
 }

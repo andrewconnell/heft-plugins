@@ -20,6 +20,9 @@
     },
     "heft-plugins/build-metrics-plugin": {
       "component": "heft-build-metrics-plugin"
+    },
+    "packages/jest-config-spfx": {
+      "component": "jest-config-spfx"
     }
   }
 }

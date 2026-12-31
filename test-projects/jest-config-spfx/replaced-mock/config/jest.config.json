@@ -1,0 +1,6 @@
+{
+  "extends": "@andrewconnell/jest-config-spfx",
+  "moduleNameMapper": {
+    "^@msinternal/sp-telemetry$": "<rootDir>/lib-commonjs/test/telemetryMock.js"
+  }
+}

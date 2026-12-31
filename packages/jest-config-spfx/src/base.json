@@ -1,0 +1,45 @@
+{
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/jest.config.json",
+
+  // webpack sets these in a build. With DEPRECATED_UNIT_TEST, SPFx does not
+  // wait for a SharePoint page to start it.
+  "globals": {
+    "DEBUG": false,
+    "DEPRECATED_UNIT_TEST": true
+  },
+
+  // finds the modules with localized strings
+  "resolver": "<configDir>/resolver.js",
+
+  "transform": {
+    "[/\\\\]loc[/\\\\][^/\\\\]+\\.js$": "<configDir>/stringsTransform.js"
+  },
+  // the rig's pattern, without the files with localized strings
+  "transformIgnorePatterns": ["[\\\\/]lib-commonjs[\\\\/](?!(.*[\\\\/])?loc[\\\\/][^\\\\/]+\\.js$).*\\.js$"],
+
+  "moduleNameMapper": {
+    // In SPFx 1.22, lib/ has ES modules, which Jest cannot load.
+    "^@microsoft/(sp-[^/]+|decorators)/lib/(.+)$": ["@microsoft/$1/lib-commonjs/$2", "@microsoft/$1/lib/$2"],
+
+    // Packages that SPFx imports and Microsoft does not publish.
+    "^@ms/office-ui-fabric-react-bundle$": "@fluentui/react",
+    "^@msinternal/sp-telemetry$": "<configDir>/mocks/sp-telemetry.js",
+    "^@msinternal/odsp-core-bundle(/lib/index)?$": "<configDir>/mocks/odsp-core-bundle.js",
+    "^@msinternal/(ecs-flight|utilities-features|sp-edit-customer-promise|sp-appbar-ngsp/.+|odsp-analytics/.+)$": "<configDir>/mocks/inert.js",
+    "^@(ms|msinternal)/.+$": "<configDir>/mocks/unpublished.js"
+  },
+
+  // The rig collects coverage and writes reports for people and tools. This
+  // adds a table in the output.
+  "coverageReporters": ["text"],
+  "collectCoverageFrom": [
+    "lib-commonjs/**/*.js",
+    "!lib-commonjs/**/*.d.ts",
+    "!lib-commonjs/**/*.test.js",
+    "!lib-commonjs/**/loc/*.js",
+    "!lib-commonjs/**/test/**",
+    "!lib-commonjs/**/__tests__/**",
+    "!lib-commonjs/**/__fixtures__/**",
+    "!lib-commonjs/**/__mocks__/**"
+  ]
+}
