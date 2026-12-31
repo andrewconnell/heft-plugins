@@ -2,7 +2,7 @@
   "name": "@andrewconnell/jest-config-spfx",
   "description": "Jest config for SharePoint Framework projects, with coverage, React support and mocks for what does not load in Jest.",
   "category": "testing",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/andrewconnell/heft-plugins.git",
