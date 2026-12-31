@@ -12,17 +12,54 @@ SPFx moved its build from gulp to [Heft](https://heft.rushstack.io/), and develo
 
 | Plugin | What it does | npm | For agents |
 | --- | --- | --- | --- |
+| [csp](https://heftplugins.andrewconnell.com/plugins/csp/) | Lists the script origins that a solution needs in the Content Security Policy | [![@andrewconnell/heft-csp-plugin on npm](https://img.shields.io/npm/v/@andrewconnell/heft-csp-plugin?logo=npm&label=npm&color=0E1F43)](https://www.npmjs.com/package/@andrewconnell/heft-csp-plugin) | [Runbook](https://heftplugins.andrewconnell.com/plugins/csp/llms.txt) |
+| [eslint](https://heftplugins.andrewconnell.com/plugins/eslint/) | Lints the project with its own ESLint and config, in place of the SPFx lint task | [![@andrewconnell/heft-eslint-plugin on npm](https://img.shields.io/npm/v/@andrewconnell/heft-eslint-plugin?logo=npm&label=npm&color=0E1F43)](https://www.npmjs.com/package/@andrewconnell/heft-eslint-plugin) | [Runbook](https://heftplugins.andrewconnell.com/plugins/eslint/llms.txt) |
+| [spfx-doctor](https://heftplugins.andrewconnell.com/plugins/spfx-doctor/) | Finds common package, bundle and Sass problems | [![@andrewconnell/heft-spfx-doctor-plugin on npm](https://img.shields.io/npm/v/@andrewconnell/heft-spfx-doctor-plugin?logo=npm&label=npm&color=0E1F43)](https://www.npmjs.com/package/@andrewconnell/heft-spfx-doctor-plugin) | [Runbook](https://heftplugins.andrewconnell.com/plugins/spfx-doctor/llms.txt) |
 | [stylelint](https://heftplugins.andrewconnell.com/plugins/stylelint/) | Checks the project's stylesheets with Stylelint, in every build | [![@andrewconnell/heft-stylelint-plugin on npm](https://img.shields.io/npm/v/@andrewconnell/heft-stylelint-plugin?logo=npm&label=npm&color=0E1F43)](https://www.npmjs.com/package/@andrewconnell/heft-stylelint-plugin) | [Runbook](https://heftplugins.andrewconnell.com/plugins/stylelint/llms.txt) |
 
 ### Webpack
 
 | Plugin | What it does | npm | For agents |
 | --- | --- | --- | --- |
+| [bundle-analyzer](https://heftplugins.andrewconnell.com/plugins/bundle-analyzer/) | Writes an HTML report of what is in the bundles | [![@andrewconnell/heft-bundle-analyzer-plugin on npm](https://img.shields.io/npm/v/@andrewconnell/heft-bundle-analyzer-plugin?logo=npm&label=npm&color=0E1F43)](https://www.npmjs.com/package/@andrewconnell/heft-bundle-analyzer-plugin) | [Runbook](https://heftplugins.andrewconnell.com/plugins/bundle-analyzer/llms.txt) |
+| [bundle-size](https://heftplugins.andrewconnell.com/plugins/bundle-size/) | Reports the size of each bundle, and fails the build over a limit | [![@andrewconnell/heft-bundle-size-plugin on npm](https://img.shields.io/npm/v/@andrewconnell/heft-bundle-size-plugin?logo=npm&label=npm&color=0E1F43)](https://www.npmjs.com/package/@andrewconnell/heft-bundle-size-plugin) | [Runbook](https://heftplugins.andrewconnell.com/plugins/bundle-size/llms.txt) |
+| [define](https://heftplugins.andrewconnell.com/plugins/define/) | Gives environment variables to the project's code at build time | [![@andrewconnell/heft-define-plugin on npm](https://img.shields.io/npm/v/@andrewconnell/heft-define-plugin?logo=npm&label=npm&color=0E1F43)](https://www.npmjs.com/package/@andrewconnell/heft-define-plugin) | [Runbook](https://heftplugins.andrewconnell.com/plugins/define/llms.txt) |
 | [webpack-config-dump](https://heftplugins.andrewconnell.com/plugins/webpack-config-dump/) | Writes the final webpack config of a build to a JSON file | [![@andrewconnell/heft-webpack-config-dump-plugin on npm](https://img.shields.io/npm/v/@andrewconnell/heft-webpack-config-dump-plugin?logo=npm&label=npm&color=0E1F43)](https://www.npmjs.com/package/@andrewconnell/heft-webpack-config-dump-plugin) | [Runbook](https://heftplugins.andrewconnell.com/plugins/webpack-config-dump/llms.txt) |
+| [webpack-plugins](https://heftplugins.andrewconnell.com/plugins/webpack-plugins/) | Adds installed webpack plugins from JSON options | [![@andrewconnell/heft-webpack-plugins-plugin on npm](https://img.shields.io/npm/v/@andrewconnell/heft-webpack-plugins-plugin?logo=npm&label=npm&color=0E1F43)](https://www.npmjs.com/package/@andrewconnell/heft-webpack-plugins-plugin) | [Runbook](https://heftplugins.andrewconnell.com/plugins/webpack-plugins/llms.txt) |
+
+### Settings and secrets
+
+| Plugin | What it does | npm | For agents |
+| --- | --- | --- | --- |
+| [env-validator](https://heftplugins.andrewconnell.com/plugins/env-validator/) | Checks the environment variables before the build starts | [![@andrewconnell/heft-env-validator-plugin on npm](https://img.shields.io/npm/v/@andrewconnell/heft-env-validator-plugin?logo=npm&label=npm&color=0E1F43)](https://www.npmjs.com/package/@andrewconnell/heft-env-validator-plugin) | [Runbook](https://heftplugins.andrewconnell.com/plugins/env-validator/llms.txt) |
+
+### Source maps
+
+| Plugin | What it does | npm | For agents |
+| --- | --- | --- | --- |
+| [source-maps](https://heftplugins.andrewconnell.com/plugins/source-maps/) | Creates source maps for production builds, and can add them to the package | [![@andrewconnell/heft-source-maps-plugin on npm](https://img.shields.io/npm/v/@andrewconnell/heft-source-maps-plugin?logo=npm&label=npm&color=0E1F43)](https://www.npmjs.com/package/@andrewconnell/heft-source-maps-plugin) | [Runbook](https://heftplugins.andrewconnell.com/plugins/source-maps/llms.txt) |
+
+### Packaging and deployment
+
+| Plugin | What it does | npm | For agents |
+| --- | --- | --- | --- |
+| [app-catalog-deploy](https://heftplugins.andrewconnell.com/plugins/app-catalog-deploy/) | Uploads the `.sppkg` to a tenant or site app catalog and deploys it, only with `--deploy` | [![@andrewconnell/heft-app-catalog-deploy-plugin on npm](https://img.shields.io/npm/v/@andrewconnell/heft-app-catalog-deploy-plugin?logo=npm&label=npm&color=0E1F43)](https://www.npmjs.com/package/@andrewconnell/heft-app-catalog-deploy-plugin) | [Runbook](https://heftplugins.andrewconnell.com/plugins/app-catalog-deploy/llms.txt) |
+
+### Testing
+
+| Plugin | What it does | npm | For agents |
+| --- | --- | --- | --- |
+| [jest-config-spfx](https://heftplugins.andrewconnell.com/plugins/jest-config-spfx/) | Jest config with coverage, React support and mocks for what does not load in Jest. A package for Jest, not a Heft plugin | [![@andrewconnell/jest-config-spfx on npm](https://img.shields.io/npm/v/@andrewconnell/jest-config-spfx?logo=npm&label=npm&color=0E1F43)](https://www.npmjs.com/package/@andrewconnell/jest-config-spfx) | [Runbook](https://heftplugins.andrewconnell.com/plugins/jest-config-spfx/llms.txt) |
+
+### Reporting
+
+| Plugin | What it does | npm | For agents |
+| --- | --- | --- | --- |
+| [build-metrics](https://heftplugins.andrewconnell.com/plugins/build-metrics/) | Records the duration and result of each build in a local JSON file | [![@andrewconnell/heft-build-metrics-plugin on npm](https://img.shields.io/npm/v/@andrewconnell/heft-build-metrics-plugin?logo=npm&label=npm&color=0E1F43)](https://www.npmjs.com/package/@andrewconnell/heft-build-metrics-plugin) | [Runbook](https://heftplugins.andrewconnell.com/plugins/build-metrics/llms.txt) |
 
 ## Quick start
 
-This adds the stylelint plugin to an SPFx project. The other plugins work the same way.
+This adds the stylelint plugin to an SPFx project. The page of each plugin has its own snippet, because some go in another place in `config/heft.json`.
 
 1. Install the plugin in the project's folder:
 
