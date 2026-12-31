@@ -29,6 +29,9 @@
     },
     "heft-plugins/app-catalog-deploy-plugin": {
       "component": "heft-app-catalog-deploy-plugin"
+    },
+    "heft-plugins/define-plugin": {
+      "component": "heft-define-plugin"
     }
   }
 }

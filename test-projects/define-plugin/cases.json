@@ -1,0 +1,201 @@
+{
+  "cases": [
+    {
+      "name": "the code gets values from the environment, the file and the map",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "WEBPACK__API_URL": "https://env.example.com",
+        "TEST_LABEL": "it's \"quoted\""
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:define\\] The code gets WEBPACK__API_URL, APP_LABEL, 1 more name that only config/define\\.env has$",
+          "\\[build:define\\] Undefined in the code, .*: process\\.env\\.REGION \\(TEST_REGION\\)$",
+          "\\[build:define\\] Skipped 2 entries of config/define\\.env that start with \"WEBPACK__\" and are not NAME=value\\. Check the file\\.$"
+        ],
+        "noOutput": [
+          "env\\.example",
+          "file\\.example",
+          "from the file",
+          "quoted",
+          "file-label",
+          "not-given-value",
+          "HIDDEN",
+          "/\\?tok"
+        ],
+        "contents": {
+          "dist/hello-world-web-part.js": [
+            "'api', \"https://env\\.example\\.com\"",
+            "'file', \"from the file\"",
+            "'label', \"it's \\\\\"quoted\\\\\"\"",
+            "'region', undefined",
+            "'mode', \"development\""
+          ]
+        },
+        "noContents": {
+          "dist/hello-world-web-part.js": [
+            "file\\.example",
+            "file-label",
+            "not-given-value"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a production build gets the same values",
+      "files": "fixed-name",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "WEBPACK__API_URL": "https://env.example.com",
+        "TEST_LABEL": "it's \"quoted\"",
+        "TEST_REGION": "west"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:define\\] The code gets WEBPACK__API_URL, APP_LABEL, process\\.env\\.REGION, 1 more name that only config/define\\.env has$",
+          "\\[build:define\\] Skipped 2 entries of config/define\\.env that start with \"WEBPACK__\" and are not NAME=value\\. Check the file\\.$"
+        ],
+        "noOutput": [
+          "env\\.example",
+          "file\\.example",
+          "from the file",
+          "quoted",
+          "file-label",
+          "not-given-value",
+          "HIDDEN",
+          "/\\?tok"
+        ],
+        "contents": {
+          "dist/hello-world-web-part.js": [
+            "\"api\",\"https://env\\.example\\.com\"",
+            "\"file\",\"from the file\"",
+            "\"label\",['\"`]it.+quoted",
+            "\"region\",\"west\"",
+            "\"mode\",\"production\""
+          ]
+        }
+      }
+    },
+    {
+      "name": "no options and no variables change nothing",
+      "files": "defaults",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:define\\] No values for the code: no variable starts with \"WEBPACK__\"\\.$"
+        ]
+      }
+    },
+    {
+      "name": "a required variable that is empty fails the build, and no value is shown",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "WEBPACK__API_URL": "",
+        "TEST_LABEL": "it's \"quoted\""
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\"required\" option of heft-define-plugin has variables that are not set, or are empty: WEBPACK__API_URL\\. Set them in the environment or in config/define\\.env"
+        ],
+        "noOutput": [
+          "env\\.example",
+          "file\\.example",
+          "from the file",
+          "quoted",
+          "file-label",
+          "not-given-value",
+          "HIDDEN",
+          "/\\?tok"
+        ]
+      }
+    },
+    {
+      "name": "a name that the project's own webpack file sets too fails the build",
+      "files": "conflict",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "WEBPACK__API_URL": "https://env.example.com",
+        "TEST_LABEL": "it's \"quoted\""
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "heft-define-plugin and another webpack plugin both set APP_LABEL\\. "
+        ],
+        "noOutput": [
+          "env\\.example",
+          "file\\.example",
+          "from the file",
+          "quoted",
+          "file-label",
+          "not-given-value",
+          "their-value",
+          "HIDDEN",
+          "/\\?tok"
+        ]
+      }
+    },
+    {
+      "name": "an envFile that does not exist fails the build and names the option",
+      "files": "missing-file",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\"envFile\" option of heft-define-plugin is \"config/gone\\.env\", and that file does not exist"
+        ]
+      }
+    },
+    {
+      "name": "a map name that is not a name in code fails the build and names it",
+      "files": "invalid-name",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\"map\" option of heft-define-plugin has names that code cannot use: APP-LABEL\\. "
+        ]
+      }
+    },
+    {
+      "name": "a misspelled option fails the build and names it",
+      "files": "misspelled",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "prefx"
+        ]
+      }
+    }
+  ]
+}

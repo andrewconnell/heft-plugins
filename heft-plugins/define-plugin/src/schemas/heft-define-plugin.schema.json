@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Options for heft-define-plugin",
+  "type": "object",
+  "properties": {
+    "prefix": {
+      "description": "The code gets every environment variable whose name starts with this text, under the same name. The default is \"WEBPACK__\".",
+      "type": "string",
+      "pattern": "^[A-Za-z_$][A-Za-z0-9_$]*$"
+    },
+    "map": {
+      "description": "More variables for the code, as { \"name in the code\": \"name of the variable\" }. The name in the code can have dots, such as \"process.env.API_URL\". There is no default.",
+      "type": "object",
+      "additionalProperties": { "type": "string", "minLength": 1 },
+      "minProperties": 1
+    },
+    "envFile": {
+      "description": "A file with NAME=value lines, relative to the project folder. A variable that is set in the environment wins over the file. There is no default.",
+      "type": "string",
+      "minLength": 1
+    },
+    "required": {
+      "description": "Names of variables that must be set and not empty, or the build fails. Each one starts with the prefix or is a variable in \"map\". There is no default.",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 1
+    }
+  },
+  "additionalProperties": false
+}
