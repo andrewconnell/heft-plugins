@@ -34,7 +34,8 @@ afterEach(() => page.unmount());
 describe("the home page", () => {
   it("lists every plugin, with a link to its page", () => {
     open("/");
-    expect(cards()).toEqual(["heft-stylelint-plugin", "heft-bundle-size-plugin"]);
+    expect(cards()).toEqual(["Stylelint", "Bundle Size"]);
+    expect([...page.container.querySelectorAll("main li code")].map((code) => code.textContent)).toEqual(["heft-stylelint-plugin", "heft-bundle-size-plugin"]);
     expect(page.container.querySelector("main h3 a")?.getAttribute("href")).toBe("/plugins/stylelint/");
     expect(page.container.textContent).toContain("1,234 downloads");
   });
@@ -42,7 +43,7 @@ describe("the home page", () => {
   it("filters as someone types, says how many are left, and keeps the search in the URL", () => {
     open("/");
     search("bundle");
-    expect(cards()).toEqual(["heft-bundle-size-plugin"]);
+    expect(cards()).toEqual(["Bundle Size"]);
     expect(status()).toBe("1 plugin");
     expect(location.search).toBe("?q=bundle");
     search("");
@@ -53,7 +54,7 @@ describe("the home page", () => {
   it("filters by category", () => {
     open("/");
     choose("Webpack");
-    expect(cards()).toEqual(["heft-bundle-size-plugin"]);
+    expect(cards()).toEqual(["Bundle Size"]);
     expect(location.search).toBe("?category=webpack");
     choose("All");
     expect(cards()).toHaveLength(2);
@@ -61,7 +62,7 @@ describe("the home page", () => {
 
   it("opens a link to a search, and ignores a category that does not exist", () => {
     open("/?q=style&category=nope");
-    expect(cards()).toEqual(["heft-stylelint-plugin"]);
+    expect(cards()).toEqual(["Stylelint"]);
   });
 
   it("offers a way back when nothing matches", () => {

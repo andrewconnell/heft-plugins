@@ -43,7 +43,7 @@ test("searches, and opens a plugin from the result", async ({ page }) => {
   await expect(page.getByRole("status")).toHaveText("0 plugins");
   await search.fill("SCSS lint");
   await expect(page).toHaveURL(/\?q=SCSS\+lint$/);
-  await page.getByRole("link", { name: "heft-stylelint-plugin" }).click();
+  await page.getByRole("link", { name: "Stylelint", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${PLUGIN}$`));
   await page.goBack();
   await expect(search).toHaveValue("SCSS lint");
@@ -108,7 +108,7 @@ test("reads fully without JavaScript", async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "heft-stylelint-plugin" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Stylelint", exact: true })).toBeVisible();
   await expect(page.getByRole("searchbox")).toBeHidden();
   await page.goto(PLUGIN);
   await expect(page.getByRole("cell", { name: "failOn" })).toBeVisible();

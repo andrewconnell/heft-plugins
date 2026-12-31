@@ -1,6 +1,6 @@
 import type { Block, Inline } from "../content/types";
 import { CodeBlock } from "./CodeBlock";
-import { isExternal, textLink } from "./primitives";
+import { inlineCode, isExternal, textLink } from "./primitives";
 
 function InlineContent({ content }: { content: Inline[] }) {
   return content.map((part, i) => {
@@ -9,7 +9,7 @@ function InlineContent({ content }: { content: Inline[] }) {
         return part.text;
       case "code":
         return (
-          <code key={i} className="rounded-md border border-border-subtle bg-chip px-1.5 py-0.5 font-mono text-[0.875em] wrap-anywhere text-content">
+          <code key={i} className={inlineCode}>
             {part.text}
           </code>
         );
