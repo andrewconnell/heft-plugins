@@ -115,13 +115,18 @@ describe('readEnvSchema', () => {
   });
 
   it('does not copy a schema without limit', () => {
-    const definitions: Record<string, object> = { d20: { type: 'string', minLength: 2 } };
-    for (let i = 0; i < 20; i++) definitions[`d${i}`] = { anyOf: [{ $ref: `#/definitions/d${i + 1}` }, { $ref: `#/definitions/d${i + 1}` }] };
+    // each step uses the next one twice, so a full copy doubles at each step
+    const chain = (steps: number): object => {
+      const definitions: Record<string, object> = { [`d${steps}`]: { type: 'string', minLength: 2 } };
+      for (let i = 0; i < steps; i++) definitions[`d${i}`] = { anyOf: [{ $ref: `#/definitions/d${i + 1}` }, { $ref: `#/definitions/d${i + 1}` }] };
+      return { definitions, ...one({ $ref: '#/definitions/d0' }) };
+    };
     const start = performance.now();
-    const schema = { definitions, ...one({ $ref: '#/definitions/d0' }) };
-    expect(check(schema, { A: 'long enough' })).toEqual([]);
-    expect(check(schema, { A: 'x' })).toContain('A must NOT have fewer than 2 characters (set in the environment)');
+    expect(check(chain(20), { A: 'long enough' })).toEqual([]);
     expect(performance.now() - start).toBeLessThan(4000);
+    // 10 steps are over the limit too. Ajv itself tries every way for a wrong
+    // value, which with 20 steps takes seconds on a busy computer.
+    expect(check(chain(10), { A: 'x' })).toContain('A must NOT have fewer than 2 characters (set in the environment)');
   });
 
   it('still reads a $ref that leads back to itself, or to a schema with an $id', () => {
