@@ -34,6 +34,17 @@ export function npmUrl(name: string): string {
   return `https://www.npmjs.com/package/${name}`;
 }
 
+/** Words that a capital first letter does not write correctly. */
+const WORDS: Record<string, string> = { csp: "CSP", eslint: "ESLint", spfx: "SPFx" };
+
+/** The name that people read, made from the slug: "bundle-size" is "Bundle Size". */
+export function displayName(slug: string): string {
+  return slug
+    .split("-")
+    .map((word) => WORDS[word] ?? word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
 /** The name without its scope. */
 export function shortName(name: string): string {
   return name.replace(/^@[^/]+\//, "");

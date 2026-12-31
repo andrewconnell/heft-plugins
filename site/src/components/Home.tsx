@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { filterPlugins } from "../browser/search";
-import { pluginPath, SITE } from "../content/site";
+import { displayName, pluginPath, shortName, SITE } from "../content/site";
 import type { PluginSummary } from "../content/types";
 import { Facts } from "./Facts";
 import { Icon } from "./Icon";
-import { Container, textLink } from "./primitives";
+import { Container, inlineCode, textLink } from "./primitives";
 
 function Card({ plugin }: { plugin: PluginSummary }) {
   return (
@@ -13,10 +13,13 @@ function Card({ plugin }: { plugin: PluginSummary }) {
       <h3 className="mt-1 text-lg font-semibold tracking-tight wrap-anywhere">
         {/* the link covers the card, so all of it can be clicked */}
         <a href={pluginPath(plugin.slug)} className="after:absolute after:inset-0 after:rounded-2xl">
-          {plugin.name.replace(/^@[^/]+\//, "")}
+          {displayName(plugin.slug)}
         </a>
       </h3>
-      <p className="mt-2 mb-5 leading-relaxed text-muted">{plugin.description}</p>
+      <p className="mt-1.5 text-sm">
+        <code className={inlineCode}>{shortName(plugin.name)}</code>
+      </p>
+      <p className="mt-3 mb-5 leading-relaxed text-muted">{plugin.description}</p>
       <Facts plugin={plugin} className="mt-auto" />
     </li>
   );

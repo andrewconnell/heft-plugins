@@ -24,6 +24,7 @@ A new plugin needs no change in `site/`. A package in `packages/` gets a page in
 | On the page | From |
 | --- | --- |
 | Name, summary, search keywords | `name`, `description` and `keywords` in `package.json` |
+| Name on the home page's cards, above the package name | The folder name, with each word capitalized. Words such as "CSP" and "SPFx" are listed in `WORDS` in `site/src/content/site.ts` |
 | Category | `category` in `package.json` |
 | Text, `heft.json` snippet, options, examples | `README.md`, one section per `##` heading |
 | Supported SPFx versions | The `SPFx … to …` item under "Supported versions" in `README.md` |
