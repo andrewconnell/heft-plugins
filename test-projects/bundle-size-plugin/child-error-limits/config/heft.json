@@ -1,0 +1,22 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+  "phasesByName": {
+    "build": {
+      "tasksByName": {
+        "bundle-size": {
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-bundle-size-plugin",
+            "options": {
+              "limits": {
+                "hello-world-web-part": 100000
+              },
+              "baselineFile": "config/bundle-sizes.json",
+              "runIn": "all"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "production": {
+    "HelloWorldWebPartStrings_en-us": 900,
+    "HelloWorldWebPartStrings_fr-fr": 900,
+    "chunk.greeting": 100,
+    "hello-world-web-part": 1000,
+    "old-web-part": 2000
+  }
+}

@@ -1,0 +1,329 @@
+{
+  "cases": [
+    {
+      "name": "a new project passes with no options, and reports names without a hash",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:bundle-size\\] Bundle sizes in bytes, production build:",
+          "\\[build:bundle-size\\]   hello-world-web-part +\\d+,\\d{3}$",
+          "\\[build:bundle-size\\]   HelloWorldWebPartStrings_en-us +\\d{3}$"
+        ],
+        "noOutput": [
+          "\\[build:bundle-size\\] Saved",
+          "\\[build:bundle-size\\] .*\\.(js|png|json)"
+        ]
+      }
+    },
+    {
+      "name": "a development build says that it is not checked",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:bundle-size\\] Skipped: this is a development build, and the \"runIn\" option is \"production\""
+        ],
+        "noOutput": [
+          "Bundle sizes"
+        ]
+      }
+    },
+    {
+      "name": "a production build compares chunks and localized files with the baseline, by the same names, and does not change it",
+      "files": "compared",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:bundle-size\\]   hello-world-web-part +[\\d,]+  \\+[\\d,]+ \\(\\+[\\d.]+%\\) +limit 100,000",
+          "\\[build:bundle-size\\]   chunk\\.greeting +[\\d,]+  \\+[\\d,]+ \\(\\+[\\d.]+%\\) +limit 5,000",
+          "\\[build:bundle-size\\]   HelloWorldWebPartStrings_en-us +[\\d,]+  \\+[\\d,]+ \\(\\+[\\d.]+%\\) +limit 5,000",
+          "\\[build:bundle-size\\]   HelloWorldWebPartStrings_fr-fr +[\\d,]+  \\+[\\d,]+ \\(\\+[\\d.]+%\\) +limit 5,000",
+          "\\[build:bundle-size\\]   old-web-part is in the baseline with 2,000, and is no longer in the build"
+        ],
+        "noOutput": [
+          "\\[build:bundle-size\\] .* new$",
+          "\\[build:bundle-size\\] Saved"
+        ],
+        "contents": {
+          "config/bundle-sizes.json": [
+            "\"hello-world-web-part\": 1000,",
+            "\"old-web-part\": 2000"
+          ]
+        }
+      }
+    },
+    {
+      "name": "chunks whose own names look like hashes stay apart in a production build",
+      "files": "hash-like",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:bundle-size\\]   chunk\\.part_0123456789abcdef0123 +\\d+$",
+          "\\[build:bundle-size\\]   chunk\\.part_fedcba98765432100000 +\\d+$",
+          "\\[build:bundle-size\\]   HelloWorldWebPartStrings_en-us +\\d+$"
+        ],
+        "noOutput": [
+          "is the name of"
+        ]
+      }
+    },
+    {
+      "name": "and in a development build",
+      "files": "hash-like",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:bundle-size\\]   chunk\\.part_0123456789abcdef0123 +\\d+$",
+          "\\[build:bundle-size\\]   chunk\\.part_fedcba98765432100000 +\\d+$",
+          "\\[build:bundle-size\\]   HelloWorldWebPartStrings_en-us +\\d+$"
+        ],
+        "noOutput": [
+          "is the name of"
+        ]
+      }
+    },
+    {
+      "name": "a build with one locale does not miss the limits of the others",
+      "files": "compared",
+      "command": [
+        "build",
+        "--clean",
+        "--production",
+        "--locales",
+        "en-us"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:bundle-size\\]   HelloWorldWebPartStrings_fr-fr has a limit, and is not in this build with --locales"
+        ]
+      }
+    },
+    {
+      "name": "the first build saves the baseline",
+      "files": "saved",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:bundle-size\\] Saved the development sizes in config/bundle-sizes\\.json"
+        ],
+        "contents": {
+          "config/bundle-sizes.json": [
+            "\"development\": \\{\\s+\"HelloWorldWebPartStrings_en-us\": \\d+,\\s+\"hello-world-web-part\": \\d+\\s+\\}"
+          ]
+        },
+        "noContents": {
+          "config/bundle-sizes.json": [
+            "production"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a bundle over its limit fails the build and names it",
+      "files": "over-limit",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "The bundle \"hello-world-web-part\" has [\\d,]+ bytes, which is [\\d,]+ over its limit of 1,000\\. .*\"limits\" option"
+        ]
+      }
+    },
+    {
+      "name": "a limit for a bundle that does not exist fails the build and lists the bundles",
+      "files": "unknown-bundle",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\"limits\" option .* names \"hello-world-web-part\\.js\".*Its bundles are: HelloWorldWebPartStrings_en-us, hello-world-web-part\\."
+        ]
+      }
+    },
+    {
+      "name": "a damaged baseline fails the build and stays as it is",
+      "files": "damaged-baseline",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "Could not read the baseline config/bundle-sizes\\.json: .*"
+        ],
+        "contents": {
+          "config/bundle-sizes.json": [
+            "<<<<<<< HEAD"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a limit that is not a number fails the build and names the option",
+      "files": "wrong-limit",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "limits.*hello-world-web-part"
+        ]
+      }
+    },
+    {
+      "name": "runIn none turns the plugin off, limits included",
+      "files": "turned-off",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:bundle-size\\] Turned off: the \"runIn\" option is \"none\""
+        ],
+        "noOutput": [
+          "Bundle sizes"
+        ]
+      }
+    },
+    {
+      "name": "a value that runIn does not have fails the build and names the option",
+      "files": "wrong-run-in",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "runIn.*"
+        ]
+      }
+    },
+    {
+      "name": "a misspelled option fails the build and names it",
+      "files": "misspelled",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "must NOT have additional properties: limit\\b"
+        ]
+      }
+    },
+    {
+      "name": "with limits, a production build fails when Heft does not report why the sizes could not be checked, with one error",
+      "files": "child-error-limits",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\\[build:webpack\\] .*Did not check the bundle sizes, so the \"limits\" option in config/heft\\.json has no effect: a child compilation of webpack has an error, which Heft does not report: The child compilation failed$",
+          "Encountered 1 error$"
+        ],
+        "noOutput": [
+          "(Error: |\\[build:bundle-size\\] )Did not check[\\s\\S]*\\1Did not check",
+          "Bundle sizes in bytes"
+        ],
+        "noFiles": [
+          "config/bundle-sizes.json"
+        ]
+      }
+    },
+    {
+      "name": "and so does a development build that runIn covers",
+      "files": "child-error-limits",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\\[build:webpack\\] .*Did not check the bundle sizes, so the \"limits\" option in config/heft\\.json has no effect: a child compilation of webpack has an error, which Heft does not report: The child compilation failed$",
+          "Encountered 1 error$"
+        ],
+        "noOutput": [
+          "(Error: |\\[build:bundle-size\\] )Did not check[\\s\\S]*\\1Did not check",
+          "Bundle sizes in bytes"
+        ],
+        "noFiles": [
+          "config/bundle-sizes.json"
+        ]
+      }
+    },
+    {
+      "name": "without limits, it passes, says why, and saves no baseline",
+      "files": "child-error",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:bundle-size\\] Did not check the bundle sizes: a child compilation of webpack has an error, which Heft does not report: The child compilation failed$"
+        ],
+        "noOutput": [
+          "(Error: |\\[build:bundle-size\\] )Did not check[\\s\\S]*\\1Did not check",
+          "Bundle sizes in bytes"
+        ],
+        "noFiles": [
+          "config/bundle-sizes.json"
+        ]
+      }
+    }
+  ]
+}
