@@ -2,7 +2,7 @@
   "name": "@andrewconnell/heft-eslint-plugin",
   "description": "Lints a SharePoint Framework project with its own ESLint and config, in place of the SPFx lint task.",
   "category": "quality",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/andrewconnell/heft-plugins.git",
