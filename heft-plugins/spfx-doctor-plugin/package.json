@@ -2,7 +2,7 @@
   "name": "@andrewconnell/heft-spfx-doctor-plugin",
   "description": "Finds common package, bundle and Sass problems in a SharePoint Framework build.",
   "category": "quality",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/andrewconnell/heft-plugins.git",
