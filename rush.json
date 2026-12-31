@@ -42,6 +42,11 @@
       "packageName": "@andrewconnell/heft-spfx-doctor-plugin",
       "projectFolder": "heft-plugins/spfx-doctor-plugin",
       "reviewCategory": "plugins"
+    },
+    {
+      "packageName": "@andrewconnell/heft-app-catalog-deploy-plugin",
+      "projectFolder": "heft-plugins/app-catalog-deploy-plugin",
+      "reviewCategory": "plugins"
     }
   ]
 }

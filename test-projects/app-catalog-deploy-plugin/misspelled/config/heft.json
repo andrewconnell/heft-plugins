@@ -1,0 +1,25 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+  "phasesByName": {
+    "package-solution": {
+      // Only here: a case is one command, so this one must also build.
+      "phaseDependencies": [
+        "build"
+      ],
+      "tasksByName": {
+        "app-catalog-deploy": {
+          "taskDependencies": [
+            "package-solution"
+          ],
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-app-catalog-deploy-plugin",
+            "options": {
+              "siteURL": "https://contoso.sharepoint.com/sites/appcatalog"
+            }
+          }
+        }
+      }
+    }
+  }
+}

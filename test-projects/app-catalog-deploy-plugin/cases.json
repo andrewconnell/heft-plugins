@@ -1,0 +1,289 @@
+{
+  "cases": [
+    {
+      "name": "a production build without --deploy asks for no token and makes no connection",
+      "command": [
+        "package-solution",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/sharepoint.mts",
+        "FAKE_M365": "signed-in"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[package-solution:app-catalog-deploy\\] Nothing deployed\\. To deploy to the tenant app catalog at https://contoso\\.sharepoint\\.com/sites/appcatalog, run: npm run build -- --deploy"
+        ],
+        "files": [
+          "sharepoint/solution/spfx-base.sppkg"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "a development build without --deploy asks for no token and makes no connection",
+      "command": [
+        "package-solution",
+        "--clean"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/sharepoint.mts",
+        "FAKE_M365": "signed-in"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[package-solution:app-catalog-deploy\\] Nothing deployed"
+        ],
+        "files": [
+          "sharepoint/solution/spfx-base.sppkg"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "--deploy uploads the new package to the tenant app catalog, and deploys it",
+      "command": [
+        "package-solution",
+        "--clean",
+        "--production",
+        "--deploy"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/sharepoint.mts",
+        "FAKE_M365": "signed-in"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[package-solution:app-catalog-deploy\\] Deployed spfx-base\\.sppkg to the tenant app catalog at https://contoso\\.sharepoint\\.com/sites/appcatalog"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)"
+        ],
+        "contents": {
+          "temp/fake-calls.txt": [
+            "^m365 util accesstoken get --resource https://contoso\\.sharepoint\\.com --new --output text$",
+            "^POST /sites/appcatalog/_api/web/tenantappcatalog/Add\\(overwrite=true, url='spfx-base\\.sppkg'\\) PK file$",
+            "^POST /sites/appcatalog/_api/web/tenantappcatalog/AvailableApps/GetById\\('a8b2c5de-1111-4222-8333-444455556666'\\)/Deploy {\"skipFeatureDeployment\":false}$",
+            "^GET /sites/appcatalog/_api/web/tenantappcatalog/AvailableApps/GetById\\('a8b2c5de-1111-4222-8333-444455556666'\\)$"
+          ]
+        },
+        "noContents": {
+          "temp/fake-calls.txt": [
+            "REFUSED"
+          ]
+        }
+      }
+    },
+    {
+      "name": "--deploy uploads to the app catalog of a site",
+      "files": "site",
+      "command": [
+        "package-solution",
+        "--clean",
+        "--production",
+        "--deploy"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/sharepoint.mts",
+        "FAKE_M365": "signed-in"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[package-solution:app-catalog-deploy\\] Deployed spfx-base\\.sppkg to the site app catalog at https://contoso\\.sharepoint\\.com/sites/marketing"
+        ],
+        "contents": {
+          "temp/fake-calls.txt": [
+            "^GET /sites/marketing/_api/SP_TenantSettings_Current$",
+            "^POST /sites/marketing/_api/web/sitecollectionappcatalog/Add",
+            "/Deploy {\"skipFeatureDeployment\":true}$"
+          ]
+        },
+        "noContents": {
+          "temp/fake-calls.txt": [
+            "REFUSED"
+          ]
+        }
+      }
+    },
+    {
+      "name": "--deploy fails when nobody is signed in, and uploads nothing",
+      "command": [
+        "package-solution",
+        "--clean",
+        "--production",
+        "--deploy"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/sharepoint.mts",
+        "FAKE_M365": "signed-out"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "Not signed in: .*m365 login.*Nothing was uploaded"
+        ],
+        "contents": {
+          "temp/fake-calls.txt": [
+            "^m365 "
+          ]
+        },
+        "noContents": {
+          "temp/fake-calls.txt": [
+            "GET|POST|REFUSED"
+          ]
+        }
+      }
+    },
+    {
+      "name": "--deploy fails in a development build, before it asks for a token",
+      "command": [
+        "package-solution",
+        "--clean",
+        "--deploy"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/sharepoint.mts",
+        "FAKE_M365": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "--deploy needs a production build.*Nothing was uploaded"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "--deploy fails when the build made no package",
+      "command": [
+        "package-solution",
+        "--clean",
+        "--production",
+        "--no-spppkg",
+        "--deploy"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/sharepoint.mts",
+        "FAKE_M365": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "There is no package at sharepoint/solution/spfx-base\\.sppkg"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "--deploy refuses a package with the bundle of a development build",
+      "files": "development-bundle",
+      "command": [
+        "package-solution",
+        "--clean",
+        "--production",
+        "--deploy"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/sharepoint.mts",
+        "FAKE_M365": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "release/assets/hello-world-web-part\\.js is from a development build.*Nothing was uploaded"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "--deploy refuses the tenant app catalog when the scope is a site",
+      "files": "site-scope-on-tenant",
+      "command": [
+        "package-solution",
+        "--clean",
+        "--production",
+        "--deploy"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/sharepoint.mts",
+        "FAKE_M365": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "has the app catalog of the whole tenant.*Nothing was uploaded"
+        ],
+        "contents": {
+          "temp/fake-calls.txt": [
+            "^GET /sites/appcatalog/_api/SP_TenantSettings_Current$"
+          ]
+        },
+        "noContents": {
+          "temp/fake-calls.txt": [
+            "POST|REFUSED"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a deploy step that fails says that the package is uploaded, and prints no token",
+      "command": [
+        "package-solution",
+        "--clean",
+        "--production",
+        "--deploy"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/sharepoint.mts",
+        "FAKE_M365": "signed-in",
+        "FAKE_DEPLOY_STATUS": "403"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "Uploaded spfx-base\\.sppkg to .*, but could not deploy it: You have no rights.*HTTP 403"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)"
+        ]
+      }
+    },
+    {
+      "name": "a misspelled option fails the build and names it",
+      "files": "misspelled",
+      "command": [
+        "package-solution",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/sharepoint.mts",
+        "FAKE_M365": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "siteURL"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    }
+  ]
+}

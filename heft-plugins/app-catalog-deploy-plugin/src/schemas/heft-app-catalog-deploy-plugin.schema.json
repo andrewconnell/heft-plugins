@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Options for heft-app-catalog-deploy-plugin",
+  "type": "object",
+  "properties": {
+    "siteUrl": {
+      "description": "Address of the site that has the app catalog, such as \"https://contoso.sharepoint.com/sites/appcatalog\". There is no default. Without it, the plugin cannot deploy.",
+      "type": "string",
+      "minLength": 1
+    },
+    "scope": {
+      "description": "Which app catalog \"siteUrl\" has: \"tenant\" for the one of the whole tenant, or \"site\" for a site collection's own. The default is \"tenant\".",
+      "type": "string",
+      "enum": ["tenant", "site"]
+    },
+    "skipFeatureDeployment": {
+      "description": "Whether the solution is available without being added to a site first, in every site that the catalog serves. The package must allow it, with the setting of the same name in config/package-solution.json. The default is false.",
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

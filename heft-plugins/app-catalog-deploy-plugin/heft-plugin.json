@@ -1,0 +1,19 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft-plugin.schema.json",
+
+  "taskPlugins": [
+    {
+      "pluginName": "app-catalog-deploy-plugin",
+      "entryPoint": "./lib/index.js",
+      "optionsSchema": "./lib/schemas/heft-app-catalog-deploy-plugin.schema.json",
+      "parameterScope": "app-catalog-deploy",
+      "parameters": [
+        {
+          "parameterKind": "flag",
+          "longName": "--deploy",
+          "description": "Upload the .sppkg to the app catalog in config/heft.json, and deploy it. This changes a live tenant."
+        }
+      ]
+    }
+  ]
+}
