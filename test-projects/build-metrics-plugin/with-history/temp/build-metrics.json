@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "builds": [
+    {
+      "startedAt": "2026-01-02T03:04:05.000Z",
+      "command": "build",
+      "production": false,
+      "clean": false,
+      "result": "success",
+      "durationMs": 1234,
+      "node": "22.22.2",
+      "heft": "1.1.2",
+      "phases": []
+    }
+  ]
+}
