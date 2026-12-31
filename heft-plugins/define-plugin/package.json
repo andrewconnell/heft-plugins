@@ -2,7 +2,7 @@
   "name": "@andrewconnell/heft-define-plugin",
   "description": "Gives environment variables to the code of a SharePoint Framework project at build time.",
   "category": "webpack",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/andrewconnell/heft-plugins.git",

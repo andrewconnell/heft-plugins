@@ -6,7 +6,7 @@
   "packages/jest-config-spfx": "0.1.0",
   "heft-plugins/spfx-doctor-plugin": "0.0.0",
   "heft-plugins/app-catalog-deploy-plugin": "0.0.0",
-  "heft-plugins/define-plugin": "0.1.0",
+  "heft-plugins/define-plugin": "0.2.0",
   "heft-plugins/bundle-analyzer-plugin": "0.0.0",
   "heft-plugins/webpack-plugins-plugin": "0.0.0",
   "heft-plugins/bundle-size-plugin": "0.0.0",
