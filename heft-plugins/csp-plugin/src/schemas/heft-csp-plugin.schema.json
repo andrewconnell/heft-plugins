@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Options for heft-csp-plugin",
+  "type": "object",
+  "properties": {
+    "declared": {
+      "description": "Origins that the solution may load scripts from, such as \"https://cdn.example.com\", \"cdn.example.com\" or \"*.example.com\". A script origin that is not in the list fails the build. An empty list allows none of the origins that the plugin finds. There is no default: without this option, the plugin only reports.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
+}

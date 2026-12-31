@@ -1,4 +1,5 @@
 {
   "heft-plugins/stylelint-plugin": "0.1.1",
-  "heft-plugins/webpack-config-dump-plugin": "0.1.1"
+  "heft-plugins/webpack-config-dump-plugin": "0.1.1",
+  "heft-plugins/csp-plugin": "0.0.0"
 }

@@ -14,6 +14,9 @@
     },
     "heft-plugins/webpack-config-dump-plugin": {
       "component": "heft-webpack-config-dump-plugin"
+    },
+    "heft-plugins/csp-plugin": {
+      "component": "heft-csp-plugin"
     }
   }
 }
