@@ -44,6 +44,9 @@
     },
     "heft-plugins/source-maps-plugin": {
       "component": "heft-source-maps-plugin"
+    },
+    "heft-plugins/eslint-plugin": {
+      "component": "heft-eslint-plugin"
     }
   }
 }

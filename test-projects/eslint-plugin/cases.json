@@ -1,0 +1,90 @@
+{
+  "cases": [
+    {
+      "name": "a new project passes, and only the SPFx lint task is gone",
+      "command": ["build", "--clean"],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:lint\\] ESLint \\d+\\.\\d+\\.\\d+: checked \\d files with (eslint\\.config|\\.eslintrc)\\.js",
+          "\\[build:typescript\\] Using TypeScript",
+          "\\[build:webpack\\] Running Webpack"
+        ],
+        "noOutput": ["Using ESLint version", "src/.*:\\d+:\\d+ - "],
+        "files": ["dist/hello-world-web-part.js", "release/manifests"],
+        "noFiles": ["release/analysis-logs/lint.sarif"]
+      }
+    },
+    {
+      "name": "a lint error fails the build, and names the file, the line and the rule",
+      "files": "error",
+      "command": ["build", "--clean"],
+      "expect": {
+        "build": "fails",
+        "output": ["\\[build:lint\\] src/lintError\\.ts:5:1 - Promises must be awaited.*\\(@typescript-eslint/no-floating-promises\\)"]
+      }
+    },
+    {
+      "name": "with runIn \"production\", a production build lints",
+      "files": "error-production",
+      "command": ["build", "--clean", "--production"],
+      "expect": {
+        "build": "fails",
+        "output": ["src/lintError\\.ts:5:1 - .*no-floating-promises"]
+      }
+    },
+    {
+      "name": "with runIn \"production\", a development build does not, and says so",
+      "files": "error-production",
+      "command": ["build", "--clean"],
+      "expect": {
+        "build": "passes",
+        "output": ["Nothing lints this development build: the \"runIn\" option is \"production\""],
+        "noOutput": ["no-floating-promises", "Using ESLint version"]
+      }
+    },
+    {
+      "name": "with runIn \"none\", nothing lints a production build, and it says so",
+      "files": "none",
+      "command": ["build", "--clean", "--production"],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:lint\\] Warning: Nothing lints this production build: the \"runIn\" option is \"none\"",
+          "Encountered 1 warning"
+        ],
+        "noOutput": ["no-floating-promises", "Using ESLint version"]
+      }
+    },
+    {
+      "name": "with failOn \"never\", a production build passes and still reports the error",
+      "files": "error-never",
+      "command": ["build", "--clean", "--production"],
+      "expect": {
+        "build": "passes",
+        "output": ["src/lintError\\.ts:5:1 - .*no-floating-promises"]
+      }
+    },
+    {
+      "name": "an unknown value fails the build and names the option",
+      "files": "unknown-option",
+      "command": ["build", "--clean"],
+      "expect": { "build": "fails", "output": ["runIn"] }
+    },
+    {
+      "name": "under another task name, the SPFx lint task still runs, and the plugin warns",
+      "files": "other-name",
+      "command": ["build", "--clean"],
+      "expect": {
+        "build": "passes",
+        "output": ["\\[build:eslint\\] Warning: This task is named \"eslint\"", "\\[build:lint\\] Using ESLint version"]
+      }
+    },
+    {
+      "name": "without \"$taskPlugin.inheritanceType\", the build fails and names what is left of the SPFx task",
+      "files": "without-replace",
+      "command": ["build", "--clean"],
+      "expect": { "build": "fails", "output": ["sarifLogPath"] }
+    }
+  ]
+}

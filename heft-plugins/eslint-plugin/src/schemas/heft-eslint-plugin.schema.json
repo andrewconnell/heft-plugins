@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Options for heft-eslint-plugin",
+  "type": "object",
+  "properties": {
+    "runIn": {
+      "description": "The builds that lint: \"all\" (the default), \"development\", \"production\" or \"none\". The plugin replaces the SPFx lint task, so nothing lints the other builds.",
+      "type": "string",
+      "enum": ["all", "development", "production", "none"]
+    },
+    "failOn": {
+      "description": "What fails the build: \"error\" (the default) for errors only, \"warning\" for errors and warnings, or \"never\" to report what ESLint finds as warnings. A missing ESLint, and a config that ESLint cannot use, always fail the build.",
+      "type": "string",
+      "enum": ["error", "warning", "never"]
+    }
+  },
+  "additionalProperties": false
+}

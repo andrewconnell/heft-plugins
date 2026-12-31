@@ -72,6 +72,11 @@
       "packageName": "@andrewconnell/heft-source-maps-plugin",
       "projectFolder": "heft-plugins/source-maps-plugin",
       "reviewCategory": "plugins"
+    },
+    {
+      "packageName": "@andrewconnell/heft-eslint-plugin",
+      "projectFolder": "heft-plugins/eslint-plugin",
+      "reviewCategory": "plugins"
     }
   ]
 }

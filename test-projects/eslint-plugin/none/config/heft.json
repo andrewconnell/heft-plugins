@@ -1,0 +1,17 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+  "phasesByName": {
+    "build": {
+      "tasksByName": {
+        "lint": {
+          "$taskPlugin.inheritanceType": "replace",
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-eslint-plugin",
+            "options": { "runIn": "none" }
+          }
+        }
+      }
+    }
+  }
+}
