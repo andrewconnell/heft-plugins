@@ -123,10 +123,10 @@ describe('readEnvSchema', () => {
     };
     const start = performance.now();
     expect(check(chain(20), { A: 'long enough' })).toEqual([]);
+    // Every way to a wrong value is an error, so 15 steps give 65,535 of them.
+    // That is over the limit too, and slow unless the same errors are merged.
+    expect(check(chain(15), { A: 'x' })).toContain('A must NOT have fewer than 2 characters (set in the environment)');
     expect(performance.now() - start).toBeLessThan(4000);
-    // 10 steps are over the limit too. Ajv itself tries every way for a wrong
-    // value, which with 20 steps takes seconds on a busy computer.
-    expect(check(chain(10), { A: 'x' })).toContain('A must NOT have fewer than 2 characters (set in the environment)');
   });
 
   it('still reads a $ref that leads back to itself, or to a schema with an $id', () => {
