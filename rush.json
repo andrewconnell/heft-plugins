@@ -77,6 +77,11 @@
       "packageName": "@andrewconnell/heft-eslint-plugin",
       "projectFolder": "heft-plugins/eslint-plugin",
       "reviewCategory": "plugins"
+    },
+    {
+      "packageName": "@andrewconnell/heft-env-validator-plugin",
+      "projectFolder": "heft-plugins/env-validator-plugin",
+      "reviewCategory": "plugins"
     }
   ]
 }

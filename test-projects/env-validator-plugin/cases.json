@@ -1,0 +1,148 @@
+{
+  "cases": [
+    {
+      "name": "a new project passes with no options and no schema",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[check-env:env-validator\\] Nothing to check: there is no env\\.schema\\.json"
+        ],
+        "files": [
+          "dist"
+        ]
+      }
+    },
+    {
+      "name": "a missing variable stops the build before anything is compiled",
+      "files": "schema",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\\[check-env:env-validator\\] .*CONTOSO_API_URL is missing\\. Set it in the environment or in \\.env"
+        ],
+        "noOutput": [
+          "\\[build:"
+        ],
+        "noFiles": [
+          "lib",
+          "dist",
+          "temp/build"
+        ]
+      }
+    },
+    {
+      "name": "a wrong value stops a production build, and is not shown",
+      "files": "schema",
+      "command": [
+        "test",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "CONTOSO_API_URL": "https://example.com",
+        "CONTOSO_PORT": "not-a-real-secret"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "CONTOSO_PORT must be integer \\(set in the environment\\)"
+        ],
+        "noOutput": [
+          "\\[build:",
+          "not-a-real-secret"
+        ],
+        "noFiles": [
+          "lib",
+          "dist",
+          "temp/build"
+        ]
+      }
+    },
+    {
+      "name": "variables in .env pass, and .env.example has no values",
+      "files": "env-file",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "Checked 2 variables with env\\.schema\\.json, from the environment and \\.env",
+          "Wrote \\.env\\.example"
+        ],
+        "noOutput": [
+          "not-a-real-secret"
+        ],
+        "files": [
+          "dist"
+        ],
+        "contents": {
+          ".env.example": [
+            "^# Address of the API\\.$",
+            "^CONTOSO_API_URL=$",
+            "^CONTOSO_PORT=$"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a broken line in .env fails the build, and no part of it is shown",
+      "files": "broken-env",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "CONTOSO_API_URL must match format \"uri\" \\(set in \\.env\\)",
+          "A variable whose name is not in the schema must match format \"uri\" \\(set in \\.env\\)"
+        ],
+        "noOutput": [
+          "not-a-real-secret",
+          "KEYnotARealSecret",
+          "tok",
+          "\\[build:"
+        ]
+      }
+    },
+    {
+      "name": "a schemaFile that does not exist fails the build and names the option",
+      "files": "missing-schema",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "The \\\"schemaFile\\\" option is \\\"nope\\.json\\\""
+        ]
+      }
+    },
+    {
+      "name": "a misspelled option fails the build and names it",
+      "files": "misspelled",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "schemaFil\\b"
+        ]
+      }
+    }
+  ]
+}

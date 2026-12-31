@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Options for heft-env-validator-plugin",
+  "type": "object",
+  "properties": {
+    "schemaFile": {
+      "description": "Path to the JSON schema that lists the variables, relative to the project folder. The default is \"env.schema.json\". When the option is set, a file that does not exist fails the build.",
+      "type": "string",
+      "minLength": 1
+    },
+    "envFile": {
+      "description": "Path to a file with variables, relative to the project folder. The default is \".env\". The file does not have to exist, and a variable in the real environment wins over the same one in the file.",
+      "type": "string",
+      "minLength": 1
+    },
+    "writeExample": {
+      "description": "Whether to write .env.example in the project folder, with the name of each variable and no values. An existing file is kept, and gets only the variables that it does not have. The default is false.",
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}
