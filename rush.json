@@ -99,6 +99,11 @@
       "reviewCategory": "plugins"
     },
     {
+      "packageName": "@andrewconnell/heft-license-checker-plugin",
+      "projectFolder": "heft-plugins/license-checker-plugin",
+      "reviewCategory": "plugins"
+    },
+    {
       "packageName": "@andrewconnell/heft-source-map-upload-plugin",
       "projectFolder": "heft-plugins/source-map-upload-plugin",
       "reviewCategory": "plugins"
