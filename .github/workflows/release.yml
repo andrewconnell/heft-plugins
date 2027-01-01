@@ -135,11 +135,15 @@ jobs:
           node-version: '24.x'
           package-manager-cache: false
 
+      # Only this package, so that another one's tests cannot stop the
+      # release. Each package's own pull requests test it.
       - name: 🏗️  Install, build and test
+        env:
+          PACKAGE: ${{ matrix.package.name }}
         run: |
           node common/scripts/install-run-rush.js install
-          node common/scripts/install-run-rush.js rebuild --verbose
-          node common/scripts/install-run-rush.js test --verbose
+          node common/scripts/install-run-rush.js rebuild --verbose --to "$PACKAGE"
+          node common/scripts/install-run-rush.js test --verbose --only "$PACKAGE"
 
       - name: 📦  Pack
         env:
