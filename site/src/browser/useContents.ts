@@ -12,10 +12,17 @@ const GLIDE_MS = 300;
 const FRAME_MS = 16;
 /** A click's scroll has ended after this long without a scroll event. Safari has no `scrollend`. */
 const SCROLL_QUIET_MS = 1000;
-/** The current heading is the last one above this line, which is below the page's header. */
-const SCROLL_LINE = 130;
+/** How far below the place where a link puts its heading the line is. */
+const LINE_OFFSET = 34;
 
-const isPlainClick = (event: MouseEvent): boolean => event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+/**
+ * The current heading is the last one above this line. It follows
+ * `scroll-padding-top`, which grows with the browser's font size.
+ */
+const scrollLine = (): number => (Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 96) + LINE_OFFSET;
+
+/** False for a click that opens a new tab or window. */
+export const isPlainClick = (event: Pick<MouseEvent, "button" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey">): boolean => event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
 
 /**
  * Makes the links of a contents list follow the reader: marks the current
@@ -156,14 +163,17 @@ export function useContents(ref: RefObject<HTMLElement | null>, onNavigate: (id:
 
     const headingTop = (id: string): number => document.getElementById(id)?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY;
     const currentId = (): string | null => {
-      const link = links[activeIndexFor(links.map((candidate) => headingTop(idOf(candidate))), SCROLL_LINE)];
+      const line = scrollLine();
+      // the last headings cannot reach the line, because the page ends first
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) {
+        const target = links.find((candidate) => candidate.hash === window.location.hash);
+        const top = target ? headingTop(idOf(target)) : 0;
+        if (target && top > line && top < window.innerHeight) return idOf(target);
+      }
+      const link = links[activeIndexFor(links.map((candidate) => headingTop(idOf(candidate))), line)];
       return link ? idOf(link) : null;
     };
-    /** Where a click at the end of the page left it. Its entry keeps the mark until the page moves. */
-    let heldAt: number | undefined;
     const sync = (): void => {
-      if (heldAt === window.scrollY) return;
-      heldAt = undefined;
       const id = currentId();
       if (id !== activeId) setActive(id);
     };
@@ -171,7 +181,7 @@ export function useContents(ref: RefObject<HTMLElement | null>, onNavigate: (id:
     const fill = progress.querySelector<HTMLElement>("[data-toc-progress-fill]");
     const percent = progress.querySelector<HTMLElement>("[data-toc-progress-pct]");
     const updateProgress = (): void => {
-      const value = readingProgress(article.getBoundingClientRect(), window.innerHeight, SCROLL_LINE);
+      const value = readingProgress(article.getBoundingClientRect(), window.innerHeight, scrollLine());
       if (fill) fill.style.width = `${value}%`;
       if (percent) percent.textContent = `${value}%`;
       progress.setAttribute("aria-valuenow", String(value));
@@ -184,9 +194,6 @@ export function useContents(ref: RefObject<HTMLElement | null>, onNavigate: (id:
       if (clickTimer === undefined) return;
       window.clearTimeout(clickTimer);
       clickTimer = undefined;
-      // the last headings cannot reach the line, because the page ends first
-      const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
-      if (atEnd && headingTop(activeId ?? "") < window.innerHeight) heldAt = window.scrollY;
       sync();
     };
     const waitForQuiet = (): void => {
@@ -218,6 +225,11 @@ export function useContents(ref: RefObject<HTMLElement | null>, onNavigate: (id:
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("scrollend", endClickScroll);
+    // Back can change the address without a scroll
+    const onHashChange = (): void => {
+      if (clickTimer === undefined) sync();
+    };
+    window.addEventListener("hashchange", onHashChange);
     window.addEventListener("resize", updateProgress);
 
     // a glide measures in every frame by itself
@@ -239,6 +251,7 @@ export function useContents(ref: RefObject<HTMLElement | null>, onNavigate: (id:
       abort.abort();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("scrollend", endClickScroll);
+      window.removeEventListener("hashchange", onHashChange);
       window.removeEventListener("resize", updateProgress);
       railSize.disconnect();
       articleSize.disconnect();

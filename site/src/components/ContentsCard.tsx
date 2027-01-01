@@ -1,5 +1,6 @@
 import { useContext, useState } from "react";
 import { trackEvent } from "../browser/analytics";
+import { isPlainClick } from "../browser/useContents";
 import type { ContentsEntry } from "../content/contents";
 import { Icon } from "./Icon";
 import { PluginSlug } from "./PluginSlug";
@@ -25,7 +26,8 @@ export function ContentsCard({ entries, className = "" }: { entries: ContentsEnt
             <a
               key={id}
               href={`#${id}`}
-              onClick={() => {
+              onClick={(event) => {
+                if (!isPlainClick(event)) return;
                 setOpen(false);
                 trackEvent("toc/nav_click", { plugin, headingId: id });
               }}

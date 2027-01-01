@@ -115,7 +115,7 @@ The blog's thin scrollbar, with `--faint` on no track and the accent color on ho
 - Lists the page's sections and "Agent runbook", with their `###` headings one level in. The runbook's own sections are that second level under "Agent runbook"
 - A thin vertical line runs along the list and bends where the level changes. The part beside the current heading is in the accent color and glides to the next one
 - Only the current section's second level is open. Without JavaScript everything is open
-- A clicked entry near the end of the page keeps its mark until the page moves, although its heading cannot reach the top. On the blog the mark goes to an earlier entry
+- An entry near the end of the page that the address names keeps its mark while the page is at its end, although its heading cannot reach the top. On the blog the mark goes to an earlier entry
 - A click scrolls to the heading, smoothly unless the visitor prefers less motion, updates the address and marks the entry
 - The progress bar is under the list, with its percentage always shown. The blog shows the number only on long articles, and Andrew asked for it. It runs from the top of the article to the end of the runbook
 - The list scrolls by itself when it is taller than the window, and the progress bar stays visible

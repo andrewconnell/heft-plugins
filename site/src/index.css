@@ -99,7 +99,7 @@
   /* The buttons show when the pointer or the keyboard is there. A touch
      screen has no hover, so there they always show, above the code. */
   .code-tools { opacity: 0; transition: opacity 150ms; }
-  .code-block:hover .code-tools, .code-tools:focus-within { opacity: 1; }
+  .code-block:hover .code-tools, .code-tools:focus-within, .code-block:has(:focus-visible) .code-tools { opacity: 1; }
   @media (hover: none) {
     .code-tools { opacity: 1; }
     .js .code-block pre { padding-top: 3rem; }

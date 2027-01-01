@@ -142,6 +142,17 @@ test("wraps long lines, and numbers each line", async ({ page }) => {
   expect(await number()).toBe("none");
 });
 
+test("the buttons of a code block show while the keyboard is on its code", async ({ page, isMobile }) => {
+  test.skip(isMobile, "a touch screen always shows them");
+  await page.goto(PLUGIN);
+  const block = page.locator(".code-block").first();
+  await block.getByRole("button").last().focus();
+  await page.keyboard.press("Tab");
+  await expect(block.locator("pre")).toBeFocused();
+  await page.waitForTimeout(300);
+  await expect(block.locator(".code-tools")).toHaveCSS("opacity", "1");
+});
+
 test.describe("contents list", () => {
   test.skip(({ isMobile }) => isMobile, "a phone has the card");
 
@@ -183,6 +194,31 @@ test.describe("contents list", () => {
     await list(page).getByRole("link").last().click();
     const name = (await list(page).getByRole("link").last().textContent()) ?? "";
     await page.waitForTimeout(1200);
+    await expect(current(page)).toHaveText(name);
+  });
+
+  test("marks the right entry with a large browser font", async ({ page }) => {
+    await page.goto(PLUGIN);
+    await page.addStyleTag({ content: "html { font-size: 24px; }" });
+    await list(page).getByRole("link", { name: "Agent runbook" }).click();
+    await page.waitForTimeout(1200);
+    await expect(current(page)).toHaveText("Agent runbook");
+  });
+
+  test("marks the last entry when the address has it", async ({ page }) => {
+    await page.goto(PLUGIN);
+    const last = list(page).locator("a").last();
+    const name = (await last.textContent()) ?? "";
+    const id = (await last.getAttribute("href")) ?? "";
+    await page.goto("about:blank");
+    await page.goto(`${PLUGIN}${id}`);
+    await expect(current(page)).toHaveText(name);
+    // both headings are in the last window, so going back does not scroll
+    const before = list(page).locator("a").nth(-2);
+    await before.click();
+    await expect(current(page)).toHaveText((await before.textContent()) ?? "");
+    await page.waitForTimeout(1200);
+    await page.goBack();
     await expect(current(page)).toHaveText(name);
   });
 

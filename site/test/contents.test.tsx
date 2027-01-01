@@ -175,6 +175,9 @@ it("opens the phone's card, and closes it after a link, which it counts", async 
   await act(async () => button?.click());
   expect(expanded()).toBe("false");
   await act(async () => button?.click());
+  await click(container, "options", { metaKey: true });
+  expect(expanded()).toBe("true");
+  expect(sendEvent).not.toHaveBeenCalled();
   await click(container, "options");
   expect(expanded()).toBe("false");
   expect(sendEvent.mock.calls).toEqual([["toc/nav_click", { props: { plugin: "stylelint", headingId: "options" } }]]);
