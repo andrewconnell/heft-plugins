@@ -2,7 +2,7 @@
   "name": "@andrewconnell/heft-key-vault-plugin",
   "description": "Loads secrets from Azure Key Vault into environment variables for a SharePoint Framework build.",
   "category": "configuration",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/andrewconnell/heft-plugins.git",
