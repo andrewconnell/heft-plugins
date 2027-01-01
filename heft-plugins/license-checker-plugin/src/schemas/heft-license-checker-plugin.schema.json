@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Options for heft-license-checker-plugin",
+  "type": "object",
+  "properties": {
+    "allowed": {
+      "description": "Licenses that production packages can have, such as \"MIT\", one per entry. A package with another license fails the build. Without this option, the plugin only writes the report. An empty list fails the build.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "exceptions": {
+      "description": "Packages to accept whatever their license is, by name or by name and exact version, such as \"raw-loader@0.5.1\". Used only with \"allowed\". The default is [].",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "reportFile": {
+      "description": "JSON file to write the report to, relative to the project folder. The default is \"temp/licenses.json\".",
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}
