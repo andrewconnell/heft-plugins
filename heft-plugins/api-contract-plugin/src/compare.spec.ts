@@ -493,7 +493,7 @@ describe('a discriminator', () => {
 
   it('accepts only a type with every key of a schema', () => {
     const mapping = { c: 'Cat', lion: 'Cat', d: 'Dog' };
-    expect(run(pet(mapping), source("'c'", "'d'"), { schemas }).errors).toEqual(['T.kind: the API says "c" | "lion", and the type says "c", without "lion"']);
+    expect(run(pet(mapping), source("'c'", "'d'"), { schemas }).errors).toEqual(['T.kind: the API says "lion", and the type says "c"']);
     expectClean(pet(mapping), source("'c' | 'lion'", "'d'"), { schemas });
   });
 
@@ -523,6 +523,113 @@ describe('a discriminator', () => {
     expectClean(pet(), source("'cat'", "'dog'"), { schemas: own });
   });
 
+  const mapping = { cat: 'Cat', dog: 'Dog' };
+  const both = { type: 'string', enum: ['cat', 'dog'] };
+  const base = { Kind: both, Base: object({ kind: ref('Kind') }) };
+  const shared: [string, Record<string, object>][] = [
+    ['inline', { Cat: object({ kind: both, meow: STRING }), Dog: object({ kind: both, bark: STRING }) }],
+    ['behind a $ref', { ...base, Cat: object({ kind: ref('Kind'), meow: STRING }), Dog: object({ kind: ref('Kind'), bark: STRING }) }],
+    ['in a base', { ...base, Cat: { allOf: [ref('Base'), object({ meow: STRING })] }, Dog: { allOf: [ref('Base'), object({ bark: STRING })] } }]
+  ];
+
+  it.each(shared)('divides an enum that the choices share, %s', (_name, own) => {
+    expectClean(pet(mapping), source("'cat'", "'dog'"), { schemas: own });
+    expectClean(pet(mapping), `enum Kind { Cat = 'cat', Dog = 'dog' } ${source('Kind.Cat', 'Kind.Dog')}`, { schemas: own });
+    expectClean(pet(mapping), source("'cat' | 'dog'", "'cat' | 'dog'"), { schemas: own });
+    expect(run(pet(mapping), source("'dog'", "'cat'"), { schemas: own }).errors.length).toBeGreaterThan(0);
+    expect(run(pet(mapping), `export interface T { kind: 'cat'; meow: string }`, { schemas: own }).errors.length).toBeGreaterThan(0);
+    expect(run(pet(mapping), source("'cat'", "'wolf'"), { schemas: own }).errors).toEqual(['T.kind: the API says "dog", and the type says "wolf"']);
+  });
+
+  it('divides an enum of numbers', () => {
+    const kind = { type: 'integer', enum: [1, 2] };
+    const own = { Cat: object({ kind, meow: STRING }), Dog: object({ kind, bark: STRING }) };
+    expectClean(pet({ 1: 'Cat', 2: 'Dog' }), source('1', '2'), { schemas: own });
+    expect(run(pet({ 1: 'Cat', 2: 'Dog' }), source('2', '1'), { schemas: own }).errors.length).toBeGreaterThan(0);
+  });
+
+  it('keeps the values of the field when none of them is a key', () => {
+    const own = { Cat: object({ kind: { type: 'string', enum: ['cat'] }, meow: STRING }), Dog: object({ kind: STRING, bark: STRING }) };
+    expectClean(pet({ c: 'Cat', d: 'Dog' }), source("'cat'", "'d'"), { schemas: own });
+    expect(run(pet({ c: 'Cat', d: 'Dog' }), source("'c'", "'d'"), { schemas: own }).errors.length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['a plain field', STRING],
+    ['a shared enum', { type: 'string', enum: ['cat', 'lion', 'dog'] }]
+  ])('accepts one part of the type for each key of a schema, with %s', (_name, kind) => {
+    const own = { Cat: object({ kind, meow: STRING }), Dog: object({ kind, bark: STRING }) };
+    const keys = pet({ cat: 'Cat', lion: 'Cat', dog: 'Dog' });
+    const parts = (...names: string[]): string => names.map((name) => `{ kind: '${name}'; meow: string } | `).join('');
+    const type = (cats: string, dog: string = 'dog'): string => `export type T = ${cats}{ kind: '${dog}'; bark: string }`;
+    expectClean(keys, type(parts('cat', 'lion')), { schemas: own });
+    expectClean(keys, source("'cat' | 'lion'", "'dog'"), { schemas: own });
+    expect(run(keys, type(parts('cat')), { schemas: own }).errors).toEqual(['T.kind: the API says "lion", and the type says "cat"']);
+    expect(run(keys, type(parts('cat', 'tiger')), { schemas: own }).errors.length).toBeGreaterThan(0);
+    expect(run(keys, type(parts('cat', 'dog'), 'lion'), { schemas: own }).errors.length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['a $ref', ref('A'), {}],
+    ['an inline union', { oneOf: [ref('A1'), ref('A2')] }, {}],
+    ['a union with a field of its own', ref('A'), { properties: { kind: STRING }, required: ['kind'] }],
+    ['a union with names as values', ref('A'), { discriminator: { propertyName: 'kind' } }]
+  ])('finds the keys of the choices of a choice, for %s', (_name, choice, extra) => {
+    const own = {
+      A: { oneOf: [ref('A1'), ref('A2')], ...extra },
+      A1: object({ kind: STRING, x: STRING }),
+      A2: object({ kind: STRING, y: STRING }),
+      D: object({ kind: STRING, bark: STRING })
+    };
+    const schema = { oneOf: [choice, ref('D')], discriminator: { propertyName: 'kind', mapping: { a1: 'A1', a2: 'A2', d: 'D' } } };
+    const type = (first: string, second: string, third: string): string =>
+      `export type T = { kind: '${first}'; x: string } | { kind: '${second}'; y: string } | { kind: '${third}'; bark: string }`;
+    expectClean(schema, type('a1', 'a2', 'd'), { schemas: own });
+    expect(run(schema, type('a2', 'a1', 'd'), { schemas: own }).errors.length).toBeGreaterThan(0);
+    expect(run(schema, type('a1', 'a3', 'd'), { schemas: own }).errors).toEqual(['T.kind: the API says "a2", and the type says "a3"']);
+    expect(run(schema, `export type T = { kind: 'a1'; x: string } | { kind: 'd'; bark: string }`, { schemas: own }).errors.length).toBeGreaterThan(0);
+  });
+
+  it('does not use the name of a union as a value', () => {
+    const own = { ...schemas, Felines: { oneOf: [ref('Cat')] } };
+    const schema = { oneOf: [ref('Felines'), ref('Dog')], discriminator: { propertyName: 'kind' } };
+    expect(run(schema, source("'cat'", "'Dog'"), { schemas: own })).toEqual({ ...CLEAN, notes: ['narrower T.kind'] });
+  });
+
+  it('does not use the key of a base for an inline choice', () => {
+    const own = { Cat: object({ kind: STRING, meow: STRING }) };
+    const kitten = { allOf: [ref('Cat'), object({ age: NUMBER })] };
+    const schema = { oneOf: [ref('Cat'), kitten], discriminator: { propertyName: 'kind', mapping: { cat: 'Cat' } } };
+    const type = "export type T = { kind: 'cat'; meow: string } | { kind: string; meow: string; age: number }";
+    expectClean(schema, type, { schemas: own });
+    expect(run(schema, type.replace('kind: string', "kind: 'kitten'"), { schemas: own })).toEqual({ ...CLEAN, notes: ['narrower T.kind'] });
+  });
+
+  it('uses the key of a union for each of its choices', () => {
+    const own = { ...schemas, Lion: object({ kind: STRING, roar: STRING }), Felines: { oneOf: [ref('Cat'), ref('Lion')] } };
+    const schema = { oneOf: [ref('Felines'), ref('Dog')], discriminator: { propertyName: 'kind', mapping: { feline: 'Felines', dog: 'Dog' } } };
+    const type = (kind: string): string => `${source(kind, "'dog'")} | { kind: ${kind}; roar: string }`;
+    expectClean(schema, type("'feline'"), { schemas: own });
+    expect(run(schema, type("'Felines'"), { schemas: own }).errors.length).toBeGreaterThan(0);
+  });
+
+  it('says where the values come from when they are the names of schemas', () => {
+    const hint = '. Without a "mapping", the value is the name of the schema. Add a "mapping" to the discriminator in the OpenAPI file if the API sends another';
+    expect(run(pet(), source("'cat'", "'Dog'"), { schemas }).errors).toEqual([`T.kind: the API says "Cat", and the type says "cat"${hint}`]);
+    expect(run(pet({ c: 'Cat', d: 'Dog' }), source("'x'", "'d'"), { schemas }).errors).toEqual(['T.kind: the API says "c", and the type says "x"']);
+  });
+
+  it('ends when the field of the discriminator is the union itself', () => {
+    const own = { Pet: pet(mapping), Cat: object({ kind: ref('Pet'), meow: STRING }), Dog: object({ kind: STRING, bark: STRING }) };
+    expect(run(ref('Pet'), source('string', "'dog'"), { schemas: own }).errors.length).toBeGreaterThan(0);
+  });
+
+  it('refuses too many keys for the fields of one schema', () => {
+    const keys = (name: string): object => Object.fromEntries(Array.from({ length: 40 }, (_, index) => [`${name}${index}`, 'Cat']));
+    const choice = (name: string): object => ({ oneOf: [ref('Cat')], discriminator: { propertyName: name, mapping: keys(name) } });
+    expect(() => run({ allOf: [choice('kind'), choice('meow')] }, source('string', 'string'), { schemas })).toThrow('too many combinations');
+  });
+
   it('follows a field that leads back to the union', () => {
     const own = { ...schemas, Pet: pet(), Cat: object({ kind: STRING, friend: ref('Pet') }) };
     const types = `export type T = { kind: 'Cat'; friend: T } | { kind: 'Dog'; bark: string }`;
@@ -531,6 +638,19 @@ describe('a discriminator', () => {
 });
 
 describe('limits', () => {
+  it.each([
+    [45, '[]'],
+    [95, '']
+  ])('compares %s objects inside each other, with %s', (count, list) => {
+    const inner = (index: number): object => (list ? { type: 'array', items: ref(`S${index}`) } : ref(`S${index}`));
+    const schemas = Object.fromEntries(Array.from({ length: count }, (_, index) => [`S${index}`, object({ n: inner(index + 1) })]));
+    const source = Array.from({ length: count }, (_, index) => `interface S${index} { n: S${index + 1}${list} }`).join('\n');
+    const type = (last: string): string => `${source}\ninterface S${count} { v: ${last} }\nexport type T = S0;`;
+    const setup = { schemas: { ...schemas, [`S${count}`]: object({ v: STRING }) } };
+    expectClean(ref('S0'), type('string'), setup);
+    expect(run(ref('S0'), type('number'), setup).errors).toHaveLength(1);
+  });
+
   it('compares tuples and arrays that contain themselves', () => {
     const list = (items: object): object => ({ type: 'array', items });
     expect(run({ oneOf: [NUMBER, STRING, list(ref('T'))] }, 'export type T = number | string | [T, T]')).toEqual({ ...CLEAN, notes: ['length T', 'length T[]'] });
@@ -539,6 +659,19 @@ describe('limits', () => {
       expect.stringMatching(/^T: .*, without string$/),
       expect.stringMatching(/^T\[\]: .*, without string$/)
     ]);
+  });
+
+  it('compares a schema once when many choices use it', () => {
+    const count = 400;
+    const targets = (index: number): number[] => Array.from({ length: 20 }, (_, item) => (index * 7 + item * 13) % count);
+    const choice = (index: number): object => ({ anyOf: [ref(`E${index}`), { type: 'object', nullable: true }] });
+    const names = Array.from({ length: count }, (_, index) => index);
+    const schemas = Object.fromEntries(
+      names.map((index) => [`E${index}`, object(Object.fromEntries(targets(index).map((target, item) => [`p${item}`, choice(target)])))])
+    );
+    const fields = (index: number): string => targets(index).map((target, item) => `p${item}: E${target} | null | Record<string, unknown>`).join('; ');
+    const source = names.map((index) => `interface E${index} { ${fields(index)} }`).join('\n');
+    expectClean(ref('E0'), `${source}\nexport type T = E0;`, { schemas });
   });
 
   it('refuses a schema with too many combinations', () => {
@@ -568,6 +701,15 @@ describe('what it cannot compare', () => {
     const { errors, warnings } = run(schema, `export type T = ${type}`);
     expect([...errors, ...warnings].length).toBeGreaterThan(0);
     expect(wholeOf(schema, type)).toBe(true);
+  });
+
+  it('names the schema when only a part of the type accepts any field', () => {
+    const schemas = { Cat: object({ kind: STRING, meow: STRING }), Dog: object({ kind: STRING, bark: STRING }) };
+    const type = '{ kind: string; meow: string } | Record<string, unknown>';
+    expect(run({ oneOf: [ref('Cat'), ref('Dog')] }, `export type T = ${type}`, { schemas }).warnings).toEqual([
+      'T: the type accepts any field, so the fields of Dog are not checked. Name a type that has them'
+    ]);
+    expectClean(ref('Cat'), `export type T = ${type}`, { schemas });
   });
 
   it('compares an object without fields, because it is not a string', () => {

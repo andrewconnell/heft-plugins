@@ -20,6 +20,15 @@ export interface IApiObject {
   fields: Map<string, IApiField>;
   /** The schema of fields that are not listed, when the file gives one. */
   additional?: SchemaNode[];
+  /** The $refs that a mapping can use for this object, such as a choice and the union it is in. */
+  choices?: string[];
+}
+
+/** What a discriminator says about its field. Stands in for a schema. */
+interface ITag {
+  values: Set<string>;
+  /** The values are keys of a mapping, and not the name of the schema. */
+  mapped: boolean;
 }
 
 export type ApiVariant =
@@ -37,6 +46,8 @@ export interface IApiValue {
   variants: ApiVariant[];
   /** What the plugin cannot compare, as text for a message. */
   skipped: string[];
+  /** The value is the name of a schema, because there is no mapping. */
+  isSchemaName?: boolean;
 }
 
 const TYPES: string[] = ['null', 'boolean', 'number', 'integer', 'string', 'array', 'object'];
@@ -105,6 +116,11 @@ function toList(value: unknown, where: string): unknown[] {
   throw new Error(`${where} must be a list`);
 }
 
+/** The name of the schema in "#/components/schemas/Order". */
+function toName(ref: string): string {
+  return decodeURIComponent(ref.replace(/^#\/components\/schemas\//, '')).replaceAll('~1', '/').replaceAll('~0', '~');
+}
+
 function unique<T>(items: T[]): T[] {
   return [...new Set(items)];
 }
@@ -135,7 +151,14 @@ function intersect(a: ApiVariant, b: ApiVariant): ApiVariant | undefined {
       });
     }
     const additional = unique([...(a.additional ?? []), ...(b.additional ?? [])]);
-    both = { kind: 'object', name: a.name ?? b.name, fields, ...(additional.length > 0 ? { additional } : {}) };
+    const choices = unique([...(a.choices ?? []), ...(b.choices ?? [])]);
+    both = {
+      kind: 'object',
+      name: a.name ?? b.name,
+      fields,
+      ...(additional.length > 0 ? { additional } : {}),
+      ...(choices.length > 0 ? { choices } : {})
+    };
   } else if (a.kind === 'array' && b.kind === 'array') {
     const length = a.length ?? b.length;
     both = { kind: 'array', items: unique([...a.items, ...b.items]), ...(length === undefined ? {} : { length }) };
@@ -175,9 +198,10 @@ export class OpenApiFile {
   private readonly _is30: boolean;
   private readonly _values: Map<SchemaNode, IApiValue> = new Map();
   private readonly _refs: Map<unknown, IApiValue> = new Map();
-  /** The values that a discriminator gives a field, as a schema. */
-  private readonly _tags: Map<string, SchemaNode> = new Map();
-  private readonly _tagValues: Map<SchemaNode, Set<string>> = new Map();
+  private readonly _tags: Map<SchemaNode, ITag> = new Map();
+  private readonly _tagNodes: Map<string, SchemaNode> = new Map();
+  private readonly _changed: Map<IApiObject, Map<string, IApiObject>> = new Map();
+  private readonly _divided: Map<IApiObject, IApiObject[]> = new Map();
   /** How often a schema was found inside itself. */
   private _cuts: number = 0;
   private _steps: number = 0;
@@ -227,13 +251,12 @@ export class OpenApiFile {
   public getValue(nodes: SchemaNode[]): IApiValue {
     let variants: ApiVariant[] = [{ kind: 'unknown' }];
     const skipped: string[] = [];
-    let tags: Set<string> | undefined;
+    const tags: ITag[] = [];
     let never = false;
     for (const node of nodes) {
-      const values = this._tagValues.get(node);
-      if (values) {
-        const before: Set<string> | undefined = tags;
-        tags = before ? new Set([...values].filter((item) => before.has(item))) : values;
+      const tag = this._tags.get(node);
+      if (tag) {
+        tags.push(tag);
         continue;
       }
       let value = this._values.get(node);
@@ -247,14 +270,45 @@ export class OpenApiFile {
       skipped.push(...value.skipped);
     }
     if (never) return { variants: [], skipped: unique(skipped) };
-    if (variants.length === 0 || tags?.size === 0) {
-      variants = [{ kind: 'unknown' }];
-      skipped.push(NO_VALUE);
-    } else if (tags) {
-      const values = tags;
-      variants = variants.map((variant) => this._addTags(variant, values));
+    // A mapping of one discriminator is more exact than a name from another.
+    const mapped = tags.some((tag) => tag.mapped);
+    const keys = tags
+      .filter((tag) => tag.mapped === mapped)
+      .map((tag) => tag.values)
+      .reduce<Set<string> | undefined>(intersectValues, undefined);
+    if (variants.length === 0 || keys?.size === 0) return { variants: [{ kind: 'unknown' }], skipped: unique([...skipped, NO_VALUE]) };
+    if (!keys) return { variants, skipped: unique(skipped) };
+    const isSchemaName = !mapped && !variants.some((variant) => 'values' in variant && variant.values);
+    return { variants: this._useKeys(variants, keys), skipped: unique(skipped), isSchemaName };
+  }
+
+  /**
+   * Makes one object for each value of the field of a discriminator, because
+   * a type can have one part for each: { k: 'cat' } | { k: 'lion' }. Returns
+   * the same objects for the same one, so that each is compared once.
+   */
+  public divide(object: IApiObject): IApiObject[] {
+    const known = this._divided.get(object);
+    if (known) return known;
+    let objects = [object];
+    for (const [name, field] of object.fields) {
+      if (!field.nodes.some((node) => this._tags.has(node))) continue;
+      const values = this.getValue(field.nodes).variants.flatMap((variant) =>
+        'values' in variant && variant.values ? [...variant.values].map(String) : []
+      );
+      if (values.length < 2) continue;
+      if (objects.length * values.length > MAX_VARIANTS) throw tooLarge();
+      const own = field.nodes.filter((node) => !this._tags.has(node));
+      objects = objects.flatMap((one) =>
+        values.map((value) => {
+          this._step();
+          const nodes = [...own, this._toTag([value], true)];
+          return { ...one, fields: new Map(one.fields).set(name, { ...field, nodes }) };
+        })
+      );
     }
-    return { variants, skipped: unique(skipped) };
+    this._divided.set(object, objects);
+    return objects;
   }
 
   /** Whether a field has readOnly or writeOnly, also through a $ref or allOf. */
@@ -326,40 +380,99 @@ export class OpenApiFile {
     return joined;
   }
 
-  /** Values that the field has in its own schema are more exact. */
-  private _addTags(variant: ApiVariant, tags: Set<string>): ApiVariant {
-    if (variant.kind === 'unknown') return { kind: 'string', values: tags };
-    return variant.kind === 'string' && !variant.values ? { ...variant, values: tags } : variant;
+  /**
+   * Keeps the values that are also keys. When the field lists its values and
+   * none of them is a key, the keys are wrong, and the field is right.
+   */
+  private _useKeys(variants: ApiVariant[], keys: Set<string>): ApiVariant[] {
+    let found = false;
+    const fitting = variants.flatMap((variant): ApiVariant[] => {
+      if (variant.kind === 'unknown') return [{ kind: 'string', values: keys }];
+      if (variant.kind !== 'string' && variant.kind !== 'number' && variant.kind !== 'boolean') return [variant];
+      if (!variant.values) return [variant.kind === 'string' ? { ...variant, values: keys } : variant];
+      // The keys are text, also for a field that is a number.
+      const values = new Set([...variant.values].filter((value) => keys.has(String(value))));
+      if (values.size === 0) return [];
+      found = true;
+      return [{ ...variant, values } as ApiVariant];
+    });
+    return found || fitting.length === variants.length ? fitting : variants;
+  }
+
+  /** Returns the same schema for the same values, so that the comparison sees it. */
+  private _toTag(values: string[], mapped: boolean): SchemaNode {
+    const id = JSON.stringify([mapped, values]);
+    const node = this._tagNodes.get(id) ?? {};
+    this._tagNodes.set(id, node);
+    this._tags.set(node, { values: new Set(values), mapped });
+    return node;
   }
 
   /** Adds what the discriminator of `node` says about one of its choices. */
   private _readChoice(node: JsonObject, choice: SchemaNode, stack: SchemaNode[]): IApiValue {
     const value = this._read(choice, stack);
+    const ref = isObject(choice) ? get(choice, '$ref') : undefined;
     const discriminator = get(node, 'discriminator');
     const field = isObject(discriminator) ? get(discriminator, 'propertyName') : undefined;
-    const ref = isObject(choice) ? get(choice, '$ref') : undefined;
-    if (!isObject(discriminator) || typeof field !== 'string' || typeof ref !== 'string') return value;
-    const name = ref.replace(/^#\/components\/schemas\//, '');
-    const mapping = get(discriminator, 'mapping');
-    const keys = isObject(mapping) ? Object.keys(mapping).filter((key) => mapping[key] === ref || mapping[key] === name) : [];
-    const values = keys.length > 0 ? keys : [decodeURIComponent(name).replaceAll('~1', '/').replaceAll('~0', '~')];
+    const mapping = isObject(discriminator) ? get(discriminator, 'mapping') : undefined;
+    const entries = isObject(mapping) ? Object.entries(mapping) : [];
+    const isUnion = this._isUnion(choice, value);
 
-    // The same schema for the same values, so that the comparison sees it
-    const key = JSON.stringify(values);
-    const tag = this._tags.get(key) ?? {};
-    this._tags.set(key, tag);
-    this._tagValues.set(tag, new Set(values));
     return {
       ...value,
       variants: value.variants.map((variant) => {
         if (variant.kind !== 'object') return variant;
-        const own = variant.fields.get(field);
-        // A choice that has choices of its own knows better.
-        if (own?.nodes.some((item) => this._tagValues.has(item))) return variant;
-        const fields = new Map(variant.fields).set(field, { nodes: [...(own?.nodes ?? []), tag], required: own?.required ?? true });
-        return { ...variant, fields };
+        // An inline schema has no $ref, and what it has is from its allOf.
+        const before = typeof ref === 'string' || isUnion ? (variant.choices ?? []) : [];
+        const choices = unique([...before, ...(typeof ref === 'string' ? [ref] : [])]);
+        const object = choices.length === (variant.choices ?? []).length ? variant : this._change(variant, { choices });
+        if (typeof field !== 'string') return object;
+
+        const keys = entries.filter(([, target]) => choices.some((item) => target === item || target === toName(item))).map(([key]) => key);
+        const own = object.fields.get(field);
+        const known = (own?.nodes ?? []).map((item) => this._tags.get(item)).filter((tag) => tag !== undefined);
+        // The discriminator of an inner union is closer, unless only this
+        // one has a mapping.
+        if (known.some(({ mapped }) => mapped) || (keys.length === 0 && known.length > 0)) return object;
+        if (keys.length === 0 && (isUnion || typeof ref !== 'string')) return object;
+        return this._change(object, { field, keys: keys.length > 0 ? keys : [toName(ref as string)], mapped: keys.length > 0 });
       })
     };
+  }
+
+  /**
+   * Returns a copy, and the same copy for the same change. Otherwise each use
+   * of a schema is a new object, and is compared again each time.
+   */
+  private _change(object: IApiObject, change: { choices: string[] } | { field: string; keys: string[]; mapped: boolean }): IApiObject {
+    const known = this._changed.get(object) ?? new Map<string, IApiObject>();
+    this._changed.set(object, known);
+    const id = JSON.stringify(change);
+    let copy = known.get(id);
+    if (!copy) {
+      if ('choices' in change) {
+        copy = { ...object, choices: change.choices };
+      } else {
+        const own = object.fields.get(change.field);
+        const nodes = [...(own?.nodes ?? []), this._toTag(change.keys, change.mapped)];
+        copy = { ...object, fields: new Map(object.fields).set(change.field, { nodes, required: own?.required ?? true }) };
+      }
+      known.set(id, copy);
+    }
+    return copy;
+  }
+
+  /** A union is not one schema with one name. */
+  private _isUnion(node: SchemaNode, { variants }: IApiValue): boolean {
+    return variants.filter(({ kind }) => kind === 'object').length > 1 || this._hasChoices(node);
+  }
+
+  /** Whether a schema is a oneOf or anyOf, also behind a $ref. */
+  private _hasChoices(node: SchemaNode, seen: SchemaNode[] = []): boolean {
+    if (typeof node === 'boolean' || seen.includes(node)) return false;
+    if (Object.hasOwn(node, 'oneOf') || Object.hasOwn(node, 'anyOf')) return true;
+    const ref = get(node, '$ref');
+    return ref !== undefined && this._hasChoices(this._resolve(ref), [...seen, node]);
   }
 
   private _resolve(ref: unknown): SchemaNode {
@@ -444,6 +557,9 @@ export class OpenApiFile {
     const target = this._resolve(ref);
     const cuts = this._cuts;
     let value = this._read(target, stack);
+    if (!this._isUnion(target, value)) {
+      value = { ...value, variants: value.variants.map((variant) => (variant.kind === 'object' ? { ...variant, choices: [String(ref)] } : variant)) };
+    }
     const name = /^#\/components\/schemas\/([^/]+)$/.exec(String(ref))?.[1];
     // A schema with choices keeps the names of the choices.
     if (name && typeof target !== 'boolean' && !Object.hasOwn(target, 'oneOf') && !Object.hasOwn(target, 'anyOf')) {

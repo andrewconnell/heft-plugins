@@ -85,7 +85,8 @@ interface IChoice {
   others: Set<string>;
 }
 
-// A generic type can grow forever: interface Node<T> { next: Node<T[]> }
+// Fields and items inside each other. A generic type can grow forever:
+// interface Node<T> { next: Node<T[]> }
 const MAX_DEPTH: number = 100;
 const MAX_PARTS: number = 200_000;
 const MAX_STEPS: number = 500_000;
@@ -152,7 +153,11 @@ class Comparer {
     // The queue grows while this runs.
     for (const { depth, fill } of this._queue) {
       this._depth = depth;
-      if (depth > MAX_DEPTH) throw new Error(`the schema and the type are more than ${MAX_DEPTH} levels deep. Make the part that repeats unknown`);
+      if (depth > MAX_DEPTH) {
+        throw new Error(
+          `the schema and the type are more than ${MAX_DEPTH} levels deep. If a part repeats itself, make it unknown. If not, compare an inner schema with its own type`
+        );
+      }
       if (this._parts.size > MAX_PARTS) throw tooLarge();
       fill();
     }
@@ -217,20 +222,21 @@ class Comparer {
   }
 
   /** Returns the part for these, and compares them later if they are new. */
-  private _getPart(key: unknown[][], isObject: boolean, fill: (part: IPart) => void): IPart {
+  private _getPart(key: unknown[][], isObject: boolean, fill: (part: IPart) => void, depth: number = this._depth): IPart {
     const id = `${isObject}/${key.map((items) => items.map((item) => this._toId(item)).join()).join('/')}`;
     let part = this._parts.get(id);
     if (!part) {
       const created: IPart = { errors: [], warnings: [], notes: [], children: [], choices: [], isObject, fits: true };
       part = created;
       this._parts.set(id, part);
-      this._queue.push({ depth: this._depth + 1, fill: () => fill(created) });
+      this._queue.push({ depth, fill: () => fill(created) });
     }
     return part;
   }
 
   private _getValuePart(nodes: SchemaNode[], types: ts.Type[]): IPart {
-    return this._getPart([nodes, types], false, (part) => this._compareValue(nodes, types, part));
+    // Only a field or an item is a level. The other parts are at the same one.
+    return this._getPart([nodes, types], false, (part) => this._compareValue(nodes, types, part), this._depth + 1);
   }
 
   private _getObjectPart(api: IApiObject, types: IObjectType[]): IPart {
@@ -284,7 +290,7 @@ class Comparer {
     if (wrong.length > 0) this._addMismatch(value, wrong, types, parts, result);
     if (parts.objects.length === 0) return;
     const others = new Set(apiObjects.flatMap(({ fields }) => [...fields.keys()]));
-    for (const object of apiObjects) {
+    for (const object of apiObjects.flatMap((item) => this._api.divide(item))) {
       const options = parts.objects.map((type) => this._getObjectPart(object, [type]));
       // One object with a field that says which kind it is, for which the
       // type has a union. With more objects in the API, this could hide that
@@ -321,9 +327,12 @@ class Comparer {
     const all = this._api.describe(value);
     const some = this._api.describe({ variants: missing, skipped: [] });
     const hint = parts.other.length > 0 && !parts.other.every((name) => name.includes('=>')) ? '. JSON has no such type' : '';
+    const source = value.isSchemaName
+      ? '. Without a "mapping", the value is the name of the schema. Add a "mapping" to the discriminator in the OpenAPI file if the API sends another'
+      : '';
     result.errors.push({
       path: '',
-      text: `the API says ${all}, and the type says ${this._describeType(types)}${some === all ? '' : `, without ${some}`}${hint}`
+      text: `the API says ${all}, and the type says ${this._describeType(types)}${some === all ? '' : `, without ${some}`}${hint}${source}`
     });
   }
 
@@ -412,7 +421,9 @@ class Comparer {
 
     if (own.length === 0 && type.index.length > 0) {
       const { any, unknown } = this._reader.getParts(type.index);
-      if (any === 'any' || unknown) result.unchecked = 'the type accepts any field, so this contract checks nothing. Name a type that has fields';
+      if (any === 'any' || unknown) {
+        result.unchecked = `the type accepts any field, so the fields of ${api.name ?? 'this object'} are not checked. Name a type that has them`;
+      }
     }
 
     for (const [name, field] of api.fields) {
