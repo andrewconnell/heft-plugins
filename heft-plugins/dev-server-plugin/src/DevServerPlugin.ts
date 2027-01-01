@@ -72,7 +72,7 @@ export default class DevServerPlugin implements IHeftTaskPlugin<IDevServerPlugin
             );
           }
           terminal.writeLine(
-            `The dev server uses port ${port}${result.from === port ? '' : `, and not ${result.from} from config/serve.json`}.` +
+            `The dev server uses port ${port}${result.from === port ? '' : ` in place of ${result.from}`}.` +
               (typeof devServer.open === 'string' ? ` The page that opens is ${devServer.open}` : '')
           );
         }

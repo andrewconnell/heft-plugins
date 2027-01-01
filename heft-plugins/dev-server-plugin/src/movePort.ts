@@ -66,8 +66,8 @@ export function movePort(configs: Configuration[], devServer: IDevServer, to: nu
   const libraries = asObject(asObject(manifests?.cumulativeManifestProcessor)?._options);
   const query = asObject(findPlugin(configs, 'ServeInfoPlugin')?.debugPageUrl)?.searchParams;
 
-  // Look at everything first: half of the places with the new port would
-  // break debugging in a way that is hard to find.
+  // Calculate everything before the first change: half of the places with the
+  // new port would break debugging in a way that is hard to find.
   if (!client || !socket) return { missing: 'devServer.client.webSocketURL' };
   if (!(query instanceof URLSearchParams)) return { missing: 'the query string of the debug page' };
   if (!Array.isArray(baseUrls) || !baseUrls.every((url) => typeof url === 'string')) return { missing: 'the debug manifests' };
@@ -76,18 +76,33 @@ export function movePort(configs: Configuration[], devServer: IDevServer, to: nu
   const host = String(devServer.host).toLowerCase();
   const hosts = new Set(['localhost', host, `[${host}]`, String(socket.hostname).toLowerCase()]);
   const move = (text: string): string => moveUrl(text, hosts, from, to);
+  const isMoved = (text: string | null | undefined): text is string => {
+    if (!text || !URL.canParse(text)) return false;
+    const url = new URL(text);
+    return hosts.has(url.hostname) && portOf(url) === to;
+  };
+
   const movedUrls = baseUrls.map(move);
   const [first] = movedUrls;
-  if (first === undefined || !URL.canParse(first) || portOf(new URL(first)) !== to) return { missing: 'the debug manifests' };
+  if (!isMoved(first)) return { missing: 'the address in the debug manifests' };
+  const file = move(query.get(MANIFESTS) ?? '');
+  if (!isMoved(file)) return { missing: `"${MANIFESTS}" in the query string of the debug page` };
+  const open = typeof devServer.open === 'string' ? move(devServer.open) : undefined;
+  if (open?.includes(MANIFESTS) && !(URL.canParse(open) && isMoved(new URL(open).searchParams.get(MANIFESTS)))) {
+    return { missing: `"${MANIFESTS}" in the address of the page that opens` };
+  }
 
   devServer.port = to;
   // Microsoft's webpack task puts the host of the certificate in this object.
   devServer.client = { ...client, webSocketURL: { ...socket, port: to } };
-  if (typeof devServer.open === 'string') devServer.open = move(devServer.open);
+  if (open !== undefined) devServer.open = open;
   manifests!.debugInternalModuleBaseUrls = movedUrls;
-  // SPFx leaves this one at port 4321, whatever config/serve.json says.
-  libraries.baseUrl = new URL(first).origin;
-  const file = query.get(MANIFESTS);
-  if (file !== null) query.set(MANIFESTS, move(file));
+  // SPFx leaves this one at https://localhost:4321, whatever config/serve.json
+  // says. Always https, because the dev server never uses http, also when
+  // config/serve.json has no "https" and SPFx writes http in other places.
+  // Nothing here shows whether SPFx still reads this field: its default is
+  // not in the options. The test project checks that.
+  libraries.baseUrl = `https://${new URL(first).hostname}:${to}`;
+  query.set(MANIFESTS, file);
   return { from };
 }

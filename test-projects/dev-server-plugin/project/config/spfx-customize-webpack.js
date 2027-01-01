@@ -19,7 +19,9 @@ const read = (url) =>
 // its manifest has.
 async function check(page) {
   const file = new URL(page).searchParams.get('debugManifestsFile');
-  const { text } = await read(file);
+  // SPFx writes http here when config/serve.json has no "https". The dev
+  // server has only https.
+  const { text } = await read(file.replace(/^http:/, 'https:'));
   const context = { URL, define: () => {}, document: { currentScript: { tagName: 'SCRIPT', src: file } }, location: { search: '' } };
   context.self = context.window = context;
   runInContext(text, createContext(context));

@@ -28,15 +28,18 @@ export interface IServeJson {
   hostname?: string;
   ipAddress?: string;
   page?: string;
+  /** SPFx writes http:// addresses without it, and serves with https all the same. */
+  https?: boolean;
 }
 
 /** Like SPFx's updateServeConfigAsync and WebpackConfigurationGenerator. */
-export function spfxConfig({ port = 4321, hostname, ipAddress, page = 'https://example.com/_layouts/workbench.aspx' }: IServeJson = {}): ISpfxConfig {
+export function spfxConfig({ port = 4321, hostname, ipAddress, page = 'https://example.com/_layouts/workbench.aspx', https = true }: IServeJson = {}): ISpfxConfig {
   const host = hostname ?? ipAddress ?? 'localhost';
-  const query = new URLSearchParams({ debugManifestsFile: `https://${host}:${port}/temp/build/manifests.js`, debug: 'true', noredir: 'true' });
+  const protocol = https ? 'https' : 'http';
+  const query = new URLSearchParams({ debugManifestsFile: `${protocol}://${host}:${port}/temp/build/manifests.js`, debug: 'true', noredir: 'true' });
   const url = new URL(page);
   url.search = query.toString();
-  const manifestPlugin = new ManifestPlugin(`https://${hostname ?? 'localhost'}:${port}/dist/`);
+  const manifestPlugin = new ManifestPlugin(`${protocol}://${hostname ?? 'localhost'}:${port}/dist/`);
   const config = {
     plugins: [manifestPlugin, new ServeInfoPlugin(query)],
     devServer: {

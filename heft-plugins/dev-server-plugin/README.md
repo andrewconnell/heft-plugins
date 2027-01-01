@@ -41,7 +41,7 @@ Add the task to `config/heft.json`. A new SPFx project does not have this file, 
 
 If the file exists, add only the `dev-server` task to `phasesByName.build.tasksByName`.
 
-Then run `npx heft start`. The output has the line `[build:dev-server] The dev server uses port 4400, and not 4321 from config/serve.json.`, followed by the address of the page that opens. A line of SPFx above it, `Launching initial page: …`, still has the old port. SPFx writes it before a plugin can change the port, and that address is not used.
+Then run `npx heft start`. The output has the line `[build:dev-server] The dev server uses port 4400 in place of 4321.`, followed by the address of the page that opens. A line of SPFx above it, `Launching initial page: …`, still has the old port. SPFx writes it before a plugin can change the port, and that address is not used.
 
 ## Options
 
@@ -60,7 +60,9 @@ The settings in `client`, which are those of [webpack's `devServer.client`](http
 | `overlay` | `boolean` or `object` | `false` | Shows errors and warnings on top of the page. An object chooses which ones, with `errors`, `warnings` and `runtimeErrors`, and each one that it leaves out is on. `runtimeErrors` also shows errors in the code of SharePoint |
 | `progress` | `boolean` | `false` | Writes the progress of each build to the browser console |
 | `reconnect` | `boolean` or `integer` | `10` | How often the script tries to connect again after the dev server stops. `true` is without end, and `false` is never |
-| `webSocketURL` | `string` | the host and port of the dev server | The full address that the script connects to, with the path, such as `wss://tunnel.example.com/ws`. Only needed when the browser reaches the dev server through another address |
+| `webSocketURL` | `string` | the host and port of the dev server | The full address that the script connects to, with the path, such as `wss://tunnel.example.com/ws`. It cannot have a user name, a password or a query string. Only needed when the browser reaches the dev server through another address |
+
+Never put a secret in `webSocketURL`, such as a token in the path. The address is plain text in the bundles that `heft start` writes to `dist`. A query string is refused because it can hold a token, and because the dev server would drop it.
 
 An option with the wrong name or type fails the build. Without options, the plugin changes nothing, and `heft start` has one line that names the options.
 
@@ -77,6 +79,8 @@ With `port` in `config/serve.json`, SPFx 1.22 to 1.24 change the port in all pla
 | The script that reloads the page | Yes | Yes |
 | The first address of each component in the debug manifests | No, it stays 4321 | Yes |
 | `heft build`, which writes the same manifests | Yes, except the first address | No, it keeps the port of `config/serve.json` |
+
+The file still has port 4321 in later addresses of some components. They come from Microsoft's packages, and that is fine: the first address of each component, which the page tries first, has the right port.
 
 The last row matters only if you serve the files of `heft build` with another server. `heft start` writes the manifests again.
 
@@ -133,6 +137,8 @@ Each of these errors ends `heft start`.
 - **`… found no dev server settings of SPFx to change`:** the project has turned off the task `configure-webpack-serve` of Microsoft's rig, or another plugin removes its settings.
 - **`Changed nothing: set the "port" or "client" option …`** The plugin has no options.
 - **`Nothing to do: this phase has no webpack task …`** Move the task to the phase that runs webpack, which is `build` in SPFx projects.
+- **`#/client/webSocketURL must match pattern …`** Use a full `ws://` or `wss://` address with a path, such as `wss://tunnel.example.com/ws`, and without a user name, a password, a query string or a `#`.
+- **The page does not load your code, and its address has `debugManifestsFile=http%3A%2F%2F`:** `config/serve.json` does not have `"https": true`, so SPFx writes `http` in the address, but the dev server always uses `https`. Add `"https": true`.
 - **The browser refuses the address with `ERR_UNSAFE_PORT`:** browsers block some ports, such as 6000 and 6666. Use another one.
 - **The page still loads from the old port:** the address of the page has the port in its query, as `debugManifestsFile`. Open the page with the query string that `heft start` shows, and not from a bookmark.
 

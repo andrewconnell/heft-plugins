@@ -38,7 +38,8 @@ The dev server plugin (#27) sets the port of `heft start`. This was read from SP
 Option 1.
 
 - Change the config in `onConfigure` at stage 1, which is after SPFx and before the project's own files. See ADR [0008](0008-webpack-plugins-use-the-heft-accessor-hooks.md)
-- Look at all six places before the first change. When one is not there, change nothing and fail, and name `config/serve.json` as the other way
+- Calculate the new value of every place before the first change. When one is not there, or does not get the new port, change nothing and fail, and name `config/serve.json` as the other way
+- Give components an `https` address, because the dev server never uses `http`
 - Check the port in `onAfterConfigure`, when it is final. Try to connect and to listen, on both addresses of `localhost`
 - **When this plugin fails, it writes the message and ends the process with exit code 1.** The options are read once, so waiting for a change to a file helps nobody, and a script or an agent would wait forever. This is an exception to ADR 0008, for a plugin that works only in `heft start`
 
@@ -46,11 +47,12 @@ Option 1.
 
 **Positive**
 
-- One option changes the port everywhere, and a mistake is never half applied
+- One option changes the port everywhere, and a change in SPFx that the plugin can see is never half applied
 
 **Trade-offs**
 
 - A new version of SPFx can move the private fields. The plugin then fails with a message, and its test project fails
+- One such change cannot be seen when the plugin runs: a new name for `baseUrl` in `cumulativeManifestProcessor._options`. SPFx does not set that field, so it looks the same as today. The components would then get port 4321 again. Only the test project catches it, because it loads each script from its first address
 - Hooks of other plugins for the end of Heft do not run after such a failure, such as the record of the build metrics plugin. The same is true when webpack-dev-server ends the process
 - Another program can take the port between the check and the start of the dev server. The error of webpack-dev-server then ends the process, as without the plugin
 

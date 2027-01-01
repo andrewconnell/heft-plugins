@@ -42,9 +42,9 @@
           "minimum": 0
         },
         "webSocketURL": {
-          "description": "The full address that the script connects to, with the path, such as \"wss://tunnel.example.com/ws\". Only needed when the browser reaches the dev server through another address. Without it, the script uses the host and port of the dev server.",
+          "description": "The full address that the script connects to, with the path, such as \"wss://tunnel.example.com/ws\". It ends up in the bundles, so it cannot have a user name, a password or a query string. Only needed when the browser reaches the dev server through another address. Without it, the script uses the host and port of the dev server.",
           "type": "string",
-          "pattern": "^wss?://[^/]+/."
+          "pattern": "^wss?://[^/\\s\\\\@?#]+/[^\\s\\\\?#]+$"
         }
       },
       "additionalProperties": false

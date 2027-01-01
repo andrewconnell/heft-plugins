@@ -6,7 +6,7 @@
       "expect": {
         "build": "passes",
         "output": [
-          "\\[build:dev-server\\] The dev server uses port 47621, and not 47620 from config/serve\\.json\\. The page that opens is https://example\\.com/_layouts/workbench\\.aspx\\?debugManifestsFile=https%3A%2F%2Flocalhost%3A47621%2F",
+          "\\[build:dev-server\\] The dev server uses port 47621 in place of 47620\\. The page that opens is https://example\\.com/_layouts/workbench\\.aspx\\?debugManifestsFile=https%3A%2F%2Flocalhost%3A47621%2F",
           "\\?debugManifestsFile=https%3A%2F%2Flocalhost%3A47621%2Ftemp%2Fbuild%2Fmanifests\\.js&debug=true",
           "Loopback: https://localhost:47621/"
         ],
@@ -36,6 +36,22 @@
           "temp/served.json": ["\"missing\": \\[\\]"],
           "dist/hello-world-web-part.js": [
             "hostname=tunnel\\.example\\.com&port=8443&pathname=%2Fws&logging=warn&overlay=%7B%22errors%22%3Atrue%2C%22warnings%22%3Afalse%7D&"
+          ]
+        }
+      }
+    },
+    {
+      "name": "without port and https in config/serve.json, every script loads over https",
+      "files": "no-https",
+      "command": ["start", "--clean"],
+      "expect": {
+        "build": "passes",
+        "output": ["\\[build:dev-server\\] The dev server uses port 47621 in place of 4321\\. "],
+        "contents": {
+          "temp/served.json": [
+            "\"file\": \"http://localhost:47621/temp/build/manifests\\.js\"",
+            "\"origins\": \\{\\s+\"https://localhost:47621\": \\d+\\s+\\}",
+            "\"missing\": \\[\\]"
           ]
         }
       }
@@ -107,6 +123,16 @@
       "expect": {
         "build": "fails",
         "output": ["overlays"]
+      }
+    },
+    {
+      "name": "a password in webSocketURL fails the build, and is not shown",
+      "files": "password",
+      "command": ["build", "--clean"],
+      "expect": {
+        "build": "fails",
+        "output": ["#/client/webSocketURL"],
+        "noOutput": ["FAKE_USER", "FAKE_PASSWORD"]
       }
     }
   ]

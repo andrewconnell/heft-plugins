@@ -83,7 +83,7 @@ describe('DevServerPlugin', () => {
       expect(manifests.debugInternalModuleBaseUrls).toEqual([`https://localhost:${port}/dist/`]);
       expect(manifests.cumulativeManifestProcessor._options.baseUrl).toBe(`https://localhost:${port}`);
       expect(query.get('debugManifestsFile')).toBe(`https://localhost:${port}/temp/build/manifests.js`);
-      expect(heft.lines).toEqual([`The dev server uses port ${port}, and not 4321 from config/serve.json. The page that opens is ${page}`]);
+      expect(heft.lines).toEqual([`The dev server uses port ${port} in place of 4321. The page that opens is ${page}`]);
     });
   });
 
@@ -117,6 +117,17 @@ describe('DevServerPlugin', () => {
       expect(await configure(config)).toBeUndefined();
       expect(manifests.cumulativeManifestProcessor._options.baseUrl).toBe(`https://localhost:${port}`);
       expect(heft.lines).toEqual([`The dev server uses port ${port}.`]);
+    });
+  });
+
+  it.each([4400, 80, 443])('gives libraries an https address when config/serve.json has no "https", from port %s', async (from) => {
+    const port = await freePort();
+    await start({ port }, async ({ configure }) => {
+      const { config, manifests, query } = spfxConfig({ port: from, https: false });
+      expect(await configure(config)).toBeUndefined();
+      // The dev server always uses https.
+      expect(manifests.cumulativeManifestProcessor._options.baseUrl).toBe(`https://localhost:${port}`);
+      expect(query.get('debugManifestsFile')).toBe(`http://localhost:${port}/temp/build/manifests.js`);
     });
   });
 
@@ -213,6 +224,10 @@ describe('DevServerPlugin', () => {
     const breaks: [string, (spfx: ReturnType<typeof spfxConfig>) => void][] = [
       ['the web socket', ({ config }) => (config.devServer!.client = {})],
       ['the query string', ({ config }) => config.plugins!.pop()],
+      ['the address in the query string', ({ query }) => query.delete('debugManifestsFile')],
+      ['the dev server in the query string', ({ query }) => query.set('debugManifestsFile', 'https://other.example.com:4321/manifests.js')],
+      ['a query string that can be read', ({ query }) => query.set('debugManifestsFile', 'manifests.js')],
+      ['the dev server in the page that opens', ({ config }) => (config.devServer!.open = 'https://example.com/?debugManifestsFile=https%3A%2F%2Fother.example.com%3A4321%2Fmanifests.js')],
       ['the manifests', ({ config }) => config.plugins!.shift()],
       ['the address in the manifests', ({ manifests }) => (manifests.debugInternalModuleBaseUrls = ['https://cdn.example.com/'])],
       ['the libraries', ({ manifests }) => delete (manifests as { cumulativeManifestProcessor?: object }).cumulativeManifestProcessor]
@@ -222,10 +237,11 @@ describe('DevServerPlugin', () => {
         const spfx = spfxConfig();
         change(spfx);
         const before = JSON.stringify(spfx);
+        const queryBefore = spfx.query.toString();
         expect(await configure(spfx.config)).toBe(1);
         expect(heft.lines.at(-1)).toMatch(/^The "port" option .* does not work with this version of SPFx: .* set "port" in config\/serve\.json\.$/);
         expect(JSON.stringify(spfx)).toBe(before);
-        expect(spfx.query.get('debugManifestsFile')).toMatch(':4321/');
+        expect(spfx.query.toString()).toBe(queryBefore);
       });
     });
   });
@@ -263,6 +279,31 @@ describe('DevServerPlugin', () => {
         await heft.run();
         expect(heft.lines).toEqual([expect.stringMatching(/^Nothing to do: this phase has no webpack task/)]);
       });
+    });
+  });
+
+  describe('the schema for webSocketURL', () => {
+    const { pattern } = JSON.parse(readFileSync(new URL('./schemas/heft-dev-server-plugin.schema.json', import.meta.url), 'utf-8')).properties.client.properties.webSocketURL;
+
+    it.each(['wss://tunnel.example.com/ws', 'ws://localhost:8080/ws', 'wss://[::1]:4400/a/ws', 'wss://x.example/@team/ws'])('accepts %s', (url) => {
+      expect(url).toMatch(new RegExp(pattern));
+      expect(new URL(url)).toMatchObject({ username: '', password: '', search: '' });
+    });
+
+    it.each([
+      'wss://user:pw@x.example/ws',
+      'wss://user@x.example/ws',
+      'wss://:pw@x.example/ws',
+      'wss:///user:pw@x.example/ws',
+      'wss://\\user:pw@x.example/ws',
+      'wss:/\t/user:pw@x.example/ws',
+      'wss://x.example/ws?token=abc',
+      'wss://x.example/ws#abc',
+      'wss://x.example',
+      'wss://x.example/',
+      'https://x.example/ws'
+    ])('refuses %j', (url) => {
+      expect(url).not.toMatch(new RegExp(pattern));
     });
   });
 
