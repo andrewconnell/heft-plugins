@@ -88,12 +88,13 @@ const IGNORED_NEXT_TO_REF: string[] = [
 const NO_VALUE: string = 'a schema that no value fits';
 
 // Choices inside choices multiply. The largest public APIs stay far below.
+// A flat union of 250 choices with 30 fields each takes 4 million steps.
 const MAX_VARIANTS: number = 1_000;
-const MAX_STEPS: number = 1_000_000;
+const MAX_STEPS: number = 10_000_000;
 
 /** Thrown for a schema or a type that would take all time and memory. */
 export function tooLarge(): Error {
-  return new Error('the schema and the type have too many combinations to compare. Use fewer oneOf and anyOf inside each other');
+  return new Error('the schema and the type have too many combinations to compare. Use fewer choices in oneOf and anyOf, or compare the schema of each choice with its own type');
 }
 
 function isObject(value: unknown): value is JsonObject {
@@ -197,9 +198,12 @@ export class OpenApiFile {
   /** OpenAPI 3.0 has `nullable`, and ignores everything next to a $ref. */
   private readonly _is30: boolean;
   private readonly _values: Map<SchemaNode, IApiValue> = new Map();
+  /** The same for a field, which is compared with each part of a union. */
+  private readonly _fieldValues: WeakMap<SchemaNode[], IApiValue> = new WeakMap();
   private readonly _refs: Map<unknown, IApiValue> = new Map();
   private readonly _tags: Map<SchemaNode, ITag> = new Map();
   private readonly _tagNodes: Map<string, SchemaNode> = new Map();
+  private readonly _refNodes: Map<unknown, SchemaNode> = new Map();
   private readonly _changed: Map<IApiObject, Map<string, IApiObject>> = new Map();
   private readonly _divided: Map<IApiObject, IApiObject[]> = new Map();
   /** How often a schema was found inside itself. */
@@ -249,6 +253,14 @@ export class OpenApiFile {
 
   /** What the API can send for a value that all of `nodes` describe. */
   public getValue(nodes: SchemaNode[]): IApiValue {
+    const known = this._fieldValues.get(nodes);
+    if (known) return known;
+    const value = this._combine(nodes);
+    this._fieldValues.set(nodes, value);
+    return value;
+  }
+
+  private _combine(nodes: SchemaNode[]): IApiValue {
     let variants: ApiVariant[] = [{ kind: 'unknown' }];
     const skipped: string[] = [];
     const tags: ITag[] = [];
@@ -356,8 +368,8 @@ export class OpenApiFile {
     return unique(texts).join(' | ') || 'nothing';
   }
 
-  private _step(): void {
-    this._steps += 1;
+  private _step(cost: number = 1): void {
+    this._steps += cost;
     if (this._steps > MAX_STEPS) throw tooLarge();
   }
 
@@ -397,6 +409,14 @@ export class OpenApiFile {
       return [{ ...variant, values } as ApiVariant];
     });
     return found || fitting.length === variants.length ? fitting : variants;
+  }
+
+  /** Returns the same schema for the same $ref, so that it is compared once. */
+  private _share(node: SchemaNode): SchemaNode {
+    if (typeof node === 'boolean' || get(node, '$ref') === undefined || Object.keys(node).length > 1) return node;
+    const shared = this._refNodes.get(node.$ref) ?? node;
+    this._refNodes.set(node.$ref, shared);
+    return shared;
   }
 
   /** Returns the same schema for the same values, so that the comparison sees it. */
@@ -502,7 +522,9 @@ export class OpenApiFile {
 
   /** `stack` has the schemas that this one is a part of. */
   private _read(node: SchemaNode, stack: SchemaNode[]): IApiValue {
-    this._step();
+    // Takes longer than to combine two values, and is done once per schema,
+    // except for choices that contain each other.
+    this._step(10);
     if (typeof node === 'boolean') return { variants: node ? [{ kind: 'unknown' }] : [], skipped: [] };
     const has = (key: string): boolean => Object.hasOwn(node, key);
     const ref = get(node, '$ref');
@@ -612,7 +634,7 @@ export class OpenApiFile {
           case 'array': {
             const length = get(node, 'minItems');
             const fixed = typeof length === 'number' && length === get(node, 'maxItems');
-            return { kind: 'array', items: [has('items') ? toNode(get(node, 'items'), 'items') : true], ...(fixed ? { length } : {}) };
+            return { kind: 'array', items: [has('items') ? this._share(toNode(get(node, 'items'), 'items')) : true], ...(fixed ? { length } : {}) };
           }
           case 'object':
             return this._readObject(node);
@@ -656,7 +678,7 @@ export class OpenApiFile {
     const required = new Set(toList(get(node, 'required'), 'required').map(String));
     const fields = new Map<string, IApiField>();
     for (const [name, value] of Object.entries(properties)) {
-      fields.set(name, { nodes: [toNode(value, `The field "${name}"`)], required: required.has(name) });
+      fields.set(name, { nodes: [this._share(toNode(value, `The field "${name}"`))], required: required.has(name) });
     }
     // Often the field itself is in another part of an allOf.
     for (const name of required) if (!fields.has(name)) fields.set(name, { nodes: [], required: true });

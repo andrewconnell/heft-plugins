@@ -88,8 +88,10 @@ interface IChoice {
 // Fields and items inside each other. A generic type can grow forever:
 // interface Node<T> { next: Node<T[]> }
 const MAX_DEPTH: number = 100;
-const MAX_PARTS: number = 200_000;
+const MAX_PARTS: number = 300_000;
 const MAX_STEPS: number = 500_000;
+// Each part looks up what it contains, also when that is known.
+const MAX_LOOKUPS: number = 5_000_000;
 
 // What fetch gives for a file, which is not JSON.
 const FILE_TYPES: RegExp = /^(Blob|File|ArrayBuffer|Uint8Array|ReadableStream)\b/;
@@ -142,6 +144,7 @@ class Comparer {
   /** The parts that still have to be compared. */
   private readonly _queue: { depth: number; fill: () => void }[] = [];
   private _depth: number = 0;
+  private _lookups: number = 0;
 
   public constructor(api: OpenApiFile, reader: TypeReader) {
     this._api = api;
@@ -223,6 +226,8 @@ class Comparer {
 
   /** Returns the part for these, and compares them later if they are new. */
   private _getPart(key: unknown[][], isObject: boolean, fill: (part: IPart) => void, depth: number = this._depth): IPart {
+    this._lookups += 1;
+    if (this._lookups > MAX_LOOKUPS) throw tooLarge();
     const id = `${isObject}/${key.map((items) => items.map((item) => this._toId(item)).join()).join('/')}`;
     let part = this._parts.get(id);
     if (!part) {

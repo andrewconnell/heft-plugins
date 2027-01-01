@@ -674,6 +674,22 @@ describe('limits', () => {
     expectClean(ref('E0'), `${source}\nexport type T = E0;`, { schemas });
   });
 
+  it.each([
+    ['flat, with a value for each choice', false],
+    ['recursive, with an enum that all share', true]
+  ])('compares a union of 250 choices, %s', (_name, recursive) => {
+    const names = Array.from({ length: 250 }, (_, index) => `C${index}`);
+    const kind = (name: string): object => ({ type: 'string', enum: recursive ? names : [name] });
+    const rest = recursive ? { child: ref('T') } : { a: NUMBER, b: NUMBER, c: NUMBER, d: NUMBER, e: NUMBER };
+    const schemas = Object.fromEntries(names.map((name) => [name, object({ kind: kind(name), [`p${name}`]: STRING, ...rest })]));
+    const fields = recursive ? 'child: T' : 'a: number; b: number; c: number; d: number; e: number';
+    const parts = names.map((name) => `interface ${name} { kind: '${name}'; p${name}: string; ${fields} }`).join('\n');
+    const schema = { oneOf: names.map(ref), discriminator: { propertyName: 'kind', mapping: Object.fromEntries(names.map((name) => [name, name])) } };
+    const source = `${parts}\nexport type T = ${names.join(' | ')};`;
+    expectClean(schema, source, { schemas });
+    expect(run(schema, source.replace('pC7: string', 'pC7: number'), { schemas }).errors).toEqual(['T.pC7: the API says string, and the type says number']);
+  });
+
   it('refuses a schema with too many combinations', () => {
     const choice = (index: number): object => ({ oneOf: ['a', 'b', 'c'].map((name) => object({ [`${name}${index}`]: STRING })) });
     const many = Array.from({ length: 9 }, (_, index) => choice(index));

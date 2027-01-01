@@ -18,7 +18,7 @@ Notes for work on `@andrewconnell/heft-api-contract-plugin`. The rules for every
 - **Parts of a union are joined only for one API object and a discriminated union.** With `oneOf` in the API, joining would hide that a field is in the wrong part
 - **An unresolved type is an `any` with the internal name `error`.** There is no public way to tell the two apart
 - **A new keyword of OpenAPI that can add a field or change a type goes in `NOT_COMPARED`,** until the plugin can compare it. It must never pass without a message
-- **Every loop has a limit that throws,** and never one that passes: `MAX_STEPS`, `MAX_VARIANTS`, `MAX_PARTS` and `MAX_DEPTH`. Arrays and tuples that contain themselves stop at the part that is already on the path
+- **Every loop has a limit that throws,** and never one that passes: `MAX_STEPS`, `MAX_LOOKUPS`, `MAX_VARIANTS`, `MAX_PARTS` and `MAX_DEPTH`. Arrays and tuples that contain themselves stop at the part that is already on the path
 - **A discriminator adds a tag to its field,** an empty schema that stands for the keys of that choice. `getValue` combines it with the values of the field, and `divide` then makes one object for each value. This happens when the comparison needs it and not while a schema is read, because the field can lead back to the union. The same keys give the same tag, so that the comparison still sees equal pairs
 - **`choices` of an object has every `$ref` that led to it through a `oneOf` or `anyOf`,** because a mapping can name a choice of a choice
 - **Watch mode follows the files that TypeScript looked for and did not find,** so that an import is checked again when its file arrives
