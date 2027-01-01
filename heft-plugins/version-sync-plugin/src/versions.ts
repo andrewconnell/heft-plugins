@@ -45,9 +45,17 @@ function compareIdentifiers(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** Whether the change lowers a version. Nothing is lower than text that is not one. */
-export function isLower(version: IVersion, than: IVersion | undefined): boolean {
-  return than !== undefined && compareVersions(version, than) < 0;
+/**
+ * Whether `version` is lower than the text that it replaces. That text can
+ * have another format, such as `2.0`: then its first three numbers count, and
+ * a missing one is 0. Nothing is lower than text that starts with no number.
+ */
+export function isLower(version: IVersion, than: string): boolean {
+  const text = than.replace(/^v/i, '');
+  const numbers = /^0*(\d+)(?:\.0*(\d+))?(?:\.0*(\d+))?/.exec(text);
+  if (!numbers) return false;
+  const other = parseVersion(text) ?? parseVersion(numbers.slice(1).map((number) => number ?? '0').join('.'));
+  return other !== undefined && compareVersions(version, other) < 0;
 }
 
 /** The order of semantic versions: negative when `a` is the lower one. */

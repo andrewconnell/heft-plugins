@@ -1,4 +1,4 @@
-import { compareVersions, parseVersion, solutionCore, toSolutionVersion } from './versions.js';
+import { compareVersions, isLower, parseVersion, solutionCore, toSolutionVersion } from './versions.js';
 
 describe('parseVersion', () => {
   it('reads semantic versions', () => {
@@ -26,6 +26,23 @@ describe('solutionCore', () => {
 
 it('makes a solution version without the suffixes', () => {
   expect(toSolutionVersion(parseVersion('1.2.3-beta.1+5')!)).toBe('1.2.3.0');
+});
+
+describe('isLower', () => {
+  const lower = (version: string, than: string): boolean => isLower(parseVersion(version)!, than);
+
+  it.each(['2.0.0', '2.0.0.0', '2.0', '2', '2.0.0.0.0', '2.0.0-beta.1', 'v2.0.0', 'V2.0', '02.0.0', '1.0.1.0', '1.1'])('1.0.0 is lower than %s', (than) => {
+    expect(lower('1.0.0', than)).toBe(true);
+  });
+
+  it.each(['1.0.0', '1.0.0.9', '1', '1.0.0.0.5', 'v1.0.0', '0.9', '1.0.0-beta.1', 'x', '', 'x9', '-9.0.0'])('1.0.0 is not lower than "%s"', (than) => {
+    expect(lower('1.0.0', than)).toBe(false);
+  });
+
+  it('counts a prerelease when both sides can have one', () => {
+    expect(lower('1.0.0-beta.1', '1.0.0')).toBe(true);
+    expect(lower('1.0.0-beta.1', 'v1.0.0-beta.2')).toBe(true);
+  });
 });
 
 it('orders versions as the semantic versioning specification does', () => {

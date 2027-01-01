@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, chownSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { findString, replaceString } from './jsonFile.js';
@@ -28,6 +28,15 @@ describe('replaceString', () => {
     expect(readFileSync(file, 'utf-8')).toBe('{ "version": "2.0.0" }\n');
     expect(statSync(file).mode & 0o777).toBe(0o666);
     expect(readdirSync(folder)).toEqual(['a.json']);
+  });
+
+  it('keeps the group of the file', async () => {
+    // Only root can give a file to another user.
+    const group = process.getgroups!().find((id) => id !== statSync(file).gid) ?? process.getgid!();
+    chownSync(file, process.getuid!(), group);
+    await replace(file);
+    expect(readFileSync(file, 'utf-8')).toContain('2.0.0');
+    expect(statSync(file).gid).toBe(group);
   });
 
   it('writes the target of a link, and keeps the link', async () => {

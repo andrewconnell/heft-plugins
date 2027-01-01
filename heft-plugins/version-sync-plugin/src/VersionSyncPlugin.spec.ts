@@ -141,6 +141,18 @@ describe('VersionSyncPlugin', () => {
       });
     });
 
+    it.each(['2.0.0', '2.0', '2.0.0.0.0', '2.0.0-beta.1'])('warns and is not suggested for %s, which is higher', async (solutionVersion) => {
+      await use({ fix: true }, project('1.0.0', solutionVersion), async (heft) => {
+        await heft.run();
+        expect(heft.errors).toEqual([]);
+        expect(heft.warnings).toEqual([expect.stringContaining(`from ${solutionVersion} to 1.0.0.0. SharePoint does not upgrade`)]);
+      });
+      await use(undefined, project('1.0.0', solutionVersion), async (heft) => {
+        await heft.run();
+        expect(heft.errors).toEqual([expect.stringMatching(/is 1.0.0, which is lower. Correct package.json, or set "solution.version" to "1.0.0.0".$/)]);
+      });
+    });
+
     it('does not change a file that is not UTF-8', async () => {
       await use({ fix: true }, project('1.2.3', '1.0.0.0'), async (heft) => {
         const bytes = Buffer.from(text(heft, SOLUTION).replace('7.7.7.7', 'é'), 'latin1');
@@ -222,6 +234,20 @@ describe('VersionSyncPlugin', () => {
       });
     });
 
+    it('warns and does not suggest fix for an unusual version in package.json that is higher', async () => {
+      await use({ source: 'git-tag', fix: true }, project('v9.0.0', '1.2.3.0'), async (heft) => {
+        tag(heft.root, 'v1.2.3');
+        await heft.run();
+        expect(heft.errors).toEqual([]);
+        expect(heft.warnings).toEqual([expect.stringMatching(/^"fix" lowered "version" in package.json from v9.0.0 to 1.2.3. SharePoint/)]);
+      });
+      await use({ source: 'git-tag' }, project('v9.0.0', '1.2.3.0'), async (heft) => {
+        tag(heft.root, 'v1.2.3');
+        await heft.run();
+        expect(heft.errors).toEqual([expect.stringMatching(/is 1.2.3, which is lower. Create the tag for the new version, or set "version" to "1.2.3".$/)]);
+      });
+    });
+
     it('with fix, warns for each file that goes back to the last tag', async () => {
       await use({ source: 'git-tag', fix: true }, project('1.3.0', '1.3.0.0'), async (heft) => {
         tag(heft.root, 'v1.2.3');
@@ -295,6 +321,26 @@ describe('VersionSyncPlugin', () => {
   });
 
   describe('watch mode', () => {
+    it('does not forget that Heft still has the old version', async () => {
+      await use(
+        { source: 'git-tag', fix: true },
+        project('0.0.1', '1.0.0.0'),
+        async (heft) => {
+          tag(heft.root, 'v1.2.3');
+          chmodSync(path.join(heft.root, SOLUTION), 0o444);
+          await heft.runIncremental();
+          expect(heft.errors).toEqual([expect.stringContaining('package.json was changed to 1.2.3')]);
+          chmodSync(path.join(heft.root, SOLUTION), 0o644);
+          // First with one file left to write, and then with none.
+          for (let round = 0; round < 2; round++) {
+            await heft.runIncremental();
+            expect(heft.errors).toEqual([expect.stringContaining('this build still has the old version')]);
+          }
+        },
+        { staleVersion: '0.0.1' }
+      );
+    });
+
     it('checks again only when a version file changed, and repeats an error', async () => {
       await use(undefined, project('1.2.3', '1.2.2.0'), async (heft) => {
         await heft.runIncremental();

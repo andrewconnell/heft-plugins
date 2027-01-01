@@ -92,7 +92,7 @@ It changes files of your project, so commit the result. It does not change `pack
 
 **`fix` follows the source, also when that gives a lower version.** The build passes with a warning that names both versions, because SharePoint does not upgrade a solution to a lower one. In a new project with `source` at its default, `1.0.0.0` becomes `0.0.1.0`. If the solution is already in an app catalog, set the version in `package.json` first.
 
-A file is replaced in one step, so a build that is stopped does not leave half a file. The build needs write access to the file and its folder.
+A file is replaced in one step, so a build that is stopped does not leave half a file. The build needs write access to the file and its folder. A build that is stopped can leave a file such as `package-solution.json.1234-….tmp` next to the original. Delete it, and do not commit it.
 
 ### Which Git tag counts
 

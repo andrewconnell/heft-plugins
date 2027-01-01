@@ -1,6 +1,6 @@
 import { isUtf8 } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
-import { access, chmod, constants, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { access, chmod, chown, constants, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { parseTree, printParseErrorCode, type Node, type ParseError } from 'jsonc-parser';
 
 const MARK: string = '\uFEFF';
@@ -53,11 +53,14 @@ async function writeWhole(path: string, text: string): Promise<void> {
   const target = await realpath(path);
   // A rename does not look at the access to the file that it replaces.
   await access(target, constants.W_OK);
-  const { mode } = await stat(target);
+  const { mode, uid, gid } = await stat(target);
   // In the same folder, because a rename cannot cross file systems.
   const temporary = `${target}.${process.pid}-${randomUUID()}.tmp`;
   try {
     await writeFile(temporary, text, { flag: 'wx', flush: true });
+    // A build as root, such as in a container, must not take the file from
+    // its owner. Other users may not do this, and then it stays theirs.
+    await chown(temporary, uid, gid).catch(() => undefined);
     await chmod(temporary, mode & 0o7777);
     await rename(temporary, target);
   } catch (error) {

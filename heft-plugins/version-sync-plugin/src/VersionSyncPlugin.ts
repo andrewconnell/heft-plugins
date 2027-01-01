@@ -94,6 +94,19 @@ export default class VersionSyncPlugin implements IHeftTaskPlugin<IVersionSyncPl
       }
     };
 
+    // Stays true until Heft has the new version, also in the next run of
+    // watch mode, which can find the files right.
+    let heftIsBehind = false;
+    const updateHeft = (version: string): void => {
+      if (!heftIsBehind) return;
+      try {
+        reloadPackageJson(heftConfiguration, version);
+      } catch (error) {
+        throw new Error(`Changed ${PACKAGE}, and this build still has the old version: ${(error as Error).message}. Run the build again.`);
+      }
+      heftIsBehind = false;
+    };
+
     const applyFix = async (inputs: IInputs, differences: IDifference[]): Promise<void> => {
       let written: IDifference | undefined;
       for (const difference of differences) {
@@ -105,15 +118,12 @@ export default class VersionSyncPlugin implements IHeftTaskPlugin<IVersionSyncPl
           throw new Error(`${written.file} was changed to ${written.wanted}, and ${difference.file} was not. ${(error as Error).message}`);
         }
         written = difference;
-        if (difference.file === SOLUTION) inputs.solution = changed;
-        else inputs.package = changed;
-      }
-      const inPackage = differences.find(({ file }) => file === PACKAGE);
-      if (!inPackage) return;
-      try {
-        reloadPackageJson(heftConfiguration, inPackage.wanted);
-      } catch (error) {
-        throw new Error(`Changed ${PACKAGE}, and this build still has the old version: ${(error as Error).message}. Run the build again.`);
+        if (difference.file === SOLUTION) {
+          inputs.solution = changed;
+        } else {
+          inputs.package = changed;
+          heftIsBehind = true;
+        }
       }
     };
 
@@ -169,11 +179,10 @@ export default class VersionSyncPlugin implements IHeftTaskPlugin<IVersionSyncPl
           text: packageText,
           found: packageVersion,
           wanted: rightText,
-          lowers: isLower(right, inPackage)
+          lowers: isLower(right, packageVersion.value)
         });
       }
-      const core = solutionCore(solutionVersion.value);
-      if (core !== right.core) {
+      if (solutionCore(solutionVersion.value) !== right.core) {
         differences.push({
           file: SOLUTION,
           name: 'solution.version',
@@ -181,11 +190,12 @@ export default class VersionSyncPlugin implements IHeftTaskPlugin<IVersionSyncPl
           found: solutionVersion,
           wanted: wantedSolution,
           // Without a suffix on either side, which the file cannot have.
-          lowers: core !== undefined && isLower(parseVersion(right.core)!, parseVersion(core))
+          lowers: isLower(parseVersion(right.core)!, solutionVersion.value)
         });
       }
 
       if (differences.length === 0) {
+        updateHeft(packageVersion.value);
         const tag = source === 'git-tag' ? `, and ${from}` : '';
         logger.terminal.writeLine(`The versions match: ${packageVersion.value} in ${PACKAGE}, ${solutionVersion.value} in ${SOLUTION}${tag}`);
         return { errors: [], warnings };
@@ -193,6 +203,7 @@ export default class VersionSyncPlugin implements IHeftTaskPlugin<IVersionSyncPl
 
       if (fix) {
         await applyFix(inputs, differences);
+        updateHeft(differences.find(({ file }) => file === PACKAGE)?.wanted ?? packageVersion.value);
         return { errors: [], warnings };
       }
 
