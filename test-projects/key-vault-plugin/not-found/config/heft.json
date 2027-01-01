@@ -1,0 +1,27 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+  "phasesByName": {
+    "check-env": {
+      "tasksByName": {
+        "key-vault": {
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-key-vault-plugin",
+            "options": {
+              "vaultUrl": "https://contoso.vault.azure.net",
+              "secrets": {
+                "CONTOSO_UPLOAD_TOKEN": "upload-token",
+                "CONTOSO_OTHER": "no-such-secret"
+              }
+            }
+          }
+        }
+      }
+    },
+    "build": {
+      "phaseDependencies": [
+        "check-env"
+      ]
+    }
+  }
+}

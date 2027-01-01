@@ -82,6 +82,11 @@
       "packageName": "@andrewconnell/heft-env-validator-plugin",
       "projectFolder": "heft-plugins/env-validator-plugin",
       "reviewCategory": "plugins"
+    },
+    {
+      "packageName": "@andrewconnell/heft-key-vault-plugin",
+      "projectFolder": "heft-plugins/key-vault-plugin",
+      "reviewCategory": "plugins"
     }
   ]
 }
