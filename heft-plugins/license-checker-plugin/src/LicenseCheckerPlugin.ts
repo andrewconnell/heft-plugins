@@ -81,7 +81,7 @@ export default class LicenseCheckerPlugin implements IHeftTaskPlugin<ILicenseChe
     /** Writes the report, and returns the errors that fail the build. */
     const check = async (): Promise<string[]> => {
       const { terminal } = logger;
-      const { packages, missing } = findPackages(root);
+      const { packages, missing, missingPeers } = findPackages(root);
       const exceptions = new Exceptions(accepted);
       const judge = ({ name, version, license }: IPackage): Result => {
         if (license && isAllowed(license.license, allowed!)) return 'allowed';
@@ -102,6 +102,9 @@ export default class LicenseCheckerPlugin implements IHeftTaskPlugin<ILicenseChe
       const count = packages.length === 1 ? '1 production package' : `${packages.length} production packages`;
       terminal.writeLine(`Found ${count}${packages.length > 0 ? `: ${summarize(packages)}` : ''}`);
       terminal.writeLine(`Wrote ${reportFile}`);
+      if (missingPeers.length > 0) {
+        terminal.writeLine(`These peer dependencies are not installed, so they are not in the report: ${missingPeers.map(describe).join(', ')}`);
+      }
 
       const absent = missing
         .filter(({ name }) => !allowed || !exceptions.has(name))

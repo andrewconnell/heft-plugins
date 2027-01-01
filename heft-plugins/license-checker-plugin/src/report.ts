@@ -22,8 +22,13 @@ export interface IReport {
 
 function isReport(text: string): boolean {
   try {
-    const json = JSON.parse(text) as { packages?: unknown; missing?: unknown } | null;
-    return Array.isArray(json?.packages) && Array.isArray(json.missing);
+    const json = JSON.parse(text) as { version?: unknown; packages?: unknown; missing?: unknown } | null;
+    return (
+      typeof json?.version === 'number' &&
+      Array.isArray(json.packages) &&
+      json.packages.every((item: unknown) => typeof item === 'object' && item !== null) &&
+      Array.isArray(json.missing)
+    );
   } catch {
     return false;
   }

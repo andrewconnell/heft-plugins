@@ -61,6 +61,8 @@ describe('readLicense', () => {
     [{ license: ['MIT', 'BSD'] }, '(MIT OR BSD)'],
     [{ licenses: 'ISC' }, 'ISC'],
     [{ license: 'MIT', licenses: [{ type: 'ISC' }] }, 'MIT'],
+    [{ licenses: [{ type: 'MIT' }, { other: 1 }, null] }, '(MIT OR {"other":1} OR null)'],
+    [{ licenses: [{ other: 1 }, {}] }, undefined],
     [{ license: '', licenses: [{ type: 'ISC' }] }, 'ISC'],
     [{}, undefined],
     [{ license: '' }, undefined],

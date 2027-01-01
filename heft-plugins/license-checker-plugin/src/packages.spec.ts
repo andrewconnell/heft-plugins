@@ -118,6 +118,69 @@ describe('findPackages', () => {
     expect(names(found)).toEqual(['@x/b@1.0.0', 'a@1.0.0']);
   });
 
+  it.each(['bundleDependencies', 'bundledDependencies'])('finds a package that is named only in %s', async (field) => {
+    const found = await find(
+      { dependencies: { a: '1' } },
+      {
+        'node_modules/a': pkg('a', '1.0.0', { [field]: ['inside', 'not-there', 5] }),
+        'node_modules/a/node_modules/inside': pkg('inside', '1.0.0', { license: 'GPL-3.0-only' })
+      }
+    );
+    expect(names(found)).toEqual(['a@1.0.0', 'inside@1.0.0']);
+    expect(found.packages[1]!.neededBy).toEqual(['a']);
+    expect(found.missing).toEqual([]);
+  });
+
+  it('accepts bundleDependencies: true, which means all dependencies', async () => {
+    const found = await find(
+      { dependencies: { a: '1' } },
+      {
+        'node_modules/a': pkg('a', '1.0.0', { bundleDependencies: true, dependencies: { b: '1' } }),
+        'node_modules/a/node_modules/b': pkg('b', '1.0.0')
+      }
+    );
+    expect(names(found)).toEqual(['a@1.0.0', 'b@1.0.0']);
+  });
+
+  it('finds a package that is inside an installed one and named nowhere', async () => {
+    const found = await find(
+      { dependencies: { a: '1' } },
+      {
+        'node_modules/a': pkg('a', '1.0.0'),
+        'node_modules/a/node_modules/ghost': pkg('ghost', '1.0.0', { dependencies: { c: '1' } }),
+        'node_modules/a/node_modules/@x/ghost': pkg('@x/ghost', '1.0.0'),
+        // parts of a library, and not packages
+        'node_modules/a/node_modules/part': { type: 'module' },
+        'node_modules/a/node_modules/.cache': pkg('cache', '1.0.0'),
+        'node_modules/c': pkg('c', '1.0.0')
+      }
+    );
+    expect(names(found)).toEqual(['@x/ghost@1.0.0', 'a@1.0.0', 'c@1.0.0', 'ghost@1.0.0']);
+  });
+
+  it('leaves out the development packages of a linked folder', async () => {
+    const found = await find(
+      { dependencies: { shared: 'file:shared' } },
+      { shared: pkg('shared', '1.0.0', { devDependencies: { dev: '1' } }), 'shared/node_modules/dev': pkg('dev', '1.0.0') },
+      { 'node_modules/shared': 'shared' }
+    );
+    expect(names(found)).toEqual(['shared@1.0.0']);
+  });
+
+  it('lists a peer that is needed and not installed, and no optional one', async () => {
+    const found = await find(
+      { dependencies: { a: '1' } },
+      {
+        'node_modules/a': pkg('a', '1.0.0', {
+          peerDependencies: { react: '*', encoding: '*' },
+          peerDependenciesMeta: { encoding: { optional: true } }
+        })
+      }
+    );
+    expect(found.missing).toEqual([]);
+    expect(found.missingPeers).toEqual([{ name: 'react', neededBy: ['a'] }]);
+  });
+
   it('names a package.json that it cannot read, without the full path', async () => {
     await withFakeHeft(
       new LicenseCheckerPlugin(),

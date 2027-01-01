@@ -73,10 +73,13 @@ function toText(value: unknown): string | undefined {
 /** The license in a package.json, or undefined when it names none. */
 export function readLicense(json: Record<string, unknown>): IPackageLicense | undefined {
   for (const field of [json.license, json.licenses]) {
-    const texts = [field].flat().flatMap((item: unknown) => toText(item) ?? []);
+    const items: unknown[] = [field].flat();
+    if (items.every((item) => toText(item) === undefined)) continue;
+    // An entry without a name stays visible, as the JSON that it is.
+    const texts = items.map((item) => toText(item) ?? JSON.stringify(item));
     if (texts.length === 1) return { text: texts[0]!, license: parseLicense(texts[0]!) };
     // npm documents such a list as a choice: https://docs.npmjs.com/cli/configuring-npm/package-json#license
-    if (texts.length > 1) return { text: `(${texts.join(' OR ')})`, license: { any: texts.map(parseLicense) } };
+    return { text: `(${texts.join(' OR ')})`, license: { any: texts.map(parseLicense) } };
   }
   return undefined;
 }

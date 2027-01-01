@@ -13,6 +13,7 @@ Notes for work on `@andrewconnell/heft-license-checker-plugin`. The rules for ev
 ## Decisions
 
 - **The packages are those of `npm install --omit=dev`,** with optional peers that are installed. On new SPFx 1.22 and 1.24 projects the report has exactly the packages of `npm ls --omit=dev --all`. Compare again when you change `packages.ts`
+- **Packages in an installed package's own `node_modules` count, named or not.** npm puts only what that package needs there. A linked folder also has its development packages there, so it is not searched
 - **It reads `node_modules`, and no lockfile.** Each package manager has its own lockfile format, and not all of them have licenses
 - **Licenses are compared as text.** There is no list of SPDX licenses or of related ones, which would get old. A license that is refused by mistake costs one entry. One that is accepted by mistake is not seen
 - **Nothing is read from license files.** A guess from text can be wrong

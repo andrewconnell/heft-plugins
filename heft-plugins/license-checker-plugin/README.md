@@ -59,7 +59,7 @@ Options go in `options`, next to `pluginPackage`.
 | --- | --- | --- | --- |
 | `allowed` | `string[]` | none | Licenses that production packages can have, one per entry. A package with another license, or with none, fails the build. Without this option, the plugin only writes the report. An empty list fails the build |
 | `exceptions` | `string[]` | `[]` | Packages to accept whatever their license is, as `name` or `name@version`. Used only with `allowed` |
-| `reportFile` | `string` | `"temp/licenses.json"` | JSON file to write the report to, relative to the project folder. Missing folders are created. A file with other content is not replaced, and fails the build |
+| `reportFile` | `string` | `"temp/licenses.json"` | JSON file to write the report to, relative to the project folder. It can be outside the project, as `../licenses.json` or a full path. Missing folders are created. A file with other content is not replaced, and fails the build |
 
 An option with the wrong name or type fails the build.
 
@@ -69,14 +69,16 @@ The same ones that `npm install --omit=dev` installs: the `dependencies`, `optio
 
 - **`devDependencies` do not count,** unless a production package needs them too. If your code imports a package from `devDependencies`, it is in your bundle and not in the report. Move it to `dependencies`
 - **The report is not a list of what is in the bundle.** It has packages that SharePoint supplies, such as `@microsoft/sp-core-library`, and packages that webpack leaves out
-- **An optional or peer dependency that is not installed is left out.** Some are for one operating system only, so the report can differ between computers
+- **A package inside another one counts too.** Some packages bring others in their own `node_modules` folder, named in `bundleDependencies` or nowhere. One that is named nowhere counts when its `package.json` has a name and a version
+- **An optional dependency that is not installed is left out.** Some are for one operating system only, so the report can differ between computers
+- **A peer dependency that is not installed is left out too.** If the package that asks for it does not call it optional, the output names it. The build passes
 - **Any other dependency that is not installed** is in `missing` in the report. With `allowed` it fails the build, because its license is not known
-- **Code that a package copied into its own files** counts as part of that package
+- **Code that a package copied into its own files,** outside that `node_modules` folder, counts as part of the package. Its license is not seen
 - **Yarn Plug'n'Play is not supported.** The plugin needs a `node_modules` folder
 
 ### How licenses are compared
 
-The plugin reads `license` in the `package.json` of each package, or the old `licenses`. It does not read license files.
+The plugin reads `license` in the `package.json` of each package, or the old `licenses`. When a package has both, only `license` counts, also when they disagree. It does not read license files.
 
 | In the package | When it is allowed |
 | --- | --- |
@@ -84,7 +86,7 @@ The plugin reads `license` in the `package.json` of each package, or the old `li
 | `MIT OR GPL-3.0-only` | `allowed` has one of them |
 | `MIT AND Zlib` | `allowed` has both |
 | `Apache-2.0 WITH LLVM-exception` | `allowed` has exactly `Apache-2.0 WITH LLVM-exception`. `Apache-2.0` is not enough |
-| A list, as old packages have: `[{ "type": "MIT" }, { "type": "Apache-2.0" }]` | The same as `MIT OR Apache-2.0`, which is [how npm explains such a list](https://docs.npmjs.com/cli/configuring-npm/package-json#license) |
+| A list, as old packages have: `[{ "type": "MIT" }, { "type": "Apache-2.0" }]` | The same as `MIT OR Apache-2.0`, which is [how npm explains such a list](https://docs.npmjs.com/cli/configuring-npm/package-json#license). An entry without a name is in the report as it is, such as `(MIT OR {"other":1})` |
 | Another text, such as `https://aka.ms/spfx/license` or `MIT/X11` | `allowed` has exactly that text |
 | `SEE LICENSE IN LICENSE.txt` | Never, because it can be a different license in each package. Use `exceptions` |
 | `UNLICENSED`, which means that the author gives no license | `allowed` has `UNLICENSED`. For your own private packages, `exceptions` is safer |
@@ -170,6 +172,7 @@ Keep the report in Git, so that a pull request shows each package that comes in:
 - **`The license "…" is not in "allowed": …`** The message names the packages, and what needs them. Add the license to `allowed`, add the package to `exceptions`, or remove what needs it. `npm ls <package>` shows every way to it.
 - **`… has no license in its package.json. …`** Read the files in the folder that the message names, such as `LICENSE`. If you accept its license, add the package to `exceptions`.
 - **`… is not installed, so its license is not known. …`** Run `npm install`. If you left the package out on purpose, add its name without a version to `exceptions`.
+- **`These peer dependencies are not installed, …`** The build passes. Install them if your code needs them: `npm ls` has more.
 - **`The "allowed" option is an empty list, …`** Add licenses, or remove the option to only write the report.
 - **`The "allowed" option has "MIT OR ISC". …`** Write each license as an entry of its own.
 - **`The "allowed" option has "SEE LICENSE IN …", …`** Put the packages in `exceptions`.

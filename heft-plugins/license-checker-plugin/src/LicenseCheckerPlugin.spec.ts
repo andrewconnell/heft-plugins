@@ -163,6 +163,43 @@ describe('LicenseCheckerPlugin', () => {
     });
   });
 
+  it.each([
+    '{"packages":["mine"],"missing":[],"secret":1}',
+    '{"version":1,"packages":["mine"],"missing":[]}',
+    '{"packages":[],"missing":[]}',
+    '{"version":"1","packages":[],"missing":[]}'
+  ])('does not replace %s, which only looks like a report', async (text) => {
+    await use({ reportFile: 'mine.json' }, async (heft) => {
+      heft.write('mine.json', text);
+      await expect(heft.run()).rejects.toThrow(/^mine\.json has other content/);
+      expect(read(heft, 'mine.json')).toBe(text);
+    });
+  });
+
+  it('tells about peers that are not installed, and passes', async () => {
+    const files = {
+      'package.json': JSON.stringify({ dependencies: { a: '1' } }),
+      'node_modules/a/package.json': JSON.stringify({ name: 'a', version: '1.0.0', license: 'MIT', peerDependencies: { react: '*' } })
+    };
+    await use({ allowed: ['MIT'] }, async (heft) => {
+      await heft.run();
+      expect(heft.errors).toEqual([]);
+      expect(heft.lines).toContain('These peer dependencies are not installed, so they are not in the report: react (needed by a)');
+    }, files);
+  });
+
+  it('fails for a license of a package inside another one', async () => {
+    const files = {
+      'package.json': JSON.stringify({ dependencies: { a: '1' } }),
+      'node_modules/a/package.json': JSON.stringify({ name: 'a', version: '1.0.0', license: 'MIT', bundleDependencies: ['b'] }),
+      'node_modules/a/node_modules/b/package.json': JSON.stringify({ name: 'b', version: '1.0.0', license: 'GPL-3.0-only' })
+    };
+    await use({ allowed: ['MIT'] }, async (heft) => {
+      await heft.run();
+      expect(heft.errors).toEqual([expect.stringContaining('"GPL-3.0-only" is not in "allowed": b 1.0.0 (needed by a)')]);
+    }, files);
+  });
+
   it('names the option when it cannot write the report', async () => {
     await use({ reportFile: 'temp' }, async (heft) => {
       mkdirSync(path.join(heft.root, 'temp'));
