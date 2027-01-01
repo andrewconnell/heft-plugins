@@ -1,0 +1,5 @@
+#!/bin/sh
+# Nobody is signed in here. It keeps a real azd from running.
+echo "azd" >> "$FAKE_CALLS"
+echo "Not signed in" >&2
+exit 1

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+  "phasesByName": {
+    "build": {
+      "tasksByName": {
+        "api-contract": {
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-api-contract-plugin",
+            "options": {
+              "contracts": [
+                {
+                  "openApiFile": "api/openapi.yaml",
+                  "schema": "Order",
+                  "typeFile": "src/models/IOrder.ts",
+                  "type": "IOrder"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

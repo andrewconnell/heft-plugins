@@ -68,11 +68,15 @@ Use `npm test`, not `heft test` alone. The script turns on Jest's ESM mode, whic
 
 The site has its own commands. See [`docs/site.md`](../docs/site.md).
 
+The site's response headers, its content policy and its markdown answers come from a Cloudflare Worker shared by the project sites, not from this repo. Never try to set a header in `site/`. Before you add a third-party host to the site, have it added to the shared content policy. See [`docs/site.md`](../docs/site.md#how-the-site-is-served).
+
 ## How a plugin works
 
 - `heft-plugin.json` declares the plugin, its entry point and its options schema
 - The entry point exports a class that implements `IHeftTaskPlugin<TOptions>`. Its `apply()` method registers hooks, usually `taskSession.hooks.run`
 - Output goes through `taskSession.logger.terminal`, and the project's folder is `heftConfiguration.buildFolderPath`
+
+Some plugins have the same source files, which `scripts/shared-code.mts` lists. After a change to one, run `node scripts/shared-code.mts <plugin folder>` to copy it to the others. See ADR [0026](../docs/adrs/0026-plugins-share-code-as-checked-copies.md).
 
 To add a plugin, run `node scripts/new-plugin.mts <name> "<description>"`, then `rush update`. It creates a working sample, its test project, and the entries in `rush.json`, `release-please-config.json` and `.release-please-manifest.json`. See [`templates/README.md`](../templates/README.md).
 

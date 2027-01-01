@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft-plugin.schema.json",
+
+  "taskPlugins": [
+    {
+      "pluginName": "app-configuration-plugin",
+      "entryPoint": "./lib/index.js",
+      "optionsSchema": "./lib/schemas/heft-app-configuration-plugin.schema.json"
+    }
+  ]
+}

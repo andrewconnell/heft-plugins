@@ -8,7 +8,7 @@ Notes for work on `@andrewconnell/heft-key-vault-plugin`. The rules for every pl
 - `src/options.ts`: checks the options, and has the list of clouds. A token goes to `vaultUrl`
 - `src/keyVault.ts`: reads the secrets, and turns Key Vault's errors into messages
 
-These three know nothing about Key Vault, so that the App Configuration plugin (#34) can use them too. Keep it that way:
+These three know nothing about Key Vault. The App Configuration plugin has the same files, and the two `*Azure.spec.util.ts` files, as copies that must stay the same: see ADR [0026](../../docs/adrs/0026-plugins-share-code-as-checked-copies.md). After a change, run `node scripts/shared-code.mts key-vault-plugin`:
 
 - `src/signIn.ts`: gets a token from Azure Identity
 - `src/azureRequest.ts`: one GET request, with the waits and the errors
