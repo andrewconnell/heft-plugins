@@ -1,7 +1,10 @@
 // Turns a README into plain data at build time. The browser then needs no
 // Markdown parser, and no HTML from a README ever reaches the page.
 import { Lexer, type Token, type Tokens, walkTokens } from "marked";
+import { plainText } from "./contents.ts";
 import type { Block, Inline } from "./types.ts";
+
+export { plainText };
 
 const ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": "\u00a0" };
 
@@ -14,11 +17,6 @@ function decode(text: string): string {
 }
 
 const isComment = (html: string): boolean => html.replace(/<!--[\s\S]*?-->/g, "").trim() === "";
-
-/** The text of inline content, without its formatting. */
-export function plainText(content: Inline[]): string {
-  return content.map((part) => ("content" in part ? plainText(part.content) : "text" in part ? part.text : " ")).join("");
-}
 
 function resolveLink(href: string, base: string, prefix = ""): string {
   if (href.startsWith("#")) return `#${prefix}${href.slice(1)}`;

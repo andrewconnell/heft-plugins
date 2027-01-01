@@ -59,10 +59,10 @@ test("copies the install command and the agent prompt", async ({ page, context }
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`${PLUGIN}llms.txt`);
 });
 
-test("shows the runbook, and copies it and the agent prompt", async ({ page, context, request }) => {
+test("shows the runbook, and copies it and the agent prompt", async ({ page, context, request, isMobile }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto(PLUGIN);
-  await page.getByRole("navigation", { name: "On this page" }).getByRole("link", { name: "Agent runbook" }).click();
+  await page.getByRole("navigation", { name: isMobile ? "On this page" : "Table of contents" }).getByRole("link", { name: "Agent runbook" }).click();
   const runbook = page.getByRole("region", { name: "Agent runbook" });
   await expect(runbook.getByRole("heading", { name: "Agent runbook" })).toBeInViewport();
   await runbook.getByRole("button", { name: "Copy agent prompt" }).click();
@@ -138,6 +138,93 @@ test("wraps long lines, and numbers each line", async ({ page }) => {
   expect(await number()).toContain("counter(line)");
   await block.getByRole("button", { name: "Toggle line numbers" }).click();
   expect(await number()).toBe("none");
+});
+
+test.describe("contents list", () => {
+  test.skip(({ isMobile }) => isMobile, "a phone has the card");
+
+  const list = (page: Page) => page.getByRole("navigation", { name: "Table of contents" });
+  const current = (page: Page) => list(page).locator('[aria-current="true"]');
+  const progress = async (page: Page) => Number(await page.getByRole("progressbar", { name: "Reading progress" }).getAttribute("aria-valuenow"));
+  const markerShows = (page: Page) => page.locator("[data-toc-rail-active]").evaluate((path) => getComputedStyle(path).opacity === "1" && (path.getAttribute("d") ?? "") !== "");
+
+  test("follows the reader", async ({ page }) => {
+    await page.goto(PLUGIN);
+    await expect(current(page)).toHaveText("Install");
+    expect(await progress(page)).toBe(0);
+    await expect(list(page).getByRole("link", { name: "Check first" })).toBeHidden();
+    await page.evaluate(() => document.getElementById("options")?.scrollIntoView());
+    await expect(current(page)).toHaveText("Options");
+    expect(await markerShows(page)).toBe(true);
+    await expect.poll(() => progress(page)).toBeGreaterThan(0);
+    expect(await progress(page)).toBeLessThan(100);
+    await page.evaluate(() => document.getElementById("runbook:check-first")?.scrollIntoView());
+    await expect(current(page)).toHaveText("Check first");
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    await expect.poll(() => progress(page)).toBe(100);
+    await expect(page.getByText("100%")).toBeVisible();
+  });
+
+  test("starts at the heading in the address, and follows Back", async ({ page }) => {
+    await page.goto(`${PLUGIN}#page:runbook`);
+    await expect(current(page)).toHaveText("Agent runbook");
+    await expect(list(page).getByRole("link", { name: "Check first" })).toBeVisible();
+    await list(page).getByRole("link", { name: "Options" }).click();
+    await expect(page).toHaveURL(/#options$/);
+    await expect(current(page)).toHaveText("Options");
+    await page.goBack();
+    await expect(current(page)).toHaveText("Agent runbook");
+  });
+
+  test("keeps the mark on the last entry after a click", async ({ page }) => {
+    await page.goto(`${PLUGIN}#page:runbook`);
+    await list(page).getByRole("link").last().click();
+    const name = (await list(page).getByRole("link").last().textContent()) ?? "";
+    await page.waitForTimeout(1200);
+    await expect(current(page)).toHaveText(name);
+  });
+
+  test("keeps the keyboard where the click went", async ({ page }) => {
+    await page.goto(PLUGIN);
+    await list(page).getByRole("link", { name: "Options" }).click();
+    await page.keyboard.press("Tab");
+    const after = await page.evaluate(() => {
+      const heading = document.getElementById("options");
+      return Boolean(heading && document.activeElement && heading.compareDocumentPosition(document.activeElement) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    expect(after).toBe(true);
+  });
+
+  test("glides for people who like motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto(PLUGIN);
+    await list(page).getByRole("link", { name: "Agent runbook" }).click();
+    await expect(current(page)).toHaveText("Agent runbook");
+    await expect(page.getByRole("heading", { name: "Agent runbook" })).toBeInViewport();
+    // the marker lies beside its entry once everything is still
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const path = document.querySelector<SVGPathElement>("[data-toc-rail-active]");
+          const link = document.querySelector('nav [aria-current="true"]')?.getBoundingClientRect();
+          if (!path || !link) return Number.NaN;
+          const start = path.getPointAtLength(-Number.parseFloat(getComputedStyle(path).strokeDashoffset)).y + (path.ownerSVGElement?.getBoundingClientRect().top ?? 0);
+          return Math.round(Math.abs(start - link.top));
+        }),
+      )
+      .toBeLessThanOrEqual(1);
+  });
+
+  test("shows every link without JavaScript", async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto(PLUGIN);
+    const links = list(page).getByRole("link");
+    expect(await links.count()).toBeGreaterThan(8);
+    for (const link of await links.all()) await expect(link).toBeVisible();
+    await expect(page.getByRole("progressbar")).toBeHidden();
+    await context.close();
+  });
 });
 
 test("the runbook is where the agent prompt says", async ({ request }) => {

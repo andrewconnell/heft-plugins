@@ -137,6 +137,20 @@
   .dark .code-block :is(.gi) { color: #6FCF97; }
 }
 
+/* The contents list opens only the current section's group. Without
+   JavaScript nothing folds, so every link shows. `visibility` takes the
+   folded links out of the tab order once they are gone. */
+@layer components {
+  .js [data-toc-group] {
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition: grid-template-rows 300ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 300ms;
+  }
+  .js [data-toc-group] > * { min-height: 0; overflow: hidden; }
+  .js [data-toc-group][data-open] { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
+}
+
 /* Anything that scrolls by itself. Shows only where the system keeps
    scrollbars visible. */
 @layer components {
