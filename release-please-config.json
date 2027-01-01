@@ -54,6 +54,9 @@
     "heft-plugins/key-vault-plugin": {
       "component": "heft-key-vault-plugin"
     },
+    "heft-plugins/dev-server-plugin": {
+      "component": "heft-dev-server-plugin"
+    },
     "heft-plugins/source-map-upload-plugin": {
       "component": "heft-source-map-upload-plugin"
     }

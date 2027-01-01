@@ -89,6 +89,11 @@
       "reviewCategory": "plugins"
     },
     {
+      "packageName": "@andrewconnell/heft-dev-server-plugin",
+      "projectFolder": "heft-plugins/dev-server-plugin",
+      "reviewCategory": "plugins"
+    },
+    {
       "packageName": "@andrewconnell/heft-source-map-upload-plugin",
       "projectFolder": "heft-plugins/source-map-upload-plugin",
       "reviewCategory": "plugins"
