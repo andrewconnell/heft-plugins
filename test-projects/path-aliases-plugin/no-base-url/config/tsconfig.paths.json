@@ -1,0 +1,36 @@
+{
+  "extends": "../node_modules/@microsoft/spfx-web-build-rig/profiles/default/tsconfig-base.json",
+  "compilerOptions": {
+    "target": "es2021",
+    "lib": [
+      "es2021",
+      "dom"
+    ],
+    "paths": {
+      "@Store/*": [
+        "../src/generated/*",
+        "../src/store/*"
+      ],
+      "@settings": [
+        "../src/settings"
+      ],
+      "@*": [
+        "../src/*",
+        "../temp/sass-ts/*"
+      ],
+      "@Components/*": [
+        "../src/components/*",
+        "../temp/sass-ts/components/*"
+      ],
+      "@Models/*": [
+        "../src/models/*"
+      ],
+      "@Helpers/*": [
+        "../src/helpers/*"
+      ],
+      "@Images/*": [
+        "../src/images/*"
+      ]
+    }
+  }
+}

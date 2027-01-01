@@ -92,6 +92,11 @@
       "packageName": "@andrewconnell/heft-dev-server-plugin",
       "projectFolder": "heft-plugins/dev-server-plugin",
       "reviewCategory": "plugins"
+    },
+    {
+      "packageName": "@andrewconnell/heft-path-aliases-plugin",
+      "projectFolder": "heft-plugins/path-aliases-plugin",
+      "reviewCategory": "plugins"
     }
   ]
 }
