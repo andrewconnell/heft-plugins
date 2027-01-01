@@ -6,6 +6,7 @@ import type { IWebpackPluginAccessor } from '@rushstack/heft-webpack5-plugin';
 import type { Compilation, Compiler, WebpackPluginInstance } from 'webpack';
 import { addMaps, type IPackageWithMaps } from './addMaps.js';
 import { commentOf, hasOwnMap, putsMapsInBundles, readFolderUrl, setComment, urlOf } from './comment.js';
+import { createIsFromLibrary, findMapObjects } from './mapObjects.js';
 
 export const PLUGIN_NAME: string = 'source-maps-plugin';
 
@@ -55,6 +56,8 @@ interface IResult {
   maps: number;
   /** For each bundle with a .map file, where it says that the map is. */
   comments: (string | undefined)[];
+  /** The bundles with a map of a library in their code. */
+  libraries: string[];
   devtool: unknown;
 }
 
@@ -101,14 +104,31 @@ class SourceMapsWebpackPlugin implements WebpackPluginInstance {
       compilation.hooks.afterProcessAssets.tap(PLUGIN_NAME, () => {
         const built = builtFiles(compilation);
         const bundles = compilation.getAssets().filter(({ name }) => built.has(name));
-        result = { maps: 0, comments: [], devtool };
+        result = { maps: 0, comments: [], libraries: [], devtool };
         const inline: string[] = [];
+        const asObject: string[] = [];
+        const isFromLibrary = createIsFromLibrary([compilation]);
         for (const { name, source, info } of bundles) {
           const text = source.source().toString();
           if (hasOwnMap(name, text, devtool)) inline.push(name);
+          const objects = findMapObjects(text);
+          if (objects.some((map) => !isFromLibrary(map))) asObject.push(name);
+          else if (objects.length > 0) result.libraries.push(name);
           if (!mapOf(info)) continue;
           result.maps += 1;
           result.comments.push(commentOf(name, text));
+        }
+        if (asObject.length > 0) {
+          refused = true;
+          compilation.errors.push(
+            new WebpackError(
+              `These bundles contain the source map of a module, which everyone who can load them could read: ${asObject.join(', ')}. ` +
+                'They were not written. The map has the source code of the module. css-loader writes such maps when webpack creates ' +
+                'source maps: set "sourceMap": false in its options, where config/spfx-customize-webpack.js or the webpack patch ' +
+                'adds it. Then build again with --clean, and do not package or deploy before the build passes: the release folder ' +
+                'can have bundles of an earlier build.'
+            )
+          );
         }
         if (inline.length === 0) return;
         refused = true;
@@ -216,7 +236,16 @@ export default class SourceMapsPlugin implements IHeftTaskPlugin<ISourceMapsPlug
       };
       const createOnDone = (): ((result: IResult) => void) => {
         let last = '';
+        let lastLibraries = '';
         return (result) => {
+          const libraries = result.libraries.join(', ');
+          if (libraries && libraries !== lastLibraries) {
+            logger.terminal.writeWarningLine(
+              `These bundles contain a source map of a library, which everyone who can load them can read: ${libraries}. It has no code ` +
+                'of this project. If css-loader adds it, "sourceMap": false in its options leaves it out.'
+            );
+          }
+          lastLibraries = libraries;
           const line = report(result);
           // In watch mode, say it once.
           if (line === last) return;

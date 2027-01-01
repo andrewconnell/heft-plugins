@@ -83,6 +83,45 @@
       }
     },
     {
+      "name": "it fails when css-loader writes the map of the project's style sheet into the bundle, and leaves nothing to deploy",
+      "files": "css-loader",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "These bundles contain the source map of a module, which everyone who can load them could read: hello-world-web-part_\\w+\\.js\\. They were not written\\.",
+          "css-loader writes such maps when webpack creates source maps: set \\\\?\"sourceMap\\\\?\": false in its options"
+        ],
+        "noFiles": [
+          "release/assets",
+          "release/manifests"
+        ]
+      }
+    },
+    {
+      "name": "it passes when css-loader has sourceMap set to false",
+      "files": "css-loader-without-maps",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:source-maps\\] Created source maps in dist: 1\\. The bundles do not point to them\\.",
+          "check: 4 positions in dist lead to the right line"
+        ],
+        "noOutput": [
+          "source map of a"
+        ]
+      }
+    },
+    {
       "name": "includeInPackage adds the maps, and the package stays valid",
       "files": "in-package",
       "command": [

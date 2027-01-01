@@ -1,4 +1,4 @@
-import { findMapObjects } from './comment.js';
+import { findMapObjects } from './mapObjects.js';
 
 const MAP = { version: 3, sources: ['webpack://./src/a.css'], names: [], mappings: 'AAAA;AACA', sourcesContent: ['a { b: "c" }\n\\ it\'s `${x}`'], sourceRoot: '' };
 const JSON_MAP = JSON.stringify(MAP);
@@ -31,6 +31,20 @@ describe('findMapObjects', () => {
   ]) {
     it(`does not take ${text} for a map`, () => expect(findMapObjects(text)).toEqual([]));
   }
+
+  it('finds each map once in a string that has several', () => {
+    const two = `${JSON_MAP},${JSON_MAP}`;
+    for (const text of [`f(${quote(two)})`, `f(${JSON.stringify(two)})`, `f(${JSON.stringify(`[${two}]`)})`]) {
+      expect(findMapObjects(text)).toHaveLength(2);
+    }
+  });
+
+  it('is quick for a long string that has many objects', () => {
+    const many = JSON.stringify(JSON.stringify(Array.from({ length: 20_000 }, () => ({ names: ['a'] }))));
+    const start = performance.now();
+    expect(findMapObjects(`f(${many});g(${many.slice(0, -1)}\n${JSON.stringify(JSON_MAP)})`)).toHaveLength(1);
+    expect(performance.now() - start).toBeLessThan(5_000);
+  });
 
   it('is quick for a large file', () => {
     const text = `${'x={version:"1",names:[a]};f("{names:");'.repeat(50_000)}${JSON_MAP}`;
