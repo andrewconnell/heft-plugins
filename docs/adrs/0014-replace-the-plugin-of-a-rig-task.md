@@ -1,7 +1,7 @@
 ---
 number: "0014"
 title: Replace the plugin of a rig task, and keep the task
-status: Proposed
+status: Accepted
 ---
 
 # Replace the plugin of a rig task, and keep the task

@@ -1,7 +1,7 @@
 ---
 number: "0011"
 title: Source maps go into the package after SPFx packs it
-status: Proposed
+status: Accepted
 ---
 
 # Source maps go into the package after SPFx packs it

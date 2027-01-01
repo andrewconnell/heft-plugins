@@ -1,7 +1,7 @@
 ---
 number: "0007"
 title: The site is generated from the package files
-status: Proposed
+status: Accepted
 ---
 
 # The site is generated from the package files

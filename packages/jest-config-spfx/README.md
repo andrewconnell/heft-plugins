@@ -55,6 +55,29 @@ If the file exists, change only `extends`. The other settings in it stay, and wi
 
 Then run `npx heft test --clean`. The output has a line that starts with `[test:jest] PASS` for each test file.
 
+### Coming from `@voitanos/jest-preset-spfx`
+
+This package replaces the three older presets in projects that build with Heft. A project that still builds with gulp stays on its preset until it moves to Heft.
+
+| Old preset | `extends` in `config/jest.config.json` |
+| --- | --- |
+| `@voitanos/jest-preset-spfx` | `@andrewconnell/jest-config-spfx` |
+| `@voitanos/jest-preset-spfx-react15`, `@voitanos/jest-preset-spfx-react16` | `@andrewconnell/jest-config-spfx/lib/react.json` |
+
+1. Uninstall the preset and the Jest that you installed for it. For the React 16 preset:
+
+   ```bash
+   npm uninstall @voitanos/jest-preset-spfx-react16 jest
+   ```
+
+1. Install this package, and Testing Library if you use React. See [Install](#install).
+1. In `config/jest.config.json`, remove `preset` and `rootDir`, and add `extends` with the value from the table.
+1. In `package.json`, set the `test` script to `heft test --clean`, and remove `test:watch`. The preset made both call its own Jest.
+1. Rename `*.spec.ts` and `*.spec.tsx` files to `*.test.ts` and `*.test.tsx`. SPFx's config runs only `*.test` files, so the others are skipped without a message.
+1. Remove `import 'jest'` from the tests. The presets' examples have it, and `jest` is no longer installed.
+1. Rewrite tests that use Enzyme with Testing Library, and delete their snapshots. Enzyme is not included. See [Test a component](#test-a-component).
+1. If your CI reads the reports, change the paths. They move from `temp/test` to `jest-output`, where the test results are in `JUnit.xml`, and coverage is in Cobertura format instead of lcov.
+
 ## Options
 
 The package has no options of its own. Every [Jest option](https://jestjs.io/docs/configuration) works in `config/jest.config.json`. Jest warns about a name that it does not know, and stops when a value is wrong.

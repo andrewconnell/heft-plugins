@@ -1,7 +1,7 @@
 ---
 number: "0012"
 title: Errors after a webpack build go on the compilation
-status: Proposed
+status: Accepted
 ---
 
 # Errors after a webpack build go on the compilation
