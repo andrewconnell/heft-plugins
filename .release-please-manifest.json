@@ -10,7 +10,7 @@
   "heft-plugins/bundle-analyzer-plugin": "0.1.0",
   "heft-plugins/webpack-plugins-plugin": "0.1.0",
   "heft-plugins/bundle-size-plugin": "0.1.0",
-  "heft-plugins/source-maps-plugin": "0.1.0",
+  "heft-plugins/source-maps-plugin": "0.1.1",
   "heft-plugins/eslint-plugin": "0.1.0",
   "heft-plugins/env-validator-plugin": "0.1.0",
   "heft-plugins/key-vault-plugin": "0.0.0",

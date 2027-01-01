@@ -2,7 +2,7 @@
   "name": "@andrewconnell/heft-source-maps-plugin",
   "description": "Creates source maps for production builds of SharePoint Framework projects, and can add them to the package.",
   "category": "source-maps",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/andrewconnell/heft-plugins.git",
