@@ -82,6 +82,11 @@
       "packageName": "@andrewconnell/heft-env-validator-plugin",
       "projectFolder": "heft-plugins/env-validator-plugin",
       "reviewCategory": "plugins"
+    },
+    {
+      "packageName": "@andrewconnell/heft-path-aliases-plugin",
+      "projectFolder": "heft-plugins/path-aliases-plugin",
+      "reviewCategory": "plugins"
     }
   ]
 }

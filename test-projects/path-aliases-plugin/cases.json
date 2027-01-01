@@ -1,0 +1,138 @@
+{
+  "install": {
+    "1.22": [
+      "@andrewconnell/jest-config-spfx@0.1.0"
+    ],
+    "1.24": [
+      "@andrewconnell/jest-config-spfx@0.1.0"
+    ]
+  },
+  "cases": [
+    {
+      "name": "a build and its tests find aliases, styles, images and strings",
+      "command": [
+        "test",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:path-aliases\\] Found 8 aliases in tsconfig\\.json: @Store/\\*, @Models/\\*",
+          "PASS lib-commonjs/webparts/helloWorld/HelloWorldWebPart\\.test\\.js"
+        ],
+        "noOutput": [
+          "Skipped, because"
+        ],
+        "contents": {
+          "dist/hello-world-web-part.js": [
+            "from the store",
+            "from the settings",
+            "aliasCard",
+            "upper: ",
+            "#123456"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a production build with paths of an extended file, without baseUrl, and with the Jest config of SPFx",
+      "files": "no-base-url",
+      "command": [
+        "test",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:path-aliases\\] Found 7 aliases in tsconfig\\.json",
+          "\\[build:path-aliases\\] Skipped, because it does not exist: \\.\\./src/generated/\\* of \"@Store/\\*\"$",
+          "PASS lib-commonjs/webparts/helloWorld/HelloWorldWebPart\\.test\\.js"
+        ]
+      }
+    },
+    {
+      "name": "the webpack files of the project have the last word",
+      "files": "project-webpack",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:path-aliases\\] Found 8 aliases"
+        ],
+        "contents": {
+          "dist/hello-world-web-part.js": [
+            "from the other store",
+            "from the patched settings",
+            "aliasCard"
+          ]
+        },
+        "noContents": {
+          "dist/hello-world-web-part.js": [
+            "from the store",
+            "from the settings"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a tsconfig.json without paths changes nothing",
+      "files": "no-paths",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:path-aliases\\] Nothing to do: tsconfig\\.json has no \"paths\"\\.$"
+        ]
+      }
+    },
+    {
+      "name": "an alias to a folder that does not exist fails the build and is named",
+      "files": "missing-folder",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\\[build:path-aliases\\] .*points to a folder or file that does not exist: \"@Gone/\\*\" \\(\\./gone/\\*\\)\\. Correct the path, which starts at src"
+        ]
+      }
+    },
+    {
+      "name": "a tsconfig that does not exist fails the build and names the option",
+      "files": "missing-file",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\"tsconfig\" option of heft-path-aliases-plugin is \"config/gone\\.json\", and that file does not exist"
+        ]
+      }
+    },
+    {
+      "name": "a misspelled option fails the build and names it",
+      "files": "misspelled",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "tsConfig"
+        ]
+      }
+    }
+  ]
+}
