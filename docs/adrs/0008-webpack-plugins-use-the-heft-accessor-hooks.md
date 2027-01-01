@@ -1,7 +1,7 @@
 ---
 number: "0008"
 title: Webpack plugins use the accessor hooks of Microsoft's webpack task
-status: Proposed
+status: Accepted
 ---
 
 # Webpack plugins use the accessor hooks of Microsoft's webpack task

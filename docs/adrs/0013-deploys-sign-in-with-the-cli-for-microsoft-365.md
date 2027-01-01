@@ -1,7 +1,7 @@
 ---
 number: "0013"
 title: App catalog deploys sign in with the CLI for Microsoft 365
-status: Proposed
+status: Accepted
 ---
 
 # App catalog deploys sign in with the CLI for Microsoft 365
