@@ -9,6 +9,7 @@ import { runInThisContext } from 'node:vm';
 // switch for tests, which a user could turn on by accident. Instead, `fetch`
 // takes requests for the vault to a server on this computer, `az` can only be
 // the fake one, and every other connection is refused and written down.
+// A plugin for another service gives its address as `vault`, and every `answer`.
 
 export const VAULT: string = 'https://contoso.vault.azure.net';
 export const TOKEN: string = 'fake-header.fake-payload.fake-signature';

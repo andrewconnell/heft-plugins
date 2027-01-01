@@ -62,6 +62,9 @@
     },
     "heft-plugins/license-checker-plugin": {
       "component": "heft-license-checker-plugin"
+    },
+    "heft-plugins/app-configuration-plugin": {
+      "component": "heft-app-configuration-plugin"
     }
   }
 }

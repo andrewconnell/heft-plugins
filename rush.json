@@ -102,6 +102,11 @@
       "packageName": "@andrewconnell/heft-license-checker-plugin",
       "projectFolder": "heft-plugins/license-checker-plugin",
       "reviewCategory": "plugins"
+    },
+    {
+      "packageName": "@andrewconnell/heft-app-configuration-plugin",
+      "projectFolder": "heft-plugins/app-configuration-plugin",
+      "reviewCategory": "plugins"
     }
   ]
 }
