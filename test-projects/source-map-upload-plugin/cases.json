@@ -1,0 +1,536 @@
+{
+  "install": {
+    "1.22": [
+      "@andrewconnell/heft-source-maps-plugin@0.1.0"
+    ],
+    "1.24": [
+      "@andrewconnell/heft-source-maps-plugin@0.1.0"
+    ]
+  },
+  "cases": [
+    {
+      "name": "a production build uploads the map and removes it, and shows no token with debug output of Heft and Azure",
+      "command": [
+        "--debug",
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in",
+        "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential",
+        "AZURE_LOG_LEVEL": "verbose"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:source-map-upload\\] Uploaded to https://contoso\\.blob\\.core\\.windows\\.net/source-maps/spfx-base/1\\.0\\.0/: hello-world-web-part_\\w+\\.js\\.map$",
+          "\\[build:source-map-upload\\] Removed source maps from the output: 1$",
+          "fake: dist has 0 maps, release has 0, and the container got 1$",
+          "fake: the map in the container is for a bundle in release$",
+          "azure:identity:info .*AzureCliCredential"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)|text-of-an-answer|not-a-real-signature"
+        ],
+        "contents": {
+          "temp/fake-calls.txt": [
+            "^az account get-access-token --output json --resource https://storage\\.azure\\.com$",
+            "^HEAD /source-maps\\?restype=container$",
+            "^PUT /source-maps/spfx-base/1\\.0\\.0/hello-world-web-part_\\w+\\.js\\.map$"
+          ]
+        },
+        "noContents": {
+          "temp/fake-calls.txt": [
+            "REFUSED"
+          ]
+        }
+      }
+    },
+    {
+      "name": "the package has the bundles, and no map",
+      "files": "package",
+      "command": [
+        "package-solution",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:source-map-upload\\] Uploaded to",
+          "fake: dist has 0 maps, release has 0, and the container got 1$",
+          "fake: the package has the bundle, and no map$"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)|text-of-an-answer|not-a-real-signature"
+        ]
+      }
+    },
+    {
+      "name": "an upload that Azure refuses fails the build, and the map stays",
+      "command": [
+        "--debug",
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in",
+        "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential",
+        "FAKE_BLOB": "refused"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "Could not upload hello-world-web-part_\\w+\\.js\\.map to https://contoso\\.blob\\.core\\.windows\\.net/source-maps \\(HTTP 403\\)\\. .*Storage Blob Data Contributor",
+          "fake: dist has 1 map, release has 0, and the container got 0$"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)|text-of-an-answer|not-a-real-signature"
+        ],
+        "contents": {
+          "temp/fake-calls.txt": [
+            "^PUT "
+          ]
+        }
+      }
+    },
+    {
+      "name": "a container that everyone may read gets no map",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in",
+        "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential",
+        "FAKE_BLOB": "public"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "Everyone on the internet may read the container",
+          "fake: dist has 1 map, release has 0, and the container got 0$"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)|text-of-an-answer|not-a-real-signature"
+        ],
+        "contents": {
+          "temp/fake-calls.txt": [
+            "^HEAD "
+          ]
+        },
+        "noContents": {
+          "temp/fake-calls.txt": [
+            "PUT"
+          ]
+        }
+      }
+    },
+    {
+      "name": "the build fails when nobody is signed in, and the map stays",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-out",
+        "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "Not signed in to Azure\\. .*az login",
+          "fake: dist has 1 map, release has 0, and the container got 0$"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)|text-of-an-answer|not-a-real-signature"
+        ],
+        "contents": {
+          "temp/fake-calls.txt": [
+            "^az "
+          ]
+        },
+        "noContents": {
+          "temp/fake-calls.txt": [
+            "HEAD",
+            "PUT"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a project with no options names the options, and keeps the map",
+      "files": "defaults",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:source-map-upload\\] Nothing to upload\\. Set the \"accountUrl\" and \"container\" options in config/heft\\.json",
+          "fake: dist has 1 map, release has 0, and the container got 0$"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)|text-of-an-answer|not-a-real-signature"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "a development build uploads nothing",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:source-map-upload\\] Uploaded nothing: only production builds upload source maps"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)|text-of-an-answer|not-a-real-signature"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "the build says that the bundles have the address of the storage",
+      "files": "with-url",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in",
+        "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "The bundles have the address of your storage, and everyone who loads them can read it: https://contoso\\.blob\\.core\\.windows\\.net/source-maps/spfx-base/1\\.0\\.0/\\.",
+          "fake: dist has 0 maps, release has 0, and the container got 1$"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)|text-of-an-answer|not-a-real-signature"
+        ]
+      }
+    },
+    {
+      "name": "it refuses to remove maps that the bundles point to",
+      "files": "own-devtool",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "These files point to a source map next to them.*: dist/hello-world-web-part_\\w+\\.js",
+          "fake: dist has 1 map, release has 0, and the container got 0$"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)|text-of-an-answer|not-a-real-signature"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "it refuses maps that go into the package",
+      "files": "in-package",
+      "command": [
+        "package-solution",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "heft-source-maps-plugin has \"includeInPackage\" on, which publishes the source maps",
+          "fake: dist has 1 map, release has 0, and the container got 0$"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)|text-of-an-answer|not-a-real-signature"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "it also refuses them when the task is in a file that config/heft.json extends",
+      "files": "in-package-extended",
+      "command": [
+        "package-solution",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "heft-source-maps-plugin has \"includeInPackage\" on, which publishes the source maps",
+          "fake: dist has 1 map, release has 0, and the container got 0$"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)|text-of-an-answer|not-a-real-signature"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "it refuses a script that has its map inside, next to one with a map of its own",
+      "files": "inside",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "These files contain their source map, which everyone who can load them could read: dist/[\\w.-]*other[\\w.-]*\\.js\\. Nothing was uploaded",
+          "fake: dist has 1 map, release has 0, and the container got 0$"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)|text-of-an-answer|not-a-real-signature"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "it refuses a style sheet whose map css-loader writes into the web part",
+      "files": "css-loader",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "These files contain the source map of a module in their code, which everyone who can load them could read: dist/hello-world-web-part_\\w+\\.js\\. Nothing was uploaded\\. .*\"sourceMap\": false",
+          "fake: dist has 1 map, release has 0, and the container got 0$"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)|text-of-an-answer|not-a-real-signature"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "it warns for a script of somebody else that has a map inside, and uploads the project's own",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in",
+        "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "These files contain a source map of a library, or one that this plugin cannot place: dist/vendor\\.js\\.",
+          "fake: dist has 0 maps, release has 0, and the container got 1$"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)|text-of-an-answer|not-a-real-signature"
+        ]
+      },
+      "files": "copied"
+    },
+    {
+      "name": "it fails when it does not wait for webpack",
+      "files": "no-dependency",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "this task needs \"taskDependencies\": \\[\"webpack\"\\]"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)|text-of-an-answer|not-a-real-signature"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "an address with a SAS token is refused and not shown",
+      "files": "with-sas",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "The \"accountUrl\" option is not the address of an Azure Blob Storage account",
+          "fake: dist has 1 map, release has 0, and the container got 0$"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)|text-of-an-answer|not-a-real-signature"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "a malformed answer with a token is not shown",
+      "command": [
+        "--debug",
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "malformed",
+        "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\\[build:source-map-upload\\] .*Not signed in to Azure"
+        ],
+        "noOutput": [
+          "fake-head"
+        ],
+        "noContents": {
+          "temp/fake-calls.txt": [
+            "HEAD",
+            "PUT"
+          ]
+        }
+      }
+    },
+    {
+      "name": "with AZURE_LOG_LEVEL, Azure Identity itself logs the start of a token that is not in JSON (README warns about it)",
+      "command": [
+        "--debug",
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "malformed",
+        "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential",
+        "AZURE_LOG_LEVEL": "info"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\\[build:source-map-upload\\] .*Not signed in to Azure",
+          "azure:identity:info .*fake-head"
+        ],
+        "noOutput": [
+          "\\[build:source-map-upload\\].*fake-"
+        ],
+        "noContents": {
+          "temp/fake-calls.txt": [
+            "HEAD",
+            "PUT"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a misspelled option fails the build and names it",
+      "files": "misspelled",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "pathPrefx"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)|text-of-an-answer|not-a-real-signature"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    }
+  ]
+}

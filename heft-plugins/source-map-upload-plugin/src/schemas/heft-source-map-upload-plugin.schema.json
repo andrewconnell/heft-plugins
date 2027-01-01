@@ -1,0 +1,20 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Options for heft-source-map-upload-plugin",
+  "type": "object",
+  "properties": {
+    "accountUrl": {
+      "description": "Address of the Azure Blob Storage account, such as \"https://contoso.blob.core.windows.net\". Without a key or a SAS token. Needs \"container\" too. Without both, the plugin does nothing.",
+      "type": "string"
+    },
+    "container": {
+      "description": "Name of a private container that exists, such as \"source-maps\". Needs \"accountUrl\" too.",
+      "type": "string"
+    },
+    "pathPrefix": {
+      "description": "Folder in the container, such as \"my-solution/1.2.0\". For Application Insights, the path that the bundles have in their address. Without it, the maps go to the top of the container.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

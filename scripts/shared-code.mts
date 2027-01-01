@@ -9,10 +9,10 @@ import { join } from 'node:path';
 
 /** The plugins that share each file, by path in the plugin's folder. */
 export const SHARED_CODE: Record<string, string[]> = {
-  'src/signIn.ts': ['key-vault-plugin', 'app-configuration-plugin'],
+  'src/signIn.ts': ['key-vault-plugin', 'app-configuration-plugin', 'source-map-upload-plugin'],
   'src/azureRequest.ts': ['key-vault-plugin', 'app-configuration-plugin'],
   'src/environment.ts': ['key-vault-plugin', 'app-configuration-plugin'],
-  'src/noRealAzure.spec.util.ts': ['key-vault-plugin', 'app-configuration-plugin'],
+  'src/noRealAzure.spec.util.ts': ['key-vault-plugin', 'app-configuration-plugin', 'source-map-upload-plugin'],
   'src/fakeAzure.spec.util.ts': ['key-vault-plugin', 'app-configuration-plugin'],
 };
 
@@ -23,6 +23,12 @@ export const SHARED_CODE: Record<string, string[]> = {
 export const OWN_VERSIONS: Record<string, Record<string, string>> = {
   'src/signIn.ts': {
     'app-catalog-deploy-plugin': 'signs in to SharePoint with the CLI for Microsoft 365, and not to Azure (ADR 0013)',
+  },
+  'src/azureRequest.ts': {
+    'source-map-upload-plugin': 'sends HEAD and PUT with a file, and reads the error code from a header, where Azure Storage puts it',
+  },
+  'src/fakeAzure.spec.util.ts': {
+    'source-map-upload-plugin': 'is a container that keeps the files it gets, and not a service that answers GET with JSON',
   },
 };
 

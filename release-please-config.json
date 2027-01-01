@@ -65,6 +65,9 @@
     },
     "heft-plugins/app-configuration-plugin": {
       "component": "heft-app-configuration-plugin"
+    },
+    "heft-plugins/source-map-upload-plugin": {
+      "component": "heft-source-map-upload-plugin"
     }
   }
 }
