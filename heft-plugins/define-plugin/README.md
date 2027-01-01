@@ -6,6 +6,8 @@ Gives environment variables to the code of a SharePoint Framework project at bui
 
 Code in a SharePoint Framework (SPFx) project runs in the browser, where the environment variables of your build do not exist. This plugin puts the ones that you choose in the bundle, so that a test build and a production build can use different addresses without a change in the code. It uses the `DefinePlugin` of the webpack that SPFx runs, and collects no data.
 
+For what `DefinePlugin` does and when it helps in an SPFx project, read [Leveraging the Webpack Define Plugin in SPFx Projects](https://www.andrewconnell.com/articles/sharepoint-framework-leverage-webpack-define-plugin-spfx/). The article configures it in `gulpfile.js`. In a project that builds with Heft, use this plugin instead.
+
 > [!CAUTION]
 > Never use this for secrets. The values are plain text in the public bundle, and everyone who can open the page can read them. This includes passwords, API keys, client secrets, connection strings and tokens.
 
