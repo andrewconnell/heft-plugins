@@ -72,7 +72,7 @@ The same ones that `npm install --omit=dev` installs: the `dependencies`, `optio
 - **A package inside another one counts too.** Some packages bring others in their own `node_modules` folder, named in `bundleDependencies` or nowhere. One that is named nowhere counts when its `package.json` has a name and a version
 - **An optional dependency that is not installed is left out.** Some are for one operating system only, so the report can differ between computers
 - **A peer dependency that is not installed is left out too.** If the package that asks for it does not call it optional, the output names it. The build passes
-- **Any other dependency that is not installed** is in `missing` in the report. With `allowed` it fails the build, because its license is not known
+- **Any other dependency that is not installed,** or whose `package.json` cannot be read, is in `missing` in the report. With `allowed` it fails the build, because its license is not known
 - **Code that a package copied into its own files,** outside that `node_modules` folder, counts as part of the package. Its license is not seen
 - **Yarn Plug'n'Play is not supported.** The plugin needs a `node_modules` folder
 
@@ -127,9 +127,9 @@ The plugin does not know that two licenses are related. `GPL-2.0`, `GPL-2.0-only
 | `license` | The text from the package, or `null` when it has none |
 | `neededBy` | The shortest way to the package, from one of your own dependencies. Empty for a dependency of your own |
 | `result` | `allowed`, `exception` or `not-allowed`. Only when the `allowed` option is set |
-| `missing` | The dependencies that are not installed, with `name` and `neededBy` |
+| `missing` | The dependencies that are not installed, or that cannot be read, with `name` and `neededBy` |
 
-The report has no dates and no paths of your computer. It changes only when the packages or the options change, so you can commit it: choose a `reportFile` outside `temp`, which SPFx projects ignore in Git.
+The report has no dates and no paths of your computer. It has the texts of the packages in full, and the output shortens long ones. It changes only when the packages or the options change, so you can commit it: choose a `reportFile` outside `temp`, which SPFx projects ignore in Git.
 
 ## Examples
 
@@ -181,7 +181,7 @@ Keep the report in Git, so that a pull request shows each package that comes in:
 - **`The "exceptions" option does nothing, because "allowed" is not set.`** The build passes. Set `allowed`, or remove `exceptions`.
 - **`… has other content, and is not replaced. …`** `reportFile` names a file that is not a report of this plugin. Choose another file.
 - **`Could not write …`** The build has no access, or a folder has that name.
-- **`Could not read node_modules/…/package.json: …`** The install is not complete. Delete `node_modules`, and install again.
+- **`Could not read node_modules/…/package.json: …`** The build passes without `allowed`, and fails with it. The install is not complete. Delete `node_modules`, and install again.
 
 ## Supported versions
 

@@ -2,6 +2,7 @@ import type { HeftConfiguration, IHeftTaskPlugin, IHeftTaskSession } from '@rush
 import { Exceptions } from './exceptions.js';
 import { isAllowed, parseAllowed } from './licenses.js';
 import { findPackages, type IMissing, type IPackage } from './packages.js';
+import { printable } from './printable.js';
 import { writeReport, type Result } from './report.js';
 
 export const PLUGIN_NAME: string = 'license-checker-plugin';
@@ -21,6 +22,9 @@ const WATCHED: string[] = [
 /** How many packages a message names. The report has all of them. */
 const MOST: number = 5;
 
+/** How much of a license's text a message shows. */
+const MOST_TEXT: number = 100;
+
 /** Every option is described in the JSON schema, which Heft checks. */
 export interface ILicenseCheckerPluginOptions {
   allowed?: string[];
@@ -35,15 +39,15 @@ function groupBy<T>(items: T[], key: (item: T) => string): [string, T[]][] {
 }
 
 const describe = ({ name, version, neededBy }: IMissing & { version?: string }): string =>
-  `${name}${version ? ` ${version}` : ''}${neededBy.length > 0 ? ` (needed by ${neededBy.join(' > ')})` : ''}`;
+  `${printable(name)}${version ? ` ${printable(version)}` : ''}${neededBy.length > 0 ? ` (needed by ${neededBy.map((item) => printable(item)).join(' > ')})` : ''}`;
 
-const toException = ({ name, version }: IPackage): string => JSON.stringify(version ? `${name}@${version}` : name);
+const toException = ({ name, version }: IPackage): string => JSON.stringify(printable(version ? `${name}@${version}` : name, 500));
 
 /** Such as `MIT (164), ISC (1), no license (1)`, with the most used first. */
 const summarize = (packages: IPackage[]): string =>
   groupBy(packages, ({ license }) => license?.text ?? 'no license')
     .sort(([, a], [, b]) => b.length - a.length)
-    .map(([license, items]) => `${license} (${items.length})`)
+    .map(([license, items]) => `${printable(license, MOST_TEXT)} (${items.length})`)
     .join(', ');
 
 /** One message for each license, and one for each package without one. */
@@ -52,7 +56,7 @@ function explain(packages: IPackage[], reportFile: string): string[] {
     .filter(({ license }) => !license)
     .map(
       (item) =>
-        `${describe(item)} has no license in its package.json. Read the files in ${item.folder}, and if you accept its license, add ${toException(item)} to "exceptions".`
+        `${describe(item)} has no license in its package.json. Read the files in ${printable(item.folder, 500)}, and if you accept its license, add ${toException(item)} to "exceptions".`
     );
   const named = groupBy(
     packages.filter(({ license }) => license),
@@ -60,7 +64,7 @@ function explain(packages: IPackage[], reportFile: string): string[] {
   ).map(([license, items]) => {
     const more = items.length > MOST ? ` and ${items.length - MOST} more, which are in ${reportFile}` : '';
     return (
-      `The license "${license}" is not in "allowed": ${items.slice(0, MOST).map(describe).join(', ')}${more}. ` +
+      `The license "${printable(license, MOST_TEXT)}" is not in "allowed": ${items.slice(0, MOST).map(describe).join(', ')}${more}. ` +
       `Add the license to "allowed", or a package to "exceptions", such as ${toException(items[0]!)}, or stop using what needs it.`
     );
   });
@@ -97,7 +101,7 @@ export default class LicenseCheckerPlugin implements IHeftTaskPlugin<ILicenseChe
           neededBy,
           ...(result && { result })
         })),
-        missing
+        missing: missing.map(({ name, neededBy }) => ({ name, neededBy }))
       });
       const count = packages.length === 1 ? '1 production package' : `${packages.length} production packages`;
       terminal.writeLine(`Found ${count}${packages.length > 0 ? `: ${summarize(packages)}` : ''}`);
@@ -108,7 +112,9 @@ export default class LicenseCheckerPlugin implements IHeftTaskPlugin<ILicenseChe
 
       const absent = missing
         .filter(({ name }) => !allowed || !exceptions.has(name))
-        .map((item) => `${describe(item)} is not installed, so its license is not known. Install the packages again.`);
+        .map(
+          (item) => `${item.problem ?? `${describe(item)} is not installed, so its license is not known`}. Install the packages again.`
+        );
       if (!allowed) {
         for (const message of absent) terminal.writeWarningLine(message);
         if (accepted.length > 0) terminal.writeLine('The "exceptions" option does nothing, because "allowed" is not set.');

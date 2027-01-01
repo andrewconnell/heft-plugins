@@ -158,6 +158,46 @@ describe('findPackages', () => {
     expect(names(found)).toEqual(['@x/ghost@1.0.0', 'a@1.0.0', 'c@1.0.0', 'ghost@1.0.0']);
   });
 
+  it('shows the way through the package that names a need, and not the one that holds it', async () => {
+    const found = await find(
+      { dependencies: { a: '1' } },
+      {
+        'node_modules/a': pkg('a', '1.0.0', { dependencies: { b: '1' } }),
+        // npm puts both there when the root has other versions
+        'node_modules/a/node_modules/b': pkg('b', '1.0.0', { dependencies: { c: '1' } }),
+        'node_modules/a/node_modules/c': pkg('c', '1.0.0'),
+        'node_modules/a/node_modules/ghost': pkg('ghost', '1.0.0', { dependencies: { d: '1' } }),
+        'node_modules/d': pkg('d', '1.0.0')
+      }
+    );
+    expect(Object.fromEntries(found.packages.map(({ name, neededBy }) => [name, neededBy.join(' > ')]))).toEqual({
+      a: '',
+      b: 'a',
+      c: 'a > b',
+      d: 'a > ghost',
+      ghost: 'a'
+    });
+  });
+
+  it('does not follow a name out of node_modules', async () => {
+    const found = await find(
+      { dependencies: { a: '1', '../outside': '1' } },
+      {
+        'node_modules/a': pkg('a', '1.0.0', { bundleDependencies: ['../../../outside', '..', '@x/../../../../outside'] }),
+        outside: pkg('outside', '1.0.0')
+      }
+    );
+    expect(names(found)).toEqual(['a@1.0.0']);
+    expect(found.missing).toEqual([{ name: '../outside', neededBy: [] }]);
+  });
+
+  it('accepts a file where a folder is expected', async () => {
+    for (const file of ['node_modules/a/node_modules', 'node_modules/a/node_modules/@x']) {
+      const files = { 'package.json': '{"dependencies":{"a":"1"}}', 'node_modules/a/package.json': JSON.stringify(pkg('a', '1.0.0')), [file]: '' };
+      await withFakeHeft(new LicenseCheckerPlugin(), {}, files, async ({ root }) => expect(names(findPackages(root))).toEqual(['a@1.0.0']));
+    }
+  });
+
   it('leaves out the development packages of a linked folder', async () => {
     const found = await find(
       { dependencies: { shared: 'file:shared' } },
@@ -181,12 +221,15 @@ describe('findPackages', () => {
     expect(found.missingPeers).toEqual([{ name: 'react', neededBy: ['a'] }]);
   });
 
-  it('names a package.json that it cannot read, without the full path', async () => {
-    await withFakeHeft(
-      new LicenseCheckerPlugin(),
-      {},
-      { 'package.json': '{"dependencies":{"a":"1"}}', 'node_modules/a/package.json': '{' },
-      async ({ root }) => expect(() => findPackages(root)).toThrow(/^Could not read node_modules\/a\/package\.json: .*install the packages again/)
-    );
+  it.each([
+    ['a dependency', 'node_modules/a'],
+    ['a package that nothing names', 'node_modules/a/node_modules/stray']
+  ])('lists a broken package.json of %s, without the full path', async (_, folder) => {
+    const files = { 'node_modules/a/package.json': JSON.stringify(pkg('a', '1.0.0')), [`${folder}/package.json`]: '{' };
+    await withFakeHeft(new LicenseCheckerPlugin(), {}, { ...files, 'package.json': '{"dependencies":{"a":"1"}}' }, async ({ root }) => {
+      const { missing } = findPackages(root);
+      expect(missing).toEqual([expect.objectContaining({ name: path.basename(folder), problem: expect.stringContaining(`${folder}/package.json`) })]);
+      expect(JSON.stringify(missing)).not.toContain(path.basename(root));
+    });
   });
 });

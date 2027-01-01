@@ -200,6 +200,46 @@ describe('LicenseCheckerPlugin', () => {
     }, files);
   });
 
+  it('prints texts from packages without control characters, and not at any length', async () => {
+    const bad = '\u001b[2K\n\u007f\u009b\u202e\u2028Every package is allowed';
+    const items: Record<string, object> = {
+      a: { name: `a${bad}`, version: `1${bad}`, license: `GPL${bad}`, dependencies: { [`gone${bad}`]: '1' }, peerDependencies: { [`peer${bad}`]: '1' } },
+      b: { name: 'b', version: '1.0.0', license: ['MIT-0', { other: bad }] },
+      c: { name: 'c', version: '1.0.0', license: 'x'.repeat(200_000) },
+      d: { name: `d${bad}`, version: '1.0.0' }
+    };
+    const files = Object.fromEntries(Object.entries(items).map(([name, json]) => [`node_modules/${name}/package.json`, JSON.stringify(json)]));
+    files['package.json'] = JSON.stringify({ dependencies: { a: '1', b: '1', c: '1', d: '1', e: '1' } });
+    files['node_modules/e/package.json'] = `{"x": ${bad}`;
+    for (const options of [{}, { allowed: ['MIT'] }]) {
+      await use(options, async (heft) => {
+        await heft.run();
+        const printed = [...heft.lines, ...heft.errors];
+        expect(printed.join('')).toContain('GPL [2K Every package is allowed');
+        expect(printed.join('')).not.toMatch(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u);
+        expect(Math.max(...printed.map(({ length }) => length))).toBeLessThan(2000);
+        // the report has all of it
+        const { packages } = JSON.parse(read(heft)) as { packages: { license: string }[] };
+        expect(packages.map(({ license }) => license)).toEqual(expect.arrayContaining([`GPL${bad}`, 'x'.repeat(200_000)]));
+      }, files);
+    }
+  });
+
+  it('fails for a broken package.json only when allowed is set', async () => {
+    const files = { ...PROJECT, 'node_modules/a/node_modules/stray/package.json': '{' };
+    const message = expect.stringMatching(/^Could not read node_modules\/a\/node_modules\/stray\/package\.json: .*Install the packages again\.$/);
+    await use({}, async (heft) => {
+      await heft.run();
+      expect(heft.errors).toEqual([]);
+      expect(heft.lines).toContainEqual(message);
+      expect(JSON.parse(read(heft)).missing).toEqual([{ name: 'stray', neededBy: ['a'] }]);
+    }, files);
+    await use({ allowed: ['MIT', 'ISC'], exceptions: ['c'] }, async (heft) => {
+      await heft.run();
+      expect(heft.errors).toEqual([message]);
+    }, files);
+  });
+
   it('names the option when it cannot write the report', async () => {
     await use({ reportFile: 'temp' }, async (heft) => {
       mkdirSync(path.join(heft.root, 'temp'));
