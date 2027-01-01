@@ -1,8 +1,8 @@
 ---
 number: "0022"
 title: The site colors code with Chroma's own release
-status: Proposed
-approval_date:
+status: Accepted
+approval_date: 2027-01-01
 ---
 
 # The Site Colors Code with Chroma's Own Release
@@ -60,7 +60,7 @@ Code on the plugin pages had one color. Andrew wants it to look as it does on `w
 | Rejected Alternatives | Option 2 is larger for the same result. Option 3 does not match |
 | Key Assumptions | GitHub keeps the release. `www.andrewconnell.com` stays on Hugo |
 | Implementation Outline | `site/tools/chroma.mts` has the version and the checksums, and keeps the program in `site/.build/`. `site/tools/highlight.mts` stores a class and a length for each piece of code, and never HTML |
-| Approval | |
+| Approval | 2027-01-01 |
 
 ## Consequences
 
