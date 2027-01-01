@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type KeyboardEvent } from "react";
-import type { EventName } from "../browser/analytics";
+import type { CopyEventName } from "../browser/analytics";
 import { CopyButton } from "./CopyButton";
 
 export interface CommandTab {
@@ -11,7 +11,7 @@ export interface CommandTab {
   /** Copy button label for screen readers. */
   copyLabel: string;
   /** What to count when someone copies it. */
-  event?: { name: EventName; plugin: string };
+  event?: { name: CopyEventName; plugin: string };
 }
 
 function Chip({ tab }: { tab: CommandTab }) {
