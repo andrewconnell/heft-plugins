@@ -1,8 +1,21 @@
 import type { Analytics } from "../content/types";
 
-export type EventName = "site/copy_install_command" | "site/copy_agent_prompt";
-type EventProps = { plugin: string };
-type SiteEvent = [name: EventName, props: EventProps];
+/**
+ * Every event and what it sends. Ahrefs takes only strings. An event that
+ * www.andrewconnell.com also has keeps its name.
+ */
+export interface SiteEvents {
+  "site/copy_install_command": { plugin: string };
+  "site/copy_agent_prompt": { plugin: string };
+  "code_block/copy": { plugin: string; language: string };
+  "code_block/toggle_linenos": { plugin: string; on: "true" | "false" };
+  "code_block/toggle_wrap": { plugin: string; on: "true" | "false" };
+  "toc/nav_click": { plugin: string; headingId: string };
+}
+export type EventName = keyof SiteEvents;
+/** The events of the copy buttons that say what they copied with their name alone. */
+export type CopyEventName = "site/copy_install_command" | "site/copy_agent_prompt";
+type SiteEvent = { [N in EventName]: [name: N, props: SiteEvents[N]] }[EventName];
 
 interface AhrefsWindow {
   AhrefsAnalytics?: { sendEvent?: (name: string, options: { props: Record<string, string> }) => void };
@@ -28,7 +41,7 @@ export function startAnalytics(analytics: Analytics | undefined): void {
  * so elsewhere this does nothing. It never throws. Send only values that
  * the code chose, never text that a visitor typed.
  */
-export function trackEvent(name: EventName, props: EventProps): void {
+export function trackEvent<N extends EventName>(name: N, props: SiteEvents[N]): void {
   try {
     (window as AhrefsWindow).AhrefsAnalytics?.sendEvent?.(name, { props });
   } catch {
@@ -36,7 +49,7 @@ export function trackEvent(name: EventName, props: EventProps): void {
   }
   if (!hasConsentScript) return;
   try {
-    (window.acSiteEvents ??= [] as SiteEvent[]).push([name, props]);
+    (window.acSiteEvents ??= [] as SiteEvent[]).push([name, props] as SiteEvent);
   } catch {
     // the same
   }

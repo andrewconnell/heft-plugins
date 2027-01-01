@@ -4,14 +4,15 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  /* light: cream */
+  /* light: cream. The variables that www.andrewconnell.com also has keep
+     its values: semantic-tokens.css in its repo. --button is only here. */
   --bg: #EFEBE0; --surface: #F4F1EA; --card: #FFFFFF; --chip: #EFEBE0;
   --border: #E3DECF; --border-strong: #D7D1BF;
-  --content: #0E1F43; --muted: #55617A; --faint: #8A8675;
-  --accent: #D96200; --accent-hover: #B85200; --accent-contrast: #FFFFFF;
-  /* primary button fill: white on #D96200 is 3.69:1, under AA for 15px text */
+  --content: #0E1F43; --muted: #55617A; --faint: #6C695B;
+  --accent: #AE4E00; --accent-hover: #8F4000; --accent-contrast: #FFFFFF;
+  /* primary button fill: white on it is 4.95:1 */
   --button: #B85200; --button-hover: #9A4400;
-  --status-green: #1F8A5B; --status-red: #C0392B;
+  --status-green: #176B45; --status-red: #C0392B;
   --shadow-frame: 0 30px 60px -30px rgb(14 31 67 / 0.28);
   color-scheme: light;
 }
@@ -20,10 +21,10 @@
   /* dark: midnight */
   --bg: #04070F; --surface: #070E22; --card: #0D1730; --chip: #11203F;
   --border: rgba(255,255,255,.09); --border-strong: rgba(255,255,255,.16);
-  --content: #E6EBF6; --muted: #9AA6C0; --faint: #69768F;
+  --content: #E6EBF6; --muted: #9AA6C0; --faint: #7C89A5;
   --accent: #ED944B; --accent-hover: #F2A968; --accent-contrast: #0B1226;
   --button: #ED944B; --button-hover: #F2A968;
-  --status-green: #1F8A5B; --status-red: #F87171;
+  --status-green: #6FCF97; --status-red: #F87171;
   --shadow-frame: 0 30px 60px -30px rgb(0 0 0 / 0.8);
   color-scheme: dark;
 }
@@ -76,7 +77,100 @@
   }
 }
 
+/* Code. Its colors are those of www.andrewconnell.com: chroma-brand.css in
+   its repo. tools/highlight.mts gives the class names, which are Chroma's. */
+@layer components {
+  .code-block pre { padding: 1.1rem 1.25rem; counter-reset: line; }
+  .code-block .line { counter-increment: line; }
+  /* not in the text, so nobody copies the numbers, and a screen reader
+     skips them */
+  .code-block[data-linenos="true"] .line::before {
+    content: counter(line);
+    content: counter(line) / "";
+    display: inline-block;
+    min-width: 1ch;
+    margin-right: 1rem;
+    color: var(--faint);
+    text-align: right;
+    user-select: none;
+  }
+  .code-block[data-linenos="true"][data-digits="2"] .line::before { min-width: 2ch; }
+  .code-block[data-linenos="true"][data-digits="3"] .line::before { min-width: 3ch; }
+  /* The buttons show when the pointer or the keyboard is there. A touch
+     screen has no hover, so there they always show, above the code. */
+  .code-tools { opacity: 0; transition: opacity 150ms; }
+  .code-block:hover .code-tools, .code-tools:focus-within, .code-block:has(:focus-visible) .code-tools { opacity: 1; }
+  @media (hover: none) {
+    .code-tools { opacity: 1; }
+    .js .code-block pre { padding-top: 3rem; }
+  }
+  .code-block[data-wrap="true"] pre { white-space: pre-wrap; word-break: break-word; }
+
+  .code-block :is(.k, .kc, .kd, .kn, .kp, .kr) { color: #B85200; } /* keyword */
+  .code-block :is(.kt) { color: #7A5AB8; } /* keyword type */
+  .code-block :is(.s, .s1, .s2, .sb, .sc, .sd, .se, .sh, .si, .sx, .sr, .ss, .dl) { color: #1C7F53; } /* string */
+  .code-block :is(.c, .c1, .cm, .cp, .cpf, .cs) { color: var(--faint); font-style: italic; } /* comment */
+  .code-block :is(.n, .nx, .nv, .vc, .vg, .vi) { color: var(--content); } /* name */
+  .code-block :is(.nf, .fm) { color: #2A6FBF; } /* function */
+  .code-block :is(.nc, .nn) { color: #2A6FBF; } /* class / namespace */
+  .code-block :is(.na, .nb, .bp) { color: #B85200; } /* attribute / builtin */
+  .code-block :is(.nt) { color: #B85200; } /* tag */
+  .code-block :is(.nl, .py) { color: var(--muted); } /* label / property */
+  .code-block :is(.m, .mi, .mf, .mh, .mo, .mb, .il) { color: #7A5AB8; } /* number */
+  .code-block :is(.o, .ow, .p) { color: var(--muted); } /* operator / punctuation */
+  .code-block :is(.err) { color: #C0392B; }
+  .code-block :is(.gd) { color: #C0392B; } /* diff deleted */
+  .code-block :is(.gi) { color: #1C7F53; } /* diff inserted */
+  .dark .code-block :is(.k, .kc, .kd, .kn, .kp, .kr) { color: #F2A968; }
+  .dark .code-block :is(.kt) { color: #B69CF0; }
+  .dark .code-block :is(.s, .s1, .s2, .sb, .sc, .sd, .se, .sh, .si, .sx, .sr, .ss, .dl) { color: #6FCF97; }
+  .dark .code-block :is(.n, .nx, .nv, .vc, .vg, .vi) { color: var(--content); }
+  .dark .code-block :is(.nf, .fm) { color: #79A3F6; }
+  .dark .code-block :is(.nc, .nn) { color: #79A3F6; }
+  .dark .code-block :is(.na, .nb, .bp) { color: #F2A968; }
+  .dark .code-block :is(.nt) { color: #F2A968; }
+  .dark .code-block :is(.nl, .py) { color: var(--muted); }
+  .dark .code-block :is(.m, .mi, .mf, .mh, .mo, .mb, .il) { color: #B69CF0; }
+  .dark .code-block :is(.o, .ow, .p) { color: var(--muted); }
+  .dark .code-block :is(.err) { color: #E57373; }
+  .dark .code-block :is(.gd) { color: #E57373; }
+  .dark .code-block :is(.gi) { color: #6FCF97; }
+}
+
+/* The contents list opens only the current section's group. Without
+   JavaScript nothing folds, so every link shows. `visibility` takes the
+   folded links out of the tab order once they are gone. */
+@layer components {
+  .js [data-toc-group] {
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition: grid-template-rows 300ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 300ms;
+  }
+  .js [data-toc-group] > * { min-height: 0; overflow: hidden; }
+  .js [data-toc-group][data-open] { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
+  /* The card on a small screen glides open, but closes at once: a link in
+     it goes to a heading, which would move while the card still closes. */
+  .js .contents-card { display: grid; grid-template-rows: 0fr; visibility: hidden; }
+  .contents-card > * { min-height: 0; overflow: hidden; }
+  .js .contents-card[data-open="true"] { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows 300ms cubic-bezier(0.32, 0.72, 0, 1); }
+}
+
+/* Anything that scrolls by itself. Shows only where the system keeps
+   scrollbars visible. */
+@layer components {
+  .themed-scrollbar { scrollbar-width: thin; scrollbar-color: var(--faint) transparent; }
+  .themed-scrollbar:hover { scrollbar-color: var(--accent) transparent; }
+  /* Safari before 26.2 has no scrollbar-color */
+  @supports not (scrollbar-color: auto) {
+    .themed-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .themed-scrollbar::-webkit-scrollbar-track { background: transparent; }
+    .themed-scrollbar::-webkit-scrollbar-thumb { background: var(--faint); border-radius: 3px; }
+    .themed-scrollbar:hover::-webkit-scrollbar-thumb { background: var(--accent); }
+  }
+}
+
 /* after the utilities, because the elements also have a display utility */
 @layer utilities {
-  html:not(.js) .needs-js { display: none; }
+  html:not(.js) .needs-js, .js .without-js { display: none; }
 }

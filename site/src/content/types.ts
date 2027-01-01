@@ -7,10 +7,13 @@ export type Inline =
   | { type: "link"; href: string; content: Inline[] }
   | { type: "break" };
 
+/** A piece of code: Chroma's CSS class, or "", and how many characters it has. */
+export type CodeToken = [className: string, length: number];
+
 export type Block =
   | { type: "heading"; depth: number; id: string; content: Inline[] }
   | { type: "paragraph"; content: Inline[] }
-  | { type: "code"; language: string; value: string }
+  | { type: "code"; language: string; value: string; /** Together as long as `value`. Left out for plain text. */ tokens?: CodeToken[] }
   | { type: "list"; ordered: boolean; start?: number; items: Block[][] }
   | { type: "table"; header: Inline[][]; rows: Inline[][][] }
   | { type: "quote"; label?: string; blocks: Block[] };
