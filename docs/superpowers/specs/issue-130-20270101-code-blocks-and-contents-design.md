@@ -72,7 +72,7 @@ The blog's controls cannot be copied as they are: they attach to HTML that Hugo 
 - The version and the checksums are in one file. macOS, Linux and Windows, on x64 and arm64, are covered
 - `npm test` and `npm run build` both do this by themselves, because the workflows test before they build. Neither workflow needs a new step. A failed download is tried again a few times, and then fails the build. The live site then stays as it was
 - `docs/site.md` says to raise the version when the blog moves to a Hugo with another Chroma, and how to find which one it has
-- First task of the build: confirm that the release and Hugo 0.173.1 give the same pieces for every snippet in the repo. If they do not, stop and ask Andrew
+- The release and Hugo 0.173.1 gave the same result for all 157 snippets in the repo on 2027-01-01
 
 ### Look
 
@@ -115,6 +115,7 @@ The blog's thin scrollbar, with `--faint` on no track and the accent color on ho
 - Lists the page's sections and "Agent runbook", with their `###` headings one level in. The runbook's own sections are that second level under "Agent runbook"
 - A thin vertical line runs along the list and bends where the level changes. The part beside the current heading is in the accent color and glides to the next one
 - Only the current section's second level is open. Without JavaScript everything is open
+- A clicked entry near the end of the page keeps its mark until the page moves, although its heading cannot reach the top. On the blog the mark goes to an earlier entry
 - A click scrolls to the heading, smoothly unless the visitor prefers less motion, updates the address and marks the entry
 - The progress bar is under the list, with its percentage always shown. The blog shows the number only on long articles, and Andrew asked for it. It runs from the top of the article to the end of the runbook
 - The list scrolls by itself when it is taller than the window, and the progress bar stays visible

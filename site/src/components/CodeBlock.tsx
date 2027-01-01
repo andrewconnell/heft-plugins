@@ -94,7 +94,7 @@ export function CodeBlock({ language, value, tokens = [["", value.length]] }: { 
         </span>
       </div>
       {/* scrolls by itself, so keyboard users must be able to reach it */}
-      <pre tabIndex={0} role="group" aria-label={`${name} code`} className="themed-scrollbar overflow-x-auto font-mono text-sm leading-relaxed text-content">
+      <pre tabIndex={0} role="group" aria-label={`${name} code`} className="themed-scrollbar overflow-x-auto font-mono text-sm/[1.75] text-content">
         <code>
           {lines.map((line, i) => (
             <span key={i} className="line">
