@@ -25,6 +25,7 @@ Architecture decisions for this repo. Use the [template](0000-adr-template.md) f
 | [0021](0021-plugins-that-load-from-azure-sign-in-with-azure-identity.md) | Plugins that load values from Azure sign in with Azure Identity | Proposed |
 | [0022](0022-the-site-colors-code-with-chroma.md) | The site colors code with Chroma's own release | Accepted |
 | [0026](0026-plugins-share-code-as-checked-copies.md) | Plugins share code as copies that a check keeps the same | Proposed |
+| [0027](0027-response-headers-come-from-a-shared-worker.md) | The site's response headers come from a shared Worker | Accepted |
 
 - Design: [`issue-006-20261228-plugin-rollout-design.md`](../superpowers/specs/issue-006-20261228-plugin-rollout-design.md)
 - ADR rules: [`.claude/rules/ADR.md`](../../.claude/rules/ADR.md)
