@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Options for heft-api-contract-plugin",
+  "type": "object",
+  "properties": {
+    "contracts": {
+      "description": "The pairs to compare: one schema in an OpenAPI file, and one TypeScript type. The default is [], which checks nothing.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "openApiFile": {
+            "description": "Path to an OpenAPI 3.0 or 3.1 file in JSON or YAML, relative to the project folder.",
+            "type": "string",
+            "minLength": 1
+          },
+          "schema": {
+            "description": "Name of the schema in components.schemas of the OpenAPI file, such as \"Order\".",
+            "type": "string",
+            "minLength": 1
+          },
+          "typeFile": {
+            "description": "Path to the TypeScript file that has the type, relative to the project folder.",
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "description": "Name of the interface, type alias, class or enum in typeFile, such as \"IOrder\".",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["openApiFile", "schema", "typeFile", "type"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

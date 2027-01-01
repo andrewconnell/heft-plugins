@@ -10,6 +10,43 @@ importers:
 
   .: {}
 
+  ../../heft-plugins/api-contract-plugin:
+    dependencies:
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
+    devDependencies:
+      '@rushstack/heft':
+        specifier: 1.4.3
+        version: 1.4.3(@types/node@22.20.8)
+      '@rushstack/heft-jest-plugin':
+        specifier: 2.0.26
+        version: 2.0.26(@rushstack/heft@1.4.3(@types/node@22.20.8))(@types/jest@30.0.0)(@types/node@22.20.8)(jest-environment-node@30.3.0)
+      '@rushstack/heft-typescript-plugin':
+        specifier: 1.3.31
+        version: 1.3.31(@rushstack/heft@1.4.3(@types/node@22.20.8))(@types/node@22.20.8)
+      '@types/jest':
+        specifier: 30.0.0
+        version: 30.0.0
+      '@types/node':
+        specifier: 22.20.8
+        version: 22.20.8
+      fast-glob:
+        specifier: 3.3.3
+        version: 3.3.3
+      jest:
+        specifier: ~30.3.0
+        version: 30.3.0(@types/node@22.20.8)
+      jest-environment-node:
+        specifier: ~30.3.0
+        version: 30.3.0
+      ts-jest:
+        specifier: 29.4.16
+        version: 29.4.16(@babel/core@7.29.21)(@jest/transform@30.3.0)(@jest/types@30.5.1)(babel-jest@30.3.0(@babel/core@7.29.21))(jest-util@30.5.1)(jest@30.3.0(@types/node@22.20.8))(typescript@5.9.3)
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+
   ../../heft-plugins/app-catalog-deploy-plugin:
     devDependencies:
       '@rushstack/heft':
@@ -4071,6 +4108,11 @@ packages:
   yallist@3.1.1:
     resolution: {integrity: sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g==}
 
+  yaml@2.9.1:
+    resolution: {integrity: sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==}
+    engines: {node: '>= 14.6'}
+    hasBin: true
+
   yargs-parser@21.1.1:
     resolution: {integrity: sha512-tVpsJW7DdjecAiFpbIB1e3qxIQsE6NoPc5/eTdrbbIC4h0LVsWhnoa3g+m2HclBIujHzsxZ4VJVA+GUuc2/LBw==}
     engines: {node: '>=12'}
@@ -8106,6 +8148,8 @@ snapshots:
   y18n@5.0.8: {}
 
   yallist@3.1.1: {}
+
+  yaml@2.9.1: {}
 
   yargs-parser@21.1.1: {}
 

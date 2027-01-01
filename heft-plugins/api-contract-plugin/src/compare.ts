@@ -1,0 +1,441 @@
+import type ts from 'typescript';
+import type { ApiVariant, IApiObject, IApiValue, OpenApiFile, SchemaNode } from './openApi.js';
+import type { ILiterals, IFieldType, IObjectType, ITypeParts, TypeReader } from './typeReader.js';
+
+// Compares a schema with a type. The question is always: does every value
+// that the API describes fit the type? A type that accepts more is fine.
+
+/** A difference that does not fail the build. */
+export type Note =
+  /** The API can leave the field out, and the type says that it is there. */
+  | 'optional'
+  /** An optional field, or a method, that the API does not have. */
+  | 'onlyInType'
+  /** The API says string or number, and the type lists values. */
+  | 'narrower'
+  /** A readOnly or writeOnly field that the type does not have. */
+  | 'oneDirection'
+  /** The type has no field of this name, and has an index signature. */
+  | 'index'
+  /** The API can send other fields too, and the type has only some. */
+  | 'moreFields'
+  /** The API has a list of any length, and the type has a fixed one. */
+  | 'length'
+  /** The API can send null, and the project has strictNullChecks off. */
+  | 'null'
+  /** The API has one object, and it fits only all parts of a union together. */
+  | 'union';
+
+export interface IFinding {
+  path: string;
+  text: string;
+  /** The name of a field that one of the two does not have. */
+  field?: string;
+  /** Where the type says it. */
+  at?: ts.Node;
+  /** Nothing below this path was compared. */
+  stopped?: boolean;
+}
+
+export interface INote {
+  note: Note;
+  path: string;
+  /** The field that only the type has. */
+  field?: string;
+}
+
+export interface IComparison {
+  /** Differences that fail the build. */
+  errors: IFinding[];
+  /** What the plugin could not compare. */
+  warnings: IFinding[];
+  notes: INote[];
+  fieldCount: number;
+}
+
+/**
+ * The comparison of one schema with one type. Schemas and types can contain
+ * themselves, so this is a graph: each pair is compared once, and `fits` is
+ * settled when all of them are known.
+ */
+interface IPart {
+  /** What is found in this part. The paths start here. */
+  errors: IFinding[];
+  warnings: IFinding[];
+  notes: INote[];
+  /** All of these must fit. */
+  children: { segment: string; part: IPart; at?: ts.Node }[];
+  /** One option of each choice must fit. */
+  choices: IChoice[];
+  isObject: boolean;
+  fits: boolean;
+}
+
+interface IChoice {
+  options: IPart[];
+  /** Fields of the other objects that the API can send here. */
+  others: Set<string>;
+}
+
+// A generic type can grow forever: interface Node<T> { next: Node<T[]> }
+const MAX_DEPTH: number = 100;
+const MAX_PARTS: number = 200_000;
+
+// What fetch gives for a file, which is not JSON.
+const FILE_TYPES: RegExp = /^(Blob|File|ArrayBuffer|Uint8Array|ReadableStream)\b/;
+
+function toSegment(name: string): string {
+  return /^[\p{L}_$][\p{L}\p{N}_$]*$/u.test(name) ? `.${name}` : `[${JSON.stringify(name)}]`;
+}
+
+function choiceFits({ options }: IChoice): boolean {
+  return options.some(({ fits }) => fits);
+}
+
+/** The option with the fewest differences. */
+function best({ options }: IChoice): IPart {
+  const count = (part: IPart): number[] => [
+    part.errors.length + part.children.filter((child) => !child.part.fits).length + part.choices.filter((choice) => !choiceFits(choice)).length,
+    part.warnings.length,
+    part.notes.length
+  ];
+  const candidates = choiceFits({ options, others: new Set() }) ? options.filter(({ fits }) => fits) : options;
+  return candidates.reduce((a, b) => {
+    const [first, second] = [count(a), count(b)];
+    const difference = first.map((value, index) => value - (second[index] ?? 0)).find((value) => value !== 0) ?? 0;
+    return difference <= 0 ? a : b;
+  });
+}
+
+/** Joins the parts of a union into one type that has every field. */
+function joinObjects(objects: IObjectType[]): IObjectType {
+  const fields = new Map<string, IFieldType>();
+  for (const name of new Set(objects.flatMap((object) => [...object.fields.keys()]))) {
+    const found = objects.map((object) => object.fields.get(name)).filter((field) => field !== undefined);
+    fields.set(name, {
+      types: [...new Set(found.flatMap(({ types }) => types))],
+      optional: found.length < objects.length || found.some(({ optional }) => optional),
+      isCode: found.every(({ isCode }) => isCode),
+      declaration: found[0]?.declaration
+    });
+  }
+  return { fields, index: objects.flatMap(({ index }) => index), declaration: objects[0]?.declaration };
+}
+
+class Comparer {
+  /** The fields of the API that were compared. */
+  private readonly _fields: Set<unknown> = new Set();
+  private readonly _api: OpenApiFile;
+  private readonly _reader: TypeReader;
+  private readonly _ids: Map<unknown, number> = new Map();
+  private readonly _parts: Map<string, IPart> = new Map();
+  /** The parts that still have to be compared. */
+  private readonly _queue: { depth: number; fill: () => void; part: IPart }[] = [];
+  private _depth: number = 0;
+
+  public constructor(api: OpenApiFile, reader: TypeReader) {
+    this._api = api;
+    this._reader = reader;
+  }
+
+  public compare(schema: SchemaNode, type: ts.Type): IComparison {
+    const root = this._getValuePart([schema], [type]);
+    // The queue grows while this runs.
+    for (const { depth, fill, part } of this._queue) {
+      this._depth = depth;
+      if (depth <= MAX_DEPTH && this._parts.size < MAX_PARTS) fill();
+      else part.warnings.push({ path: '', text: `the type is more than ${MAX_DEPTH} levels deep, or too large`, stopped: true });
+    }
+    this._settle();
+    return this._collect(root);
+  }
+
+  /** Finds the parts that do not fit, until no other part changes. */
+  private _settle(): void {
+    // What a part contains comes after it, so go backwards.
+    const parts = [...this._parts.values()].reverse();
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const part of parts) {
+        if (!part.fits) continue;
+        part.fits = part.errors.length === 0 && part.children.every((child) => child.part.fits) && part.choices.every(choiceFits);
+        if (!part.fits) changed = true;
+      }
+    }
+  }
+
+  /** Lists what was found, with the shortest path to each problem. */
+  private _collect(root: IPart): IComparison {
+    const found: IComparison = { errors: [], warnings: [], notes: [], fieldCount: this._fields.size };
+    const seen = new Set<IPart>();
+    const reported = new Set<string>();
+    const add = (to: IFinding[], finding: IFinding, path: string, at: ts.Node | undefined): void => {
+      const place = finding.at ?? at;
+      // The same change fixes both.
+      const key = [finding.field, finding.text, place && this._toId(place), place ? '' : path].join('\n');
+      if (reported.has(key)) return;
+      reported.add(key);
+      to.push({ ...finding, path: path + finding.path, at: place });
+    };
+    const steps: { part: IPart; path: string; depth: number; at?: ts.Node; others?: Set<string> }[] = [{ part: root, path: '', depth: 0 }];
+    for (const { part, path, depth, at, others } of steps) {
+      if (part.isObject && seen.has(part)) continue;
+      seen.add(part);
+      for (const finding of part.errors) add(found.errors, finding, path, at);
+      for (const finding of part.warnings) add(found.warnings, finding, path, at);
+      for (const note of part.notes) {
+        if (note.field === undefined || !others?.has(note.field)) found.notes.push({ note: note.note, path: path + note.path });
+      }
+      if (depth > MAX_DEPTH) continue;
+      for (const child of part.children) {
+        steps.push({ part: child.part, path: path + child.segment, depth: depth + 1, at: child.at ?? at });
+      }
+      for (const choice of part.choices) {
+        steps.push({ part: best(choice), path, depth: depth + 1, at, others: choice.others });
+      }
+    }
+    return found;
+  }
+
+  private _toId(item: unknown): number {
+    const id = this._ids.get(item) ?? this._ids.size;
+    this._ids.set(item, id);
+    return id;
+  }
+
+  /** Returns the part for these, and compares them later if they are new. */
+  private _getPart(key: unknown[][], isObject: boolean, fill: (part: IPart) => void): IPart {
+    const id = `${isObject}/${key.map((items) => items.map((item) => this._toId(item)).join()).join('/')}`;
+    let part = this._parts.get(id);
+    if (!part) {
+      const created: IPart = { errors: [], warnings: [], notes: [], children: [], choices: [], isObject, fits: true };
+      part = created;
+      this._parts.set(id, part);
+      this._queue.push({ depth: this._depth + 1, fill: () => fill(created), part });
+    }
+    return part;
+  }
+
+  private _getValuePart(nodes: SchemaNode[], types: ts.Type[]): IPart {
+    return this._getPart([nodes, types], false, (part) => this._compareValue(nodes, types, part));
+  }
+
+  private _getObjectPart(api: IApiObject, types: IObjectType[]): IPart {
+    return this._getPart([[api], types], true, (part) => {
+      const [first] = types;
+      if (types.length > 1) part.notes.push({ note: 'union', path: '' });
+      if (first) this._compareObject(api, types.length > 1 ? joinObjects(types) : first, part);
+    });
+  }
+
+  private _compareValue(nodes: SchemaNode[], types: ts.Type[], result: IPart): void {
+    const parts = this._reader.getParts(types);
+    const value = this._api.getValue(nodes);
+    const anything = value.variants.some(({ kind }) => kind === 'unknown');
+    const stop = (text: string): void => void result.warnings.push({ path: '', text, stopped: true });
+
+    if (parts.any === 'unresolved') {
+      result.errors.push({ path: '', text: 'TypeScript cannot find this type. Check its name and its import' });
+      return;
+    }
+    // `unknown` makes the code look before it uses the value.
+    if (parts.unknown || (parts.any && anything && value.skipped.length === 0)) return;
+    if (parts.any) {
+      stop('the type is any. Give it a type, or make it unknown to leave it unchecked');
+      return;
+    }
+    for (const skipped of value.skipped) {
+      result.warnings.push({ path: '', text: `the plugin cannot compare ${skipped} in the OpenAPI file`, stopped: anything });
+    }
+    if (anything) {
+      if (value.skipped.length === 0) {
+        stop(`the OpenAPI file does not say what this is, and the type says ${this._describeType(types)}. Describe it there, or make the type unknown`);
+      }
+      return;
+    }
+    if (parts.unreadable.length > 0) {
+      stop(`the plugin cannot read the type ${parts.unreadable.join(' | ')}. Use a type without open parameters`);
+      return;
+    }
+
+    const wrong: ApiVariant[] = [];
+    for (const variant of value.variants) {
+      if (variant.kind !== 'object' && !this._fits(variant, parts, result)) wrong.push(variant);
+    }
+    const apiObjects = value.variants.filter((variant) => variant.kind === 'object');
+    if (apiObjects.length > 0 && parts.objects.length === 0) wrong.push(...apiObjects);
+
+    if (wrong.length > 0) this._addMismatch(value, wrong, types, parts, result);
+    if (parts.objects.length === 0) return;
+    for (const object of apiObjects) {
+      const others = new Set(apiObjects.filter((other) => other !== object).flatMap(({ fields }) => [...fields.keys()]));
+      const options = parts.objects.map((type) => this._getObjectPart(object, [type]));
+      // One object with a field that says which kind it is, for which the
+      // type has a union. With more objects in the API, this could hide that
+      // a field is in the wrong one.
+      if (apiObjects.length === 1 && this._isDiscriminated(parts.objects)) options.push(this._getObjectPart(object, parts.objects));
+      result.choices.push({ options, others });
+    }
+  }
+
+  /** Whether a field lists its values in each part of a union. */
+  private _isDiscriminated(objects: IObjectType[]): boolean {
+    const [first, ...others] = objects;
+    if (!first || others.length === 0) return false;
+    return [...first.fields.keys()].some((name) =>
+      objects.every(({ fields }) => {
+        const { strings, numbers, booleans } = this._reader.getParts(fields.get(name)?.types ?? []);
+        const literals = [strings, numbers, booleans].filter((item) => item !== undefined);
+        return literals.length > 0 && literals.every(({ all, values }) => !all && values.size > 0);
+      })
+    );
+  }
+
+  private _addMismatch(value: IApiValue, wrong: ApiVariant[], types: ts.Type[], parts: ITypeParts, result: IPart): void {
+    // Name only the values that are missing from a list
+    const missing = wrong.map((variant): ApiVariant => {
+      if (variant.kind === 'string' && variant.values && parts.strings) {
+        return { ...variant, values: new Set([...variant.values].filter((item) => !parts.strings?.values.has(item))) };
+      }
+      if (variant.kind === 'number' && variant.values && parts.numbers) {
+        return { ...variant, values: new Set([...variant.values].filter((item) => !parts.numbers?.values.has(item))) };
+      }
+      return variant;
+    });
+    const all = this._api.describe(value);
+    const some = this._api.describe({ variants: missing, skipped: [] });
+    const hint = parts.other.length > 0 && !parts.other.every((name) => name.includes('=>')) ? '. JSON has no such type' : '';
+    result.errors.push({
+      path: '',
+      text: `the API says ${all}, and the type says ${this._describeType(types)}${some === all ? '' : `, without ${some}`}${hint}`
+    });
+  }
+
+  /** Compares everything except objects. */
+  private _fits(variant: ApiVariant, parts: ITypeParts, result: IPart): boolean {
+    switch (variant.kind) {
+      case 'null':
+        if (!parts.null && !this._reader.strictNullChecks) result.notes.push({ note: 'null', path: '' });
+        return parts.null || !this._reader.strictNullChecks;
+      case 'string':
+        if (variant.format === 'binary' && parts.other.some((name) => FILE_TYPES.test(name))) return true;
+        return this._fitsValues(variant.values, parts.strings, result);
+      case 'number':
+        return this._fitsValues(variant.values, parts.numbers, result);
+      case 'boolean':
+        return this._fitsValues(variant.values, parts.booleans, result);
+      case 'array': {
+        if (parts.arrays.length === 0) return false;
+        const options = parts.arrays.map(({ elements, tuple }) =>
+          // By its own key, because a union can have more than one array.
+          this._getPart([[variant], elements], false, (part) => {
+            for (const element of elements) part.children.push({ segment: '[]', part: this._getValuePart(variant.items, [element]) });
+            if (tuple) part.notes.push({ note: 'length', path: '' });
+          })
+        );
+        result.choices.push({ options, others: new Set() });
+        return true;
+      }
+      default:
+        return true;
+    }
+  }
+
+  private _fitsValues<T>(values: Set<T> | undefined, literals: ILiterals<T> | undefined, result: IPart): boolean {
+    if (!literals) return false;
+    if (literals.all) return true;
+    // No values: a template literal type, such as `order-${string}`
+    if (!values || literals.values.size === 0) {
+      result.notes.push({ note: 'narrower', path: '' });
+      return true;
+    }
+    return [...values].every((value) => literals.values.has(value));
+  }
+
+  private _compareObject(api: IApiObject, type: IObjectType, result: IPart): void {
+    const compareField = (segment: string, nodes: SchemaNode[], types: ts.Type[], at?: ts.Node): void => {
+      result.children.push({ segment, part: this._getValuePart(nodes, types), at });
+    };
+    const own = [...type.fields].filter(([, { isCode }]) => !isCode);
+
+    if (api.fields.size === 0 && !api.additional) {
+      // { type: object } and no more. Any object fits Record<string, unknown>.
+      if (own.length > 0) {
+        const name = api.name ? `the fields of ${api.name}` : 'which fields this object has';
+        result.warnings.push({ path: '', text: `the OpenAPI file does not say ${name}, and the type does. Describe them there`, stopped: true });
+      }
+      for (const index of type.index) compareField('.*', [true], [index]);
+      return;
+    }
+
+    for (const [name, field] of api.fields) {
+      const segment = toSegment(name);
+      const value = this._api.getValue(field.nodes);
+      // The schema `false`: the field is never there
+      if (value.variants.length === 0) continue;
+      this._fields.add(field);
+      const oneDirection = this._api.hasFlag(field.nodes, 'readOnly') || this._api.hasFlag(field.nodes, 'writeOnly');
+      const found = type.fields.get(name);
+      if (found) {
+        compareField(segment, field.nodes, found.types, found.declaration);
+        if (!field.required && !oneDirection && !found.optional) result.notes.push({ note: 'optional', path: segment });
+      } else if (type.index.length > 0) {
+        compareField(segment, field.nodes, type.index);
+        result.notes.push({ note: 'index', path: segment });
+      } else if (oneDirection) {
+        result.notes.push({ note: 'oneDirection', path: segment });
+      } else {
+        const where = api.name ? ` in ${api.name}` : '';
+        result.errors.push({
+          path: segment,
+          field: name,
+          text: `the API has this field${where} (${this._api.describe(value)}, ${field.required ? 'required' : 'optional'}), and the type does not. Add it to the type`,
+          at: type.declaration
+        });
+      }
+    }
+
+    for (const [name, field] of type.fields) {
+      if (api.fields.has(name)) continue;
+      const segment = toSegment(name);
+      if (!field.isCode && api.additional) {
+        compareField(segment, api.additional, field.types, field.declaration);
+        result.notes.push({ note: 'moreFields', path: segment });
+      } else if (field.isCode || field.optional) {
+        result.notes.push({ note: 'onlyInType', path: segment, field: name });
+      } else {
+        const where = api.name ? ` in ${api.name}` : '';
+        result.errors.push({
+          path: segment,
+          field: name,
+          text: `the type requires this field (${this._describeType(field.types)}), and the API does not have it${where}. Remove it from the type, or make it optional`,
+          at: field.declaration
+        });
+      }
+    }
+
+    if (api.additional) {
+      if (type.index.length > 0) {
+        compareField('.*', api.additional, type.index);
+      } else if (own.length === 0 && api.fields.size === 0) {
+        const values = this._api.describe(this._api.getValue(api.additional));
+        result.errors.push({
+          path: '',
+          text: `the API says map of ${values}, and the type has no index signature. Use a type such as Record<string, …>`
+        });
+      } else {
+        result.notes.push({ note: 'moreFields', path: '' });
+      }
+    }
+  }
+
+  private _describeType(types: ts.Type[]): string {
+    return this._reader.describe(types);
+  }
+}
+
+/** Compares a schema with a type, and everything that they contain. */
+export function compare(api: OpenApiFile, schema: SchemaNode, reader: TypeReader, type: ts.Type): IComparison {
+  return new Comparer(api, reader).compare(schema, type);
+}

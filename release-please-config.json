@@ -53,6 +53,9 @@
     },
     "heft-plugins/key-vault-plugin": {
       "component": "heft-key-vault-plugin"
+    },
+    "heft-plugins/api-contract-plugin": {
+      "component": "heft-api-contract-plugin"
     }
   }
 }
