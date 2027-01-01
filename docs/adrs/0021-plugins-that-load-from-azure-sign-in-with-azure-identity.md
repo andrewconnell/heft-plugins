@@ -1,7 +1,8 @@
 ---
 number: "0021"
 title: Plugins that load values from Azure sign in with Azure Identity
-status: Proposed
+status: Accepted
+approval_date: 2027-01-01
 ---
 
 # Plugins that load values from Azure sign in with Azure Identity
