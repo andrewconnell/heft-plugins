@@ -1,9 +1,5 @@
-name: Check the live site
+name: Scan the live site
 
-# Every day: do all pages answer, with the headers and the markdown that
-# the shared Worker adds, and is the certificate good? A failure opens an
-# issue, and the next good run closes it.
-#
 # Every Monday: how well can AI agents read the site? Two outside
 # scanners write their findings to the job summary. Findings do not fail
 # the run. See docs/site.md.
@@ -16,48 +12,15 @@ defaults:
 on:
   workflow_dispatch:
   schedule:
-    - cron: '17 13 * * *'
     - cron: '47 13 * * 1'
 
 permissions:
   contents: read
 
-concurrency:
-  # one group, so that two runs cannot both open an issue
-  group: ${{ github.workflow }}
-  cancel-in-progress: false
-
 jobs:
-  monitor:
-    name: Check pages, headers and certificate
-    if: github.event.schedule != '47 13 * * 1'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      issues: write
-    steps:
-      - name: Checkout repo codebase
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: 🔧  Setup Node v24
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24.x'
-          package-manager-cache: false
-
-      - name: 🩺  Check the site
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: node site/tools/monitor.mts --issue | tee -a "$GITHUB_STEP_SUMMARY"
-
   # Has no permission at all, because afdocs comes from npm at run time.
   agent-readiness:
     name: Scan for AI agents
-    if: github.event.schedule != '17 13 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions: {}
