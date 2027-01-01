@@ -106,3 +106,13 @@ jobs:
       - name: 🚀  Deploy
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # After a push, and after a release that a push started. The daily
+  # build changes only npm's numbers, so it starts no scan.
+  scan:
+    name: Scan the live site
+    needs: deploy
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/site-scan-rollcall.yml
