@@ -84,6 +84,11 @@
       "reviewCategory": "plugins"
     },
     {
+      "packageName": "@andrewconnell/heft-key-vault-plugin",
+      "projectFolder": "heft-plugins/key-vault-plugin",
+      "reviewCategory": "plugins"
+    },
+    {
       "packageName": "@andrewconnell/heft-path-aliases-plugin",
       "projectFolder": "heft-plugins/path-aliases-plugin",
       "reviewCategory": "plugins"
