@@ -39,7 +39,7 @@ Option 1.
 
 - Change the config in `onConfigure` at stage 1, which is after SPFx and before the project's own files. See ADR [0008](0008-webpack-plugins-use-the-heft-accessor-hooks.md)
 - Calculate the new value of every place before the first change. When one is not there, or does not get the new port, change nothing and fail, and name `config/serve.json` as the other way
-- Give components an `https` address, because the dev server never uses `http`
+- Give components an `https` address, because SPFx's dev server uses `https` unless the project changes it
 - Check the port in `onAfterConfigure`, when it is final. Try to connect and to listen, on both addresses of `localhost`
 - **When this plugin fails, it writes the message and ends the process with exit code 1.** The options are read once, so waiting for a change to a file helps nobody, and a script or an agent would wait forever. This is an exception to ADR 0008, for a plugin that works only in `heft start`
 
