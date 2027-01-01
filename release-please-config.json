@@ -50,6 +50,9 @@
     },
     "heft-plugins/env-validator-plugin": {
       "component": "heft-env-validator-plugin"
+    },
+    "heft-plugins/source-map-upload-plugin": {
+      "component": "heft-source-map-upload-plugin"
     }
   }
 }

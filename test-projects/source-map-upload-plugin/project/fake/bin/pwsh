@@ -1,0 +1,10 @@
+#!/bin/sh
+# It keeps a real pwsh from running. Nobody is signed in, or the answer has
+# the token in a field that Azure Identity does not expect.
+echo "pwsh" >> "$FAKE_CALLS"
+if [ "$FAKE_PWSH" = "malformed" ]; then
+  [ "$1" = "/?" ] || echo '{ "AccessToken": "fake-header.fake-payload.fake-signature" }'
+else
+  echo "Not signed in" >&2
+  exit 1
+fi

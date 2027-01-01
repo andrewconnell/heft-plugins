@@ -1,0 +1,31 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+  "phasesByName": {
+    "build": {
+      "tasksByName": {
+        "source-maps": {
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-source-maps-plugin",
+            "options": {
+              "sourceMappingUrl": "https://contoso.blob.core.windows.net/source-maps/spfx-base/1.0.0/"
+            }
+          }
+        },
+        "source-map-upload": {
+          "taskDependencies": [
+            "webpack"
+          ],
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-source-map-upload-plugin",
+            "options": {
+              "accountUrl": "https://contoso.blob.core.windows.net",
+              "container": "source-maps",
+              "pathPrefix": "spfx-base/1.0.0"
+            }
+          }
+        }
+      }
+    }
+  }
+}

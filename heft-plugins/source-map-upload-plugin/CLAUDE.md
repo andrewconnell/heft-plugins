@@ -1,0 +1,30 @@
+# CLAUDE.md
+
+Notes for work on `@andrewconnell/heft-source-map-upload-plugin`. The rules for every plugin are in [`PLUGIN.md`](../../.claude/rules/PLUGIN.md), and the options are in [`README.md`](README.md).
+
+## Files
+
+- `src/SourceMapUploadPlugin.ts`: the order of the steps, and the connection to Heft and webpack
+- `src/options.ts`: checks the options, and has the list of clouds. A token goes to `accountUrl`
+- `src/output.ts`: finds the maps of this build, checks what the bundles point to, and deletes the maps
+- `src/blobStorage.ts`: checks the container, uploads, and turns Azure's errors into messages
+- `src/signIn.ts`, `src/azureRequest.ts`: know nothing about maps. They come from the Key Vault plugin (#33). `signIn.ts` is the same file, so change both
+
+## Decisions
+
+- **Why the maps leave the output in the `build` phase, and why nothing in the container is replaced,** is in ADR [0025](../../docs/adrs/0025-source-maps-leave-the-output-in-the-build-phase.md)
+- **Every check of the output comes before the sign-in, and the check of the container before the first upload.** A map is deleted only when all are confirmed. Keep this order
+- **Nothing that came from outside is printed as it is.** Not the text of an answer, not an error of Azure Identity or `fetch`, and no `cause`, which `--debug` can print. An option that is wrong is not shown either
+- **`AZURE_LOG_LEVEL` can print an access token.** It is the log of Azure Identity, which the plugin cannot filter. A case in the test project records it. When that case fails after an update of the library, look at what it logs now, and correct the README
+- **There is no way to allow another address,** not by an option, a variable or a flag. Tests replace `fetch` in their own process instead
+- **The list of maps comes from webpack, and is compared with the folders.** A map that is only in a folder is from an older build, and can be of other code
+
+## Tests
+
+Azure Identity is the real one in every test, and `az` may be signed in on the computer that runs them. So no test may start it, or connect to anything but the local server:
+
+- `noRealAzure.spec.util.ts` runs before each test file. It takes `PATH`, the home folder and the `AZURE_` variables away from the real process, and refuses every connection
+- `fakeAzure.spec.util.ts` adds the fake `az` and a local server, and writes down every other connection that something tries
+- `fake/azure.mts` does the same for the test project. When Heft ends, it also prints what is in the output
+
+Never remove one of these because another one seems to be enough. The unit tests run Microsoft's own webpack task on real files.
