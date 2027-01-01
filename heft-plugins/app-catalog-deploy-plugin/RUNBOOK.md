@@ -114,6 +114,8 @@ Do this only when the person asks for a deploy. Do all of it again for each depl
 
 ## Undo
 
+If the solution was deployed with `skipFeatureDeployment` and must go from the tenant too, undo the deploy first, as described at the end of this section. That needs one more deploy with this plugin, so do not remove the task yet.
+
 Undo the change to the project:
 
 1. If it is a commit of its own, revert it, and install again with the project's package manager (`npm install`). Otherwise, remove the `app-catalog-deploy` task from `config/heft.json`, and run `npm uninstall @andrewconnell/heft-app-catalog-deploy-plugin`. Delete `config/heft.json` if you created it and nothing else is in it.
@@ -122,6 +124,7 @@ Undo the change to the project:
 That does not undo a deploy. A deploy is undone in the tenant, and that also needs the person's approval, with the target named first, because it can break the sites that use the solution:
 
 - **The solution was there before:** build and deploy the last good commit, with a higher `solution.version`. Or the person restores the earlier file from the version history of the **Apps for SharePoint** library, and deploys it
+- **The solution was new, and was deployed with `skipFeatureDeployment`:** first set `skipFeatureDeployment` to `false` in `config/heft.json` and in `config/package-solution.json`, raise `solution.version`, and deploy once more, with the approval that each deploy needs. Without this, sites can still offer its web parts after it is removed (seen with the tenant app catalog, not tested with the app catalog of a site). If it is already removed, do the same. Then retract and remove it, as below. Only after that, undo the change to the project
 - **The solution was new:** the person retracts it, which stops it in every site that uses it, and then removes it. In the app catalog, or with the CLI:
 
   ```bash
