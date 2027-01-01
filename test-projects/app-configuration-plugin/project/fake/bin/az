@@ -1,0 +1,9 @@
+#!/bin/sh
+# A fake Azure CLI. FAKE_AZ says what it does.
+echo "az $*" >> "$FAKE_CALLS"
+if [ "$FAKE_AZ" = "signed-in" ]; then
+  echo '{ "accessToken": "fake-header.fake-payload.fake-signature", "expires_on": 4102444800, "tokenType": "Bearer" }'
+else
+  echo "ERROR: Please run 'az login' to setup account." >&2
+  exit 1
+fi

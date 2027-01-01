@@ -9,7 +9,7 @@ Notes for work on `@andrewconnell/heft-source-map-upload-plugin`. The rules for 
 - `src/output.ts`: finds the maps of this build, checks what the bundles point to, and deletes the maps
 - `src/comment.ts`: reads what a bundle says about its map, and finds maps inside a file
 - `src/blobStorage.ts`: checks the container, uploads, and turns Azure's errors into messages
-- `src/signIn.ts`, `src/azureRequest.ts`: know nothing about maps. They come from the Key Vault plugin (#33). `signIn.ts` is the same file, so change both
+- `src/signIn.ts`, `src/azureRequest.ts`: know nothing about maps. `signIn.ts` and `noRealAzure.spec.util.ts` are copies that must stay the same in the plugins that `scripts/shared-code.mts` lists: see ADR [0026](../../docs/adrs/0026-plugins-share-code-as-checked-copies.md). After a change, run `node scripts/shared-code.mts source-map-upload-plugin`. `azureRequest.ts` and `fakeAzure.spec.util.ts` are this plugin's own versions, so look at them when the shared ones get a fix
 
 ## Decisions
 

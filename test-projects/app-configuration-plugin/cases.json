@@ -1,0 +1,360 @@
+{
+  "install": {
+    "1.22": [
+      "@andrewconnell/heft-env-validator-plugin@0.1.0"
+    ],
+    "1.24": [
+      "@andrewconnell/heft-env-validator-plugin@0.1.0"
+    ]
+  },
+  "cases": [
+    {
+      "name": "a setting reaches webpack in a production build, and is not shown, with Heft's debug output",
+      "command": [
+        "--debug",
+        "test",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in",
+        "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[check-env:app-configuration\\] Loaded from https://contoso\\.azconfig\\.io: CONTOSO_API_URL$",
+          "webpack sees 16 characters"
+        ],
+        "noOutput": [
+          "not-a-real-value|fake-(header|payload|signature)"
+        ],
+        "files": [
+          "dist"
+        ],
+        "contents": {
+          "temp/fake-calls.txt": [
+            "^az account get-access-token --output json --resource https://appconfig\\.azure\\.com$",
+            "^GET /kv/Api%3AUrl%2Fv1\\?api-version=2024-09-01$"
+          ]
+        },
+        "noContents": {
+          "temp/fake-calls.txt": [
+            "REFUSED"
+          ]
+        }
+      }
+    },
+    {
+      "name": "the sign-in of the Azure CLI is found without AZURE_TOKEN_CREDENTIALS, in a development build",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[check-env:app-configuration\\] Loaded from",
+          "webpack sees 16 characters"
+        ],
+        "noOutput": [
+          "not-a-real-value|fake-(header|payload|signature)"
+        ],
+        "contents": {
+          "temp/fake-calls.txt": [
+            "^GET /kv/Api%3AUrl%2Fv1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "with a label, the setting that has it is loaded",
+      "files": "label",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in",
+        "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[check-env:app-configuration\\] Loaded from",
+          "webpack sees 25 characters"
+        ],
+        "noOutput": [
+          "not-a-real-value|fake-(header|payload|signature)"
+        ],
+        "contents": {
+          "temp/fake-calls.txt": [
+            "&label=prod$"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a variable that is set stays, without a sign-in",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in",
+        "CONTOSO_API_URL": "mine"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[check-env:app-configuration\\] Kept the value that is already set: CONTOSO_API_URL",
+          "webpack sees 4 characters"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "a project with no options names the options, and passes",
+      "files": "defaults",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[check-env:app-configuration\\] Nothing to load\\. Set the \"endpoint\" and \"settings\" options in config/heft\\.json",
+          "webpack sees 0 characters"
+        ],
+        "files": [
+          "dist"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "the env-validator plugin checks a variable from the store before the build",
+      "files": "validator",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in",
+        "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[check-env:app-configuration\\] Loaded from[^\\n]*\\n\\[check-env:env-validator\\] Checked 1 variable with env\\.schema\\.json",
+          "webpack sees 16 characters"
+        ],
+        "noOutput": [
+          "not-a-real-value"
+        ]
+      }
+    },
+    {
+      "name": "settings that do not exist stop the build before anything is compiled, and each is named",
+      "files": "not-found",
+      "command": [
+        "--debug",
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in",
+        "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "does not have the setting \"no-such-setting\" \\(no label\\) for CONTOSO_OTHER \\(HTTP 404\\)",
+          "does not have the setting \"100% missing\" \\(no label\\) for CONTOSO_MORE \\(HTTP 404\\)"
+        ],
+        "noOutput": [
+          "\\[build:",
+          "not-a-real-value|fake-(header|payload|signature)"
+        ],
+        "noFiles": [
+          "lib",
+          "dist"
+        ],
+        "contents": {
+          "temp/fake-calls.txt": [
+            "^GET /kv/100%25%20missing\\?"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a reference to Key Vault fails the build, names the Key Vault plugin, and is not shown",
+      "files": "reference",
+      "command": [
+        "--debug",
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in",
+        "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "the setting \"Password\" \\(no label\\) for CONTOSO_PASSWORD is a reference to a secret in Azure Key Vault.*@andrewconnell/heft-key-vault-plugin"
+        ],
+        "noOutput": [
+          "\\[build:",
+          "not-a-real-value|fake-(header|payload|signature)",
+          "vault\\.azure\\.net"
+        ]
+      }
+    },
+    {
+      "name": "the build fails when nobody is signed in",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-out"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "Not signed in to Azure\\. .*az login"
+        ],
+        "noOutput": [
+          "\\[build:"
+        ],
+        "contents": {
+          "temp/fake-calls.txt": [
+            "^az "
+          ]
+        },
+        "noContents": {
+          "temp/fake-calls.txt": [
+            "GET"
+          ]
+        }
+      }
+    },
+    {
+      "name": "an address that is not an App Configuration store gets no token",
+      "files": "wrong-endpoint",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "The \"endpoint\" option is not the address of an Azure App Configuration store"
+        ],
+        "noOutput": [
+          "\\[build:"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "a connection string is refused, and not shown",
+      "files": "connection-string",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "The \"endpoint\" option is a connection string"
+        ],
+        "noOutput": [
+          "s3cr3t",
+          "abcd",
+          "\\[build:"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "a private value in the place of a variable is not shown, by the plugin or by Heft",
+      "files": "swapped",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "In entry 1 of the \"settings\" option"
+        ],
+        "noOutput": [
+          "s3cr3t",
+          "\\[build:"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "a misspelled option fails the build and names it",
+      "files": "misspelled",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "endPoint"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    }
+  ]
+}

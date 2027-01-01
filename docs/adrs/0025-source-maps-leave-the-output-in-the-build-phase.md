@@ -69,10 +69,7 @@ Options 1 and A.
 - A map in a form that the plugin does not know, such as a compressed one, is published without a word. A search for maps in any form is not possible
 - The check of the access level does not see SAS tokens, a CDN with its own rights, or a later change
 - A new Azure cloud needs a new version of the plugin
-
-**Follow-up**
-
-- The sign-in is the same file as in the Key Vault plugin. Decide with #34 whether it becomes a shared package
+- The sign-in is a checked copy of the one in the Key Vault plugin. See ADR [0026](0026-plugins-share-code-as-checked-copies.md)
 
 ## References
 

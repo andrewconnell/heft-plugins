@@ -17,5 +17,6 @@
   "heft-plugins/dev-server-plugin": "0.0.0",
   "heft-plugins/path-aliases-plugin": "0.0.0",
   "heft-plugins/license-checker-plugin": "0.0.0",
+  "heft-plugins/app-configuration-plugin": "0.0.0",
   "heft-plugins/source-map-upload-plugin": "0.0.0"
 }
