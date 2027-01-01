@@ -61,9 +61,32 @@ function findNext(root: string): Resolve {
   return (load(file) as { sync: Resolve }).sync;
 }
 
+const reported = new Set<string>();
+
+/**
+ * Jest drops an error that a resolver throws, and says only that it cannot
+ * find a module, often one that has nothing to do with the cause. So write
+ * the message too, once for each project, because Jest asks for many modules.
+ */
+function report(root: string, error: unknown): void {
+  const message = error instanceof Error ? error.message : String(error);
+  const key = `${root}\n${message}`;
+  if (reported.has(key)) return;
+  reported.add(key);
+  process.stderr.write(`${message}\n`);
+}
+
 function findProject(root: string): IProject {
   let project = projects.get(root);
-  if (!project) projects.set(root, (project = { aliases: readAliasesFile(root), next: findNext(root) }));
+  if (!project) {
+    try {
+      project = { aliases: readAliasesFile(root), next: findNext(root) };
+    } catch (error) {
+      report(root, error);
+      throw error;
+    }
+    projects.set(root, project);
+  }
   return project;
 }
 
@@ -72,8 +95,9 @@ export function sync(request: string, options: IResolverOptions): string {
   const { rootDir, basedir } = options;
   if (!rootDir) return heftResolver(request, options);
   const { aliases, next } = findProject(rootDir);
-  if (!isInstalled(rootDir, basedir)) {
-    for (const target of findTargets(aliases, request, path.join(rootDir, JEST_FOLDER))) {
+  const output = path.join(rootDir, JEST_FOLDER);
+  if (!isInstalled(rootDir, basedir, output)) {
+    for (const target of findTargets(aliases, request, output)) {
       try {
         return options.defaultResolver(target.replace(/([\\/])__mocks__[\\/]([^\\/]+)$/, '$1$2'), options);
       } catch (error) {

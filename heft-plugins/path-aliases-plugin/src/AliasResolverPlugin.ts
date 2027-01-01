@@ -50,7 +50,7 @@ export default class AliasResolverPlugin {
     // node_modules.
     resolver.getHook('normal-resolve').tapAsync(NAME, (request, context, callback) => {
       const { request: name, path: issuer } = request;
-      if (!name || (issuer && isInstalled(this.#root, issuer))) return callback();
+      if (!name || (issuer && isInstalled(this.#root, issuer, outDir))) return callback();
 
       let targets = findTargets(aliases, name, outDir);
       // webpack asks for the folder @Images, and the alias is @Images/*

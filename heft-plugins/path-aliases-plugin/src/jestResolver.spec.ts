@@ -5,8 +5,18 @@ import { writeAliasesFile } from './aliasesFile.js';
 import { sync } from './jestResolver.js';
 
 let root: string;
-beforeEach(() => void (root = mkdtempSync(path.join(tmpdir(), 'jest-resolver-'))));
-afterEach(() => rmSync(root, { recursive: true }));
+/** What the resolver wrote to the error output. */
+let written: string[];
+const originalWrite = process.stderr.write;
+beforeEach(() => {
+  root = mkdtempSync(path.join(tmpdir(), 'jest-resolver-'));
+  written = [];
+  process.stderr.write = ((text: string) => written.push(text) > 0) as typeof process.stderr.write;
+});
+afterEach(() => {
+  process.stderr.write = originalWrite;
+  rmSync(root, { recursive: true });
+});
 
 function write(...files: string[]): void {
   for (const file of files) {
@@ -71,9 +81,11 @@ describe('the Jest resolver', () => {
     const folder = path.join(root, 'node_modules/@andrewconnell/jest-config-spfx');
     mkdirSync(folder, { recursive: true });
     writeFileSync(path.join(folder, 'package.json'), '{}');
-    expect(() => resolve('lodash')).toThrow(
-      '@andrewconnell/heft-path-aliases-plugin needs lib/resolver.js of @andrewconnell/jest-config-spfx, and the installed version does not have it. Update both packages.'
-    );
+    const message =
+      '@andrewconnell/heft-path-aliases-plugin needs lib/resolver.js of @andrewconnell/jest-config-spfx, and the installed version does not have it. Update both packages.';
+    for (const request of ['lodash', 'react']) expect(() => resolve(request)).toThrow(message);
+    // Jest hides what a resolver throws
+    expect(written).toEqual([`${message}\n`]);
   });
 
   it('gives the mocked module for an import of its mock, as the resolver of Heft does', () => {
@@ -96,7 +108,26 @@ describe('the Jest resolver', () => {
     expect(sync('some-package', { basedir: root, defaultResolver })).toBe('package some-package');
   });
 
-  it('says what to do when the plugin did not run', () => {
-    expect(() => resolve('@Store/Store')).toThrow('temp/heft-path-aliases-plugin.json does not exist. Add the task of the plugin to config/heft.json');
+  it('says what to do when the plugin did not run, once, and looks again', () => {
+    const message = 'temp/heft-path-aliases-plugin.json does not exist. Add the task of the plugin to config/heft.json';
+    for (const request of ['@Store/Store', 'lodash']) expect(() => resolve(request)).toThrow(message);
+    expect(written).toHaveLength(1);
+    expect(written[0]).toContain(message);
+
+    writeAliasesFile(root, ALIASES);
+    expect(resolve('lodash')).toBe('package lodash');
+  });
+
+  it('finds the output when that folder is a symlink to another place', () => {
+    writeAliasesFile(root, ALIASES);
+    const outside = mkdtempSync(path.join(tmpdir(), 'output-'));
+    try {
+      mkdirSync(path.join(outside, 'store'));
+      writeFileSync(path.join(outside, 'store/Store.js'), '');
+      symlinkSync(outside, path.join(root, 'lib-commonjs'), 'junction');
+      expect(sync('@Store/Store', { basedir: path.join(outside, 'store'), rootDir: root, defaultResolver })).toBe('lib-commonjs/store/Store.js');
+    } finally {
+      rmSync(outside, { recursive: true });
+    }
   });
 });

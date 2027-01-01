@@ -70,6 +70,8 @@ If the file exists, add only `resolver`. The task in `config/heft.json` is neede
 
 It works with [`@andrewconnell/jest-config-spfx`](https://heftplugins.andrewconnell.com/plugins/jest-config-spfx/), which has a resolver of its own for localized strings. Keep `extends` on that package and add the line. When the package is installed, this resolver hands over to the other one.
 
+An alias to a `.mts` file works in the bundle and not in Jest, because TypeScript always writes such a file as an ES module.
+
 Jest has room for one resolver. If your config already has another one, keep that, and repeat the aliases in `moduleNameMapper`. Jest runs the files in `lib-commonjs`:
 
 ```json
@@ -171,11 +173,11 @@ SPFx 1.22 does not create `temp/static-asset-ts`. Leave that path out there.
 
 - **`An alias in "paths" of … points to a folder or file that does not exist: …`** Correct the path in `tsconfig.json`. The message says where it starts. If you do not need the alias, remove it.
 - **`The bundle has no aliases, because the task "path-aliases" failed`** from `[build:webpack]`: the error of `[build:path-aliases]` says what to correct.
-- **`needs lib/resolver.js of @andrewconnell/jest-config-spfx`** in a test: the two packages do not fit together. Install the newest version of both.
+- **`needs lib/resolver.js of @andrewconnell/jest-config-spfx`** in a test run: the two packages do not fit together. Install the newest version of both. Jest hides errors of a resolver, so the message is a line of its own, and each test file fails with a misleading `Cannot find module '…'`, which can name any package.
 - **`TS2307: Cannot find module '@…'` from TypeScript:** for a style or an image, see [Styles and images](#styles-and-images). Otherwise the file does not exist, or the alias is spelled in another way.
 - **`Module not found: Error: Can't resolve '@…'` from webpack:** the output must have the `Found … aliases` line with that alias. If it does, the file is not in `lib`. TypeScript writes its own output and `.json` files there, and SPFx copies images. Add other file types to `staticAssetsToCopy` in `config/typescript.json`. If you just added the alias, start `heft start` again.
 - **`Cannot find module '@…' from 'lib-commonjs/…'` in a test:** set up [Jest](#jest).
-- **`temp/heft-path-aliases-plugin.json does not exist`:** Jest has the resolver, and the plugin did not run. Add the task to `config/heft.json`, and run `npx heft test`, which builds first.
+- **`temp/heft-path-aliases-plugin.json does not exist`** in a test run: Jest has the resolver, and the plugin did not run. Add the task to `config/heft.json`, and run `npx heft test`, which builds first. Here too, the message is a line of its own next to a misleading `Cannot find module '…'`.
 - **`The $['resolver'] option was not found`:** the package is not installed, or the name in `config/jest.config.json` is wrong. It ends with `/jest-resolver`.
 - **`Skipped, because it does not exist: …`** The build passes. Another path of the same alias exists. Remove the path that does not, if you do not need it.
 - **`Nothing to do: … has no "paths"`:** the build passes. Add `paths`, or set `tsconfig` to the file that has them.

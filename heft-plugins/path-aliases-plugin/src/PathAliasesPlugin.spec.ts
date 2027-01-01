@@ -206,6 +206,23 @@ describe('PathAliasesPlugin', () => {
     }
   });
 
+  it('bundles the output when that folder is a symlink to another place', async () => {
+    const output = mkdtempSync(path.join(tmpdir(), 'output-'));
+    try {
+      writeFileSync(path.join(output, 'main.js'), STORE['lib/main.js']);
+      writeFileSync(path.join(output, 'Store.js'), "export const store = 'linked output';");
+      const files = { 'tsconfig.json': tsconfig({ '@Store/*': ['./*'] }, { outDir: './out' }), 'webpack.config.js': CONFIG.replace('./lib/main.js', './out/main.js') };
+      await withProject(files, async ({ heft, build, result, problems }) => {
+        symlinkSync(output, path.join(heft.root, 'out'), 'junction');
+        await build();
+        expect(problems).toEqual([]);
+        expect(result()).toBe('linked output');
+      });
+    } finally {
+      rmSync(output, { recursive: true });
+    }
+  });
+
   it('reports an import that no target has, as webpack does', async () => {
     await withProject({ ...STORE, 'lib/main.js': "import '@Store/Gone';" }, async ({ build, problems }) => {
       await build();

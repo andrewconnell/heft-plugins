@@ -93,6 +93,23 @@
       }
     },
     {
+      "name": "a Jest config with the resolver and no task for the plugin fails, and says to add the task",
+      "files": "no-task",
+      "command": [
+        "test",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "heft-path-aliases-plugin: temp/heft-path-aliases-plugin\\.json does not exist\\. Add the task of the plugin to config/heft\\.json"
+        ],
+        "noOutput": [
+          "\\[build:path-aliases\\]"
+        ]
+      }
+    },
+    {
       "name": "an alias to a folder that does not exist fails the build and is named",
       "files": "missing-folder",
       "command": [

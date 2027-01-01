@@ -191,9 +191,13 @@ function realPath(folder: string): string {
  * so that they have no aliases. A package that is linked from another
  * folder, as `npm link` does, has a path without node_modules. Everything
  * outside the project is therefore a package. The project can have a symlink
- * in its own path.
+ * in its own path, and `output`, the folder with its compiled code, can be a
+ * symlink to another place.
  */
-export function isInstalled(root: string, folder: string): boolean {
-  const relative = within(realPath(root), realPath(folder));
-  return relative === undefined || relative.split(path.sep).includes('node_modules');
+export function isInstalled(root: string, folder: string, output: string): boolean {
+  const real = realPath(folder);
+  return [root, output].every((own) => {
+    const relative = within(realPath(own), real);
+    return relative === undefined || relative.split(path.sep).includes('node_modules');
+  });
 }

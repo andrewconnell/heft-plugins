@@ -181,17 +181,25 @@ describe('isInstalled', () => {
     write({ 'project/lib/main.js': '', 'project/node_modules/one/index.js': '', 'shared/index.js': '' });
     const project = path.join(root, 'project');
     symlinkSync(path.join(root, 'shared'), path.join(project, 'node_modules/shared'), 'junction');
-    expect(isInstalled(project, path.join(project, 'lib'))).toBe(false);
-    expect(isInstalled(project, path.join(project, 'node_modules/one'))).toBe(true);
-    expect(isInstalled(project, path.join(project, 'node_modules/shared'))).toBe(true);
-    expect(isInstalled(project, path.join(root, 'shared'))).toBe(true);
+    expect(isInstalled(project, path.join(project, 'lib'), path.join(project, 'lib'))).toBe(false);
+    expect(isInstalled(project, path.join(project, 'node_modules/one'), path.join(project, 'lib'))).toBe(true);
+    expect(isInstalled(project, path.join(project, 'node_modules/shared'), path.join(project, 'lib'))).toBe(true);
+    expect(isInstalled(project, path.join(root, 'shared'), path.join(project, 'lib'))).toBe(true);
+  });
+
+  it('knows the output when that folder is a symlink to another place', () => {
+    write({ 'project/src/main.ts': '', 'output/store/Store.js': '' });
+    const project = path.join(root, 'project');
+    symlinkSync(path.join(root, 'output'), path.join(project, 'lib'), 'junction');
+    expect(isInstalled(project, path.join(root, 'output/store'), path.join(project, 'lib'))).toBe(false);
+    expect(isInstalled(project, path.join(project, 'lib/store'), path.join(project, 'lib'))).toBe(false);
   });
 
   it('knows the code of a project that is opened through a symlink', () => {
     write({ 'real/lib/main.js': '' });
     symlinkSync(path.join(root, 'real'), path.join(root, 'link'), 'junction');
     for (const [project, folder] of [['link', 'real/lib'], ['real', 'link/lib'], ['link', 'link/lib']] as const) {
-      expect(isInstalled(path.join(root, project), path.join(root, folder))).toBe(false);
+      expect(isInstalled(path.join(root, project), path.join(root, folder), path.join(root, project, 'lib'))).toBe(false);
     }
   });
 });
