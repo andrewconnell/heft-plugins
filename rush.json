@@ -87,6 +87,11 @@
       "packageName": "@andrewconnell/heft-key-vault-plugin",
       "projectFolder": "heft-plugins/key-vault-plugin",
       "reviewCategory": "plugins"
+    },
+    {
+      "packageName": "@andrewconnell/heft-version-sync-plugin",
+      "projectFolder": "heft-plugins/version-sync-plugin",
+      "reviewCategory": "plugins"
     }
   ]
 }
