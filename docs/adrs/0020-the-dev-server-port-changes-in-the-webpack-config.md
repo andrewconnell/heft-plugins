@@ -1,7 +1,8 @@
 ---
 number: "0020"
 title: The dev server port changes in the webpack config, and a port in use ends Heft
-status: Proposed
+status: Accepted
+approval_date: 2027-01-01
 ---
 
 # The dev server port changes in the webpack config, and a port in use ends Heft
