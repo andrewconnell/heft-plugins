@@ -149,6 +149,11 @@
   }
   .js [data-toc-group] > * { min-height: 0; overflow: hidden; }
   .js [data-toc-group][data-open] { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
+  /* The card on a small screen glides open, but closes at once: a link in
+     it goes to a heading, which would move while the card still closes. */
+  .js .contents-card { display: grid; grid-template-rows: 0fr; visibility: hidden; }
+  .contents-card > * { min-height: 0; overflow: hidden; }
+  .js .contents-card[data-open="true"] { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows 300ms cubic-bezier(0.32, 0.72, 0, 1); }
 }
 
 /* Anything that scrolls by itself. Shows only where the system keeps
@@ -167,5 +172,5 @@
 
 /* after the utilities, because the elements also have a display utility */
 @layer utilities {
-  html:not(.js) .needs-js { display: none; }
+  html:not(.js) .needs-js, .js .without-js { display: none; }
 }

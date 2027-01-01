@@ -62,7 +62,9 @@ test("copies the install command and the agent prompt", async ({ page, context }
 test("shows the runbook, and copies it and the agent prompt", async ({ page, context, request, isMobile }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto(PLUGIN);
-  await page.getByRole("navigation", { name: isMobile ? "On this page" : "Table of contents" }).getByRole("link", { name: "Agent runbook" }).click();
+  const contents = page.getByRole("navigation", { name: "Table of contents" });
+  if (isMobile) await contents.getByRole("button").click();
+  await contents.getByRole("link", { name: "Agent runbook" }).click();
   const runbook = page.getByRole("region", { name: "Agent runbook" });
   await expect(runbook.getByRole("heading", { name: "Agent runbook" })).toBeInViewport();
   await runbook.getByRole("button", { name: "Copy agent prompt" }).click();
@@ -214,17 +216,34 @@ test.describe("contents list", () => {
       )
       .toBeLessThanOrEqual(1);
   });
+});
 
-  test("shows every link without JavaScript", async ({ browser }) => {
-    const context = await browser.newContext({ javaScriptEnabled: false });
-    const page = await context.newPage();
-    await page.goto(PLUGIN);
-    const links = list(page).getByRole("link");
-    expect(await links.count()).toBeGreaterThan(8);
-    for (const link of await links.all()) await expect(link).toBeVisible();
-    await expect(page.getByRole("progressbar")).toBeHidden();
-    await context.close();
-  });
+test("the contents card leads to a section", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "a wide screen has the list");
+  // the card must be closed before the page scrolls, also with motion
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(PLUGIN);
+  const card = page.getByRole("navigation", { name: "Table of contents" });
+  await expect(card.getByRole("link")).toHaveCount(0);
+  await card.getByRole("button", { name: "Table of Contents" }).tap();
+  await card.getByRole("link", { name: "Options" }).tap();
+  await expect(card.getByRole("link")).toHaveCount(0);
+  const top = () => page.getByRole("heading", { name: "Options", exact: true }).evaluate((heading) => Math.round(heading.getBoundingClientRect().top));
+  // where scroll-padding-top puts it, below the page's header
+  await expect.poll(top).toBe(96);
+  await page.waitForTimeout(500);
+  expect(await top()).toBe(96);
+});
+
+test("the contents list shows every link without JavaScript", async ({ browser, contextOptions }) => {
+  const context = await browser.newContext({ ...contextOptions, javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto(PLUGIN);
+  const links = page.getByRole("navigation", { name: "Table of contents" }).getByRole("link");
+  expect(await links.count()).toBeGreaterThan(8);
+  for (const link of await links.all()) await expect(link).toBeVisible();
+  await expect(page.getByRole("progressbar")).toBeHidden();
+  await context.close();
 });
 
 test("the runbook is where the agent prompt says", async ({ request }) => {

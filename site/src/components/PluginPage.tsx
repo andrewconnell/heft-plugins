@@ -3,6 +3,7 @@ import { npmUrl, shortName } from "../content/site";
 import type { PluginPage as Plugin } from "../content/types";
 import { CommandChip } from "./CommandChip";
 import { Contents } from "./Contents";
+import { ContentsCard } from "./ContentsCard";
 import { CopyButton } from "./CopyButton";
 import { Facts } from "./Facts";
 import { Markdown } from "./Markdown";
@@ -61,17 +62,7 @@ export function PluginPage({ plugin }: { plugin: Plugin }) {
       </div>
       <PluginSlug value={plugin.slug}>
         <div className="gap-12 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)]">
-          <nav aria-label="On this page" className="mb-10 lg:hidden">
-            <ul className="flex flex-wrap gap-x-5 text-sm">
-              {contents.map((section) => (
-                <li key={section.id}>
-                  <a href={`#${section.id}`} className="inline-flex min-h-9 items-center rounded-sm text-muted transition-colors hover:text-content">
-                    {section.title}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          <ContentsCard entries={contents} className="mb-10 lg:hidden" />
           <div className="hidden lg:block">
             <Contents entries={contents} className="sticky top-24 max-h-[calc(100dvh-7rem)]" />
           </div>

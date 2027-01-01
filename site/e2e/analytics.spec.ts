@@ -204,6 +204,16 @@ test("code buttons reach Ahrefs and GA4", async ({ page, context }) => {
   expect((await ga4Events(page)).map(([, name]) => name).sort()).toEqual(["code_block_copy", "code_block_toggle_linenos", "code_block_toggle_wrap"]);
 });
 
+test("a click in the contents list reaches Ahrefs and GA4", async ({ page, context }) => {
+  await serve(context, { region: "row" });
+  await page.goto(PLUGIN);
+  await consentReady(page);
+  await page.getByRole("navigation", { name: "Table of contents" }).getByRole("link", { name: "Options" }).click();
+  const props = { plugin: "stylelint", headingId: "options" };
+  await expect.poll(() => ahrefsEvents(page)).toEqual([["toc/nav_click", { props }]]);
+  expect(await ga4Events(page)).toEqual([["event", "toc_nav_click", props]]);
+});
+
 test("an event sent before the consent script loads is not lost", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   let release = () => {};

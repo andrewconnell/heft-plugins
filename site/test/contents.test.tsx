@@ -2,6 +2,7 @@
 import { act, StrictMode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Contents } from "../src/components/Contents";
+import { ContentsCard } from "../src/components/ContentsCard";
 import { PluginSlug } from "../src/components/PluginSlug";
 import { type ContentsEntry, contentsOf } from "../src/content/contents.ts";
 import { parseMarkdown } from "../src/content/markdown.ts";
@@ -157,4 +158,25 @@ it("stops listening when it goes away", () => {
   expect(listening.size).toBe(0);
   add.mockRestore();
   remove.mockRestore();
+});
+
+it("opens the phone's card, and closes it after a link, which it counts", async () => {
+  const { container, unmount } = mount(
+    <PluginSlug value="stylelint">
+      <ContentsCard entries={ENTRIES} />
+    </PluginSlug>,
+  );
+  const button = container.querySelector("button");
+  const expanded = () => button?.getAttribute("aria-expanded");
+  expect(document.getElementById(button?.getAttribute("aria-controls") ?? "")?.querySelectorAll("a").length).toBe(6);
+  expect(expanded()).toBe("false");
+  await act(async () => button?.click());
+  expect(expanded()).toBe("true");
+  await act(async () => button?.click());
+  expect(expanded()).toBe("false");
+  await act(async () => button?.click());
+  await click(container, "options");
+  expect(expanded()).toBe("false");
+  expect(sendEvent.mock.calls).toEqual([["toc/nav_click", { props: { plugin: "stylelint", headingId: "options" } }]]);
+  unmount();
 });
