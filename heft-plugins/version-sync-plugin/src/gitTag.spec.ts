@@ -58,7 +58,7 @@ describe('findTag', () => {
     git(repo, 'tag', 'v2.0.0');
     git(repo, 'checkout', 'main');
     commit();
-    expect(await findTag(repo, 'app')).toMatchObject({ name: 'v1.1.0', full: '1.1.0' });
+    expect(await findTag(repo, 'app')).toMatchObject({ name: 'v1.1.0', full: '1.1.0', shallow: false });
   });
 
   it('works in a folder of the repo, and ignores settings for the output of git', async () => {
@@ -91,7 +91,7 @@ describe('findTag', () => {
     await expect(findTag(clone, 'app')).rejects.toThrow('this clone is shallow');
     git(repo, 'tag', 'v1.1.0');
     git(clone, 'fetch', '--depth=1', 'origin', 'tag', 'v1.1.0');
-    expect((await findTag(clone, 'app')).name).toBe('v1.1.0');
+    expect(await findTag(clone, 'app')).toMatchObject({ name: 'v1.1.0', shallow: true });
   });
 
   it('passes on what Git says', async () => {

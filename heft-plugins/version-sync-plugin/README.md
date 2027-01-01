@@ -90,7 +90,9 @@ It changes only the text of the version. Comments, indentation, line endings and
 
 It changes files of your project, so commit the result. It does not change `package-lock.json`: after a fix of `package.json`, run `npm install --package-lock-only`.
 
-`fix` follows the source, also when that gives a lower version. In a new project with `source` at its default, `1.0.0.0` becomes `0.0.1.0`. Set the version in `package.json` first if the solution is already in an app catalog, where an update needs a higher version.
+**`fix` follows the source, also when that gives a lower version.** The build passes with a warning that names both versions, because SharePoint does not upgrade a solution to a lower one. In a new project with `source` at its default, `1.0.0.0` becomes `0.0.1.0`. If the solution is already in an app catalog, set the version in `package.json` first.
+
+A file is replaced in one step, so a build that is stopped does not leave half a file. The build needs write access to the file and its folder.
 
 ### Which Git tag counts
 
@@ -99,8 +101,9 @@ It changes files of your project, so commit the result. It does not change `pack
 - **In a monorepo, tags with the name of the package win.** For a package `@contoso/my-app`, those are `my-app@1.2.3`, `my-app-v1.2.3`, `my-app/v1.2.3`, and the same with `@contoso/my-app`. When there is one, tags without a name are ignored. Tags with another name never count
 - **No tag, no Git or no repo fails the build.** The plugin only reads from Git. It never creates a tag or a commit
 - **A build server often has no tags,** because it clones only the last commit. Fetch the full history. In GitHub Actions, set `fetch-depth: 0` for `actions/checkout`
+- **In a shallow clone, a higher tag can be missing.** The plugin then uses a lower one, and warns that the clone is shallow. Fetch the full history
 
-With `git-tag` and without `fix`, a build fails between the commit that raises the version and its tag. Create the tag before you build, or use `fix`.
+With `git-tag` and without `fix`, a build fails between the commit that raises the version and its tag. Create the tag before you build. `fix` does not help here: it goes back to the version of the last tag.
 
 ## Examples
 
@@ -130,8 +133,10 @@ Take the version of a release from its Git tag:
 ## Troubleshooting
 
 - **`The versions are those of a new SPFx project, and they differ: …`** A warning, and the build passes. See [Configure](#configure).
-- **`"solution.version" in config/package-solution.json is "…", and the version in package.json is …`** Correct the one that is wrong, or turn on `fix`.
-- **`"version" in package.json is "…", and the version in the Git tag … is …`** The `source` is `git-tag`. Change the file, create the tag for the new version, or turn on `fix`.
+- **`"solution.version" in config/package-solution.json is "…", and the version in package.json is …`** Correct the one that is wrong. `fix` can do it when `package.json` has the right one.
+- **`"version" in package.json is "…", and the version in the Git tag … is …`** The `source` is `git-tag`. Create the tag for the new version, or change the file. `fix` changes the file to the version of the tag.
+- **`"fix" lowered "…" in …`** A warning, and the build passes. The version in the source is lower than the one that the file had. If you raised the version, restore the file, and then create the tag, or with the default `source` set the version in `package.json`.
+- **`This clone is shallow, so a higher tag than … can be missing.`** A warning. Fetch the full history and the tags, such as with `fetch-depth: 0` for `actions/checkout`.
 - **`The "source" option is "git-tag", and the version could not be read: …`** The message has the reason:
   - `no tag with a version …`: create a tag, or fetch the tags. See [Which Git tag counts](#which-git-tag-counts)
   - `this clone is shallow …`: fetch the full history and the tags
@@ -143,7 +148,7 @@ Take the version of a release from its Git tag:
 - **`"version" in package.json is "…", which is not a version such as 1.2.3.`** It needs three numbers, without a `v`.
 - **`Nothing to check: there is no config/package-solution.json.`** The build passes. SPFx reads the solution only from that path.
 - **`Could not read …`** The file is not valid JSON or not UTF-8 text, or the build has no access. Comments are allowed.
-- **`Could not write …`** The file is read-only. Change that, or turn off `fix`.
+- **`Could not write …`** The file is read-only, or the build cannot create a file in its folder. Change that, or turn off `fix`. With `git-tag`, the message also says when `package.json` was already changed.
 - **`heft package-solution` packs the old version.** The `package-solution` phase does not have `"phaseDependencies": ["check-version"]`.
 - **`heft start` does not notice a new tag.** Start it again. Start it again too when you change `package.json` and the web parts must show the new version: SPFx reads that file once.
 

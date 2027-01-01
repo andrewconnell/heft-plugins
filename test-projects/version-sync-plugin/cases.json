@@ -63,7 +63,7 @@
       }
     },
     {
-      "name": "fix writes the solution version, and not that of the feature",
+      "name": "fix writes the solution version and not that of the feature, and warns that it is lower",
       "files": "fix",
       "command": [
         "test",
@@ -73,7 +73,8 @@
       "expect": {
         "build": "passes",
         "output": [
-          "\\[check-version:version-sync\\] Changed \"solution\\.version\" in config/package-solution\\.json from 1\\.0\\.0\\.0 to 0\\.0\\.1\\.0"
+          "\\[check-version:version-sync\\] Changed \"solution\\.version\" in config/package-solution\\.json from 1\\.0\\.0\\.0 to 0\\.0\\.1\\.0",
+          "\\[check-version:version-sync\\] Warning: \"fix\" lowered \"solution\\.version\" in config/package-solution\\.json from 1\\.0\\.0\\.0 to 0\\.0\\.1\\.0\\. SharePoint"
         ],
         "files": [
           "dist"

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, stat, writeFileSync, type Stats } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, stat, writeFileSync, type Stats } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import type { HeftConfiguration, IGlobOptions, IHeftTaskPlugin, IHeftTaskSession } from '@rushstack/heft';
@@ -31,6 +31,8 @@ export interface IFakeHeftSetup {
    * Heft never calls back for a plugin that the project does not use.
    */
   accessors?: Record<string, object>;
+  /** The version that Heft keeps to, also after package.json changed. */
+  staleVersion?: string;
 }
 
 /** Applies `plugin` to a new project that holds `files`, then calls `use`. */
@@ -39,7 +41,7 @@ export async function withFakeHeft<TOptions extends object>(
   options: TOptions | undefined,
   files: Record<string, string>,
   use: (heft: IFakeHeft) => Promise<void>,
-  { production = false, accessors = {} }: IFakeHeftSetup = {}
+  { production = false, accessors = {}, staleVersion }: IFakeHeftSetup = {}
 ): Promise<void> {
   const root = mkdtempSync(path.join(tmpdir(), 'fake-heft-'));
   const hooks = new Map<string, (runOptions: unknown) => Promise<void>>();
@@ -104,7 +106,14 @@ export async function withFakeHeft<TOptions extends object>(
 
   try {
     for (const [file, text] of Object.entries(files)) heft.write(file, text);
-    plugin.apply(session, { buildFolderPath: root } as HeftConfiguration, options);
+    const configuration = {
+      buildFolderPath: root,
+      get projectPackageJson() {
+        const packageJson = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf-8')) as { version: string };
+        return { ...packageJson, version: staleVersion ?? packageJson.version };
+      }
+    } as unknown as HeftConfiguration;
+    plugin.apply(session, configuration, options);
     // Heft applies every plugin first, and then gives access.
     for (const request of requests) request();
     await use(heft);

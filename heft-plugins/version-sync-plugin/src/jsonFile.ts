@@ -1,5 +1,6 @@
 import { isUtf8 } from 'node:buffer';
-import { readFile, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { access, chmod, constants, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { parseTree, printParseErrorCode, type Node, type ParseError } from 'jsonc-parser';
 
 const MARK: string = '\uFEFF';
@@ -43,9 +44,31 @@ export function findString(text: string, keys: string[]): IJsonString | undefine
   return node?.type === 'string' ? { value: node.value as string, offset: start + node.offset, length: node.length } : undefined;
 }
 
+/**
+ * Replaces the file in one step, so that a write that fails or is stopped
+ * never leaves an empty or half file, and no reader sees one.
+ */
+async function writeWhole(path: string, text: string): Promise<void> {
+  // A rename over a link would replace the link, and not the file.
+  const target = await realpath(path);
+  // A rename does not look at the access to the file that it replaces.
+  await access(target, constants.W_OK);
+  const { mode } = await stat(target);
+  // In the same folder, because a rename cannot cross file systems.
+  const temporary = `${target}.${process.pid}-${randomUUID()}.tmp`;
+  try {
+    await writeFile(temporary, text, { flag: 'wx', flush: true });
+    await chmod(temporary, mode & 0o7777);
+    await rename(temporary, target);
+  } catch (error) {
+    await rm(temporary, { force: true });
+    throw error;
+  }
+}
+
 /** Writes `text` with one string replaced, and everything else as it is. */
 export async function replaceString(path: string, text: string, { offset, length }: IJsonString, value: string): Promise<string> {
   const changed = text.slice(0, offset) + JSON.stringify(value) + text.slice(offset + length);
-  await writeFile(path, changed);
+  await writeWhole(path, changed);
   return changed;
 }

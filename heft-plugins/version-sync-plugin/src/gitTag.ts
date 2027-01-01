@@ -45,13 +45,16 @@ export function pickTag(names: string[], packageName: string): ITag | undefined 
   return tags.sort((a, b) => compareVersions(b.version, a.version))[0];
 }
 
-/** Finds the tag in the history of the current commit, or throws. */
-export async function findTag(root: string, packageName: string): Promise<ITag> {
+/**
+ * Finds the tag in the history of the current commit, or throws. In a
+ * shallow clone, a higher tag can be missing.
+ */
+export async function findTag(root: string, packageName: string): Promise<ITag & { shallow: boolean }> {
   // `git tag` would follow the user's settings for columns and order.
   const names = await git(root, 'for-each-ref', '--merged=HEAD', '--format=%(refname:strip=2)', 'refs/tags');
   const tag = pickTag(names.split('\n'), packageName);
-  if (tag) return tag;
   const shallow = (await git(root, 'rev-parse', '--is-shallow-repository')) === 'true';
+  if (tag) return { ...tag, shallow };
   throw new Error(
     shallow
       ? 'this clone is shallow, and the commits that it has have no version tag. Fetch the full history and the tags, such as with "fetch-depth: 0" for actions/checkout'

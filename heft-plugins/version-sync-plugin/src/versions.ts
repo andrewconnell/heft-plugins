@@ -45,6 +45,11 @@ function compareIdentifiers(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+/** Whether the change lowers a version. Nothing is lower than text that is not one. */
+export function isLower(version: IVersion, than: IVersion | undefined): boolean {
+  return than !== undefined && compareVersions(version, than) < 0;
+}
+
 /** The order of semantic versions: negative when `a` is the lower one. */
 export function compareVersions(a: IVersion, b: IVersion): number {
   const [aCore, bCore] = [a.core.split('.'), b.core.split('.')];

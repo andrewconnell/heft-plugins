@@ -1,9 +1,9 @@
 import * as path from 'node:path';
 import type { HeftConfiguration, IHeftTaskPlugin, IHeftTaskSession } from '@rushstack/heft';
 import { findTag } from './gitTag.js';
-import { forgetPackageJson } from './heftCache.js';
+import { reloadPackageJson } from './heftCache.js';
 import { findString, readText, replaceString, type IJsonString } from './jsonFile.js';
-import { parseVersion, solutionCore, toSolutionVersion, type IVersion } from './versions.js';
+import { isLower, parseVersion, solutionCore, toSolutionVersion, type IVersion } from './versions.js';
 
 export const PLUGIN_NAME: string = 'version-sync-plugin';
 
@@ -39,15 +39,20 @@ interface IDifference {
   text: string;
   found: IJsonString;
   wanted: string;
+  /** Whether `wanted` is a lower version than the one in the file. */
+  lowers: boolean;
 }
+
+const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 export default class VersionSyncPlugin implements IHeftTaskPlugin<IVersionSyncPluginOptions> {
   public apply(
     { hooks, logger }: IHeftTaskSession,
-    { buildFolderPath: root }: HeftConfiguration,
+    heftConfiguration: HeftConfiguration,
     options: IVersionSyncPluginOptions = {}
   ): void {
     const { fix = false, source = 'package.json' } = options;
+    const { buildFolderPath: root } = heftConfiguration;
 
     const read = async (file: string): Promise<string | undefined> => {
       try {
@@ -66,25 +71,49 @@ export default class VersionSyncPlugin implements IHeftTaskPlugin<IVersionSyncPl
       }
     };
 
-    const write = async ({ file, name, text, found, wanted }: IDifference): Promise<string> => {
+    const warnLower = (file: string, name: string, before: string, after: string): void => {
+      const advice =
+        source === 'git-tag' ? 'restore the file, and create the tag for the new version before you build' : `restore the file, and set the right version in ${PACKAGE}`;
+      logger.emitWarning(
+        new Error(
+          `"fix" lowered "${name}" in ${file} from ${before} to ${after}. SharePoint does not upgrade a solution to a lower version. If this is wrong, ${advice}.`
+        )
+      );
+    };
+
+    const write = async ({ file, name, text, found, wanted, lowers }: IDifference): Promise<string> => {
       try {
         const changed = await replaceString(path.join(root, file), text, found, wanted);
         logger.terminal.writeLine(`Changed "${name}" in ${file} from ${found.value} to ${wanted}`);
+        if (lowers) warnLower(file, name, found.value, wanted);
         return changed;
       } catch (error) {
         throw new Error(
-          `Could not write ${file}: ${(error as Error).message}. Make it a file that the build can write, or remove the "fix" option in config/heft.json.`
+          `Could not write ${file}, which still has ${found.value}: ${(error as Error).message}. Make it a file that the build can write, or remove the "fix" option in config/heft.json.`
         );
       }
     };
 
-    const reloadPackageJson = (): void => {
+    const applyFix = async (inputs: IInputs, differences: IDifference[]): Promise<void> => {
+      let written: IDifference | undefined;
+      for (const difference of differences) {
+        let changed: string;
+        try {
+          changed = await write(difference);
+        } catch (error) {
+          if (!written) throw error;
+          throw new Error(`${written.file} was changed to ${written.wanted}, and ${difference.file} was not. ${(error as Error).message}`);
+        }
+        written = difference;
+        if (difference.file === SOLUTION) inputs.solution = changed;
+        else inputs.package = changed;
+      }
+      const inPackage = differences.find(({ file }) => file === PACKAGE);
+      if (!inPackage) return;
       try {
-        forgetPackageJson();
+        reloadPackageJson(heftConfiguration, inPackage.wanted);
       } catch (error) {
-        throw new Error(
-          `Changed ${PACKAGE}, and this build still has the old version: ${(error as Error).message}. Run the build again.`
-        );
+        throw new Error(`Changed ${PACKAGE}, and this build still has the old version: ${(error as Error).message}. Run the build again.`);
       }
     };
 
@@ -103,12 +132,18 @@ export default class VersionSyncPlugin implements IHeftTaskPlugin<IVersionSyncPl
       let right: IVersion;
       let rightText: string;
       let from: string;
+      const warnings: string[] = [];
       if (source === 'git-tag') {
         try {
           const tag = await findTag(root, find(PACKAGE, packageText, ['name'])?.value ?? '');
           right = tag.version;
           rightText = tag.full;
           from = `the Git tag ${tag.name}`;
+          if (tag.shallow) {
+            warnings.push(
+              `This clone is shallow, so a higher tag than ${tag.name} can be missing. Fetch the full history and the tags, such as with "fetch-depth: 0" for actions/checkout.`
+            );
+          }
         } catch (error) {
           throw new Error(`The "source" option is "git-tag", and the version could not be read: ${(error as Error).message}.`);
         }
@@ -128,29 +163,37 @@ export default class VersionSyncPlugin implements IHeftTaskPlugin<IVersionSyncPl
 
       const differences: IDifference[] = [];
       if (inPackage?.text !== right.text) {
-        differences.push({ file: PACKAGE, name: 'version', text: packageText, found: packageVersion, wanted: rightText });
+        differences.push({
+          file: PACKAGE,
+          name: 'version',
+          text: packageText,
+          found: packageVersion,
+          wanted: rightText,
+          lowers: isLower(right, inPackage)
+        });
       }
-      if (solutionCore(solutionVersion.value) !== right.core) {
-        differences.push({ file: SOLUTION, name: 'solution.version', text: inputs.solution, found: solutionVersion, wanted: wantedSolution });
+      const core = solutionCore(solutionVersion.value);
+      if (core !== right.core) {
+        differences.push({
+          file: SOLUTION,
+          name: 'solution.version',
+          text: inputs.solution,
+          found: solutionVersion,
+          wanted: wantedSolution,
+          // Without a suffix on either side, which the file cannot have.
+          lowers: core !== undefined && isLower(parseVersion(right.core)!, parseVersion(core))
+        });
       }
 
       if (differences.length === 0) {
         const tag = source === 'git-tag' ? `, and ${from}` : '';
         logger.terminal.writeLine(`The versions match: ${packageVersion.value} in ${PACKAGE}, ${solutionVersion.value} in ${SOLUTION}${tag}`);
-        return { errors: [], warnings: [] };
+        return { errors: [], warnings };
       }
 
       if (fix) {
-        for (const difference of differences) {
-          const changed = await write(difference);
-          if (difference.file === SOLUTION) {
-            inputs.solution = changed;
-          } else {
-            inputs.package = changed;
-            reloadPackageJson();
-          }
-        }
-        return { errors: [], warnings: [] };
+        await applyFix(inputs, differences);
+        return { errors: [], warnings };
       }
 
       if (
@@ -167,14 +210,19 @@ export default class VersionSyncPlugin implements IHeftTaskPlugin<IVersionSyncPl
         };
       }
 
-      return {
-        errors: differences.map(
-          ({ file, name, found, wanted }) =>
-            `"${name}" in ${file} is "${found.value}", and the version in ${from} is ${rightText}. ` +
-            `Set "${name}" to "${wanted}", ${source === 'git-tag' ? 'create the tag for the new version' : `correct ${from}`}, or set the "fix" option in config/heft.json to true.`
-        ),
-        warnings: []
-      };
+      // "fix" changes every file that differs, so one that it lowers is
+      // enough not to suggest it.
+      const suggestFix = !differences.some(({ lowers }) => lowers);
+      const errors = differences.map(({ file, name, found, wanted, lowers }) => {
+        const set = `set "${name}" to "${wanted}"`;
+        const correct = source === 'git-tag' ? 'create the tag for the new version' : `correct ${from}`;
+        const problem = `"${name}" in ${file} is "${found.value}", and the version in ${from} is ${rightText}`;
+        // The likely mistake comes first.
+        if (lowers) return `${problem}, which is lower. ${capitalize(correct)}, or ${set}.`;
+        if (suggestFix) return `${problem}. ${capitalize(set)}, ${correct}, or set the "fix" option in config/heft.json to true.`;
+        return `${problem}. ${capitalize(set)}, or ${correct}.`;
+      });
+      return { errors, warnings };
     };
 
     const report = ({ errors, warnings }: IResult): void => {

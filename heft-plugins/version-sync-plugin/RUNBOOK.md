@@ -20,7 +20,7 @@ It ends with a working build and an open pull request. It does not merge, deploy
 ## Ask the person first
 
 - If the versions differ, which one is right? Suggest the one in `config/package-solution.json`, because the app catalog has it and an update there needs a higher version. `0.0.1` and `1.0.0.0` are what the SPFx generator writes: suggest `1.0.0` in `package.json`. If they want to leave those two, the plugin only warns
-- Should a build fail when the versions differ, or write the version (`"fix": true`)? Suggest to fail, which is the default. With `fix`, a build changes files that must then be committed
+- Should a build fail when the versions differ, or write the version (`"fix": true`)? Suggest to fail, which is the default. With `fix`, a build changes files that must then be committed, and it can lower a version, with only a warning
 - Where does the version come from? Suggest `package.json`, which is the default. Offer `"source": "git-tag"` only if the project has version tags. Every place that builds the project then needs Git and the tags, such as `fetch-depth: 0` in GitHub Actions
 
 ## Steps
@@ -80,7 +80,7 @@ It ends with a working build and an open pull request. It does not merge, deploy
    npx heft check-version
    ```
 
-   Check: the output has `[check-version:version-sync] The versions match: …`. With `fix`, it can have `Changed "…" in …`: run it again, and it says that they match. If the person left the versions of a new project, it has a warning that starts with `The versions are those of a new SPFx project`. If it fails, the message says what to set: ask the person, as above.
+   Check: the output has `[check-version:version-sync] The versions match: …`. With `fix`, it can have `Changed "…" in …`: run it again, and it says that they match. If it has a warning with `"fix" lowered`, undo the change to that file, and ask the person which version is right. If it has a warning that the clone is shallow, run `git fetch --unshallow --tags`, undo what the run changed, and run it again. If the person left the versions of a new project, it has a warning that starts with `The versions are those of a new SPFx project`. If it fails, the message says what to set: ask the person, as above.
 
 1. Prove that a difference stops the build. Skip this step if `fix` is on. Change `version` in `solution` in `config/package-solution.json` to `999.0.0.0`, and build:
 
