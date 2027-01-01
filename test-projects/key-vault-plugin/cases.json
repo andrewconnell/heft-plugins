@@ -1,0 +1,359 @@
+{
+  "install": {
+    "1.22": [
+      "@andrewconnell/heft-env-validator-plugin@0.1.0"
+    ],
+    "1.24": [
+      "@andrewconnell/heft-env-validator-plugin@0.1.0"
+    ]
+  },
+  "cases": [
+    {
+      "name": "a secret reaches webpack in a production build, and is not shown, with debug output of Heft and Azure",
+      "command": [
+        "--debug",
+        "test",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in",
+        "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential",
+        "AZURE_LOG_LEVEL": "verbose"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[check-env:key-vault\\] Loaded from https://contoso\\.vault\\.azure\\.net: CONTOSO_UPLOAD_TOKEN$",
+          "webpack sees 17 characters",
+          "azure:identity:info .*AzureCliCredential"
+        ],
+        "noOutput": [
+          "not-a-real-secret|fake-(header|payload|signature)"
+        ],
+        "files": [
+          "dist"
+        ],
+        "contents": {
+          "temp/fake-calls.txt": [
+            "^az account get-access-token --output json --resource https://vault\\.azure\\.net$",
+            "^GET /secrets/upload-token\\?api-version=7\\.6$"
+          ]
+        },
+        "noContents": {
+          "temp/fake-calls.txt": [
+            "REFUSED"
+          ]
+        }
+      }
+    },
+    {
+      "name": "the sign-in of the Azure CLI is found without AZURE_TOKEN_CREDENTIALS, in a development build",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[check-env:key-vault\\] Loaded from",
+          "webpack sees 17 characters"
+        ],
+        "noOutput": [
+          "not-a-real-secret|fake-(header|payload|signature)"
+        ],
+        "contents": {
+          "temp/fake-calls.txt": [
+            "^GET /secrets/upload-token"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a variable that is set stays, without a sign-in",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in",
+        "CONTOSO_UPLOAD_TOKEN": "mine"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[check-env:key-vault\\] Kept the value that is already set: CONTOSO_UPLOAD_TOKEN",
+          "webpack sees 4 characters"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "a project with no options names the options, and passes",
+      "files": "defaults",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[check-env:key-vault\\] Nothing to load\\. Set the \"vaultUrl\" and \"secrets\" options in config/heft\\.json",
+          "webpack sees 0 characters"
+        ],
+        "files": [
+          "dist"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "the env-validator plugin checks a variable from the vault before the build",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "files": "validator",
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in",
+        "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[check-env:key-vault\\] Loaded from[^\\n]*\\n\\[check-env:env-validator\\] Checked 1 variable with env\\.schema\\.json",
+          "webpack sees 17 characters"
+        ],
+        "noOutput": [
+          "not-a-real-secret"
+        ]
+      }
+    },
+    {
+      "name": "a secret that does not exist stops the build before anything is compiled",
+      "files": "not-found",
+      "command": [
+        "--debug",
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in",
+        "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "does not have the secret \"no-such-secret\" for CONTOSO_OTHER \\(HTTP 404\\)"
+        ],
+        "noOutput": [
+          "\\[build:",
+          "not-a-real-secret|fake-(header|payload|signature)"
+        ],
+        "noFiles": [
+          "lib",
+          "dist"
+        ]
+      }
+    },
+    {
+      "name": "the build fails when nobody is signed in",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-out"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "Not signed in to Azure\\. .*az login"
+        ],
+        "noOutput": [
+          "\\[build:"
+        ],
+        "contents": {
+          "temp/fake-calls.txt": [
+            "^az "
+          ]
+        },
+        "noContents": {
+          "temp/fake-calls.txt": [
+            "GET"
+          ]
+        }
+      }
+    },
+    {
+      "name": "an address that is not a Key Vault gets no token",
+      "files": "wrong-url",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "The \"vaultUrl\" option is not the address of an Azure Key Vault"
+        ],
+        "noOutput": [
+          "\\[build:"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "a malformed answer with a token is not shown",
+      "command": [
+        "--debug",
+        "check-env"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_PWSH": "malformed",
+        "AZURE_TOKEN_CREDENTIALS": "AzurePowerShellCredential"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\\[check-env:key-vault\\] .*Not signed in to Azure"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)"
+        ],
+        "noContents": {
+          "temp/fake-calls.txt": [
+            "GET"
+          ]
+        }
+      }
+    },
+    {
+      "name": "with AZURE_LOG_LEVEL, Azure Identity itself logs the token of a malformed answer (README warns about it)",
+      "command": [
+        "--debug",
+        "check-env"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_PWSH": "malformed",
+        "AZURE_TOKEN_CREDENTIALS": "AzurePowerShellCredential",
+        "AZURE_LOG_LEVEL": "info"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\\[check-env:key-vault\\] .*Not signed in to Azure",
+          "fake-header\\.fake-payload\\.fake-signature"
+        ],
+        "noOutput": [
+          "\\[check-env:key-vault\\].*fake-"
+        ],
+        "noContents": {
+          "temp/fake-calls.txt": [
+            "GET"
+          ]
+        }
+      }
+    },
+    {
+      "name": "with AZURE_LOG_LEVEL, Azure Identity itself logs the start of a token that is not in JSON (README warns about it)",
+      "command": [
+        "--debug",
+        "check-env"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "malformed",
+        "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential",
+        "AZURE_LOG_LEVEL": "info"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\\[check-env:key-vault\\] .*Not signed in to Azure",
+          "azure:identity:info .*fake-head"
+        ],
+        "noOutput": [
+          "\\[check-env:key-vault\\].*fake-"
+        ],
+        "noContents": {
+          "temp/fake-calls.txt": [
+            "GET"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a secret in the place of a variable is not shown, by the plugin or by Heft",
+      "files": "swapped",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "In entry 1 of the \"secrets\" option"
+        ],
+        "noOutput": [
+          "s3cr3t",
+          "\\[build:"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "a misspelled option fails the build and names it",
+      "files": "misspelled",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "vaultURL"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    }
+  ]
+}

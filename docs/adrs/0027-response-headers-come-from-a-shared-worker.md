@@ -1,5 +1,5 @@
 ---
-number: "0022"
+number: "0027"
 title: The site's response headers come from a shared Worker
 status: Accepted
 approval_date: 2026-12-31

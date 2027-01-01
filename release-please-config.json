@@ -50,6 +50,21 @@
     },
     "heft-plugins/env-validator-plugin": {
       "component": "heft-env-validator-plugin"
+    },
+    "heft-plugins/key-vault-plugin": {
+      "component": "heft-key-vault-plugin"
+    },
+    "heft-plugins/dev-server-plugin": {
+      "component": "heft-dev-server-plugin"
+    },
+    "heft-plugins/path-aliases-plugin": {
+      "component": "heft-path-aliases-plugin"
+    },
+    "heft-plugins/license-checker-plugin": {
+      "component": "heft-license-checker-plugin"
+    },
+    "heft-plugins/app-configuration-plugin": {
+      "component": "heft-app-configuration-plugin"
     }
   }
 }

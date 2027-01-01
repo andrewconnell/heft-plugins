@@ -15,7 +15,7 @@ npm run test:browser               # Playwright, against dist/
 npm run preview                    # serve dist/ at http://127.0.0.1:4173
 ```
 
-The browser tests need Chromium once: `npx playwright install chromium`.
+The browser tests need Chromium once: `npx playwright install chromium`. The first test or build on a computer also downloads Chroma, which colors the code, to `site/.build/`.
 
 ## Where a plugin page comes from
 
@@ -41,11 +41,30 @@ The build fails, and names the file, when:
 - an option in the JSON schema has no row in the options table
 - the README does not start with a `# ` title
 - "Supported versions" has no item such as "SPFx 1.22 to 1.24"
+- a code block has a language that Chroma does not know. Use one that it knows, or `text`
 - the README or the runbook has Markdown that the site cannot show: HTML other than comments, images, footnotes, task lists, strikethrough, `---`, an entity such as `&mdash;`, or a relative link that is not written as `[text](address)`
 
 The runbook's headings get ids that start with `runbook:`, because a README can have the same headings. Its section is `#page:runbook`.
 
 This also covers a plugin that is not released yet, so a problem fails the pull request that brings it. Pull requests test the site only when a file in `site/` or a file that the site shows or imports changes, as `scripts/affected.mts` lists.
+
+## Code blocks
+
+Code has the colors and the buttons of `www.andrewconnell.com`. That site is built with Hugo, which colors code with [Chroma](https://github.com/alecthomas/chroma), so this site uses Chroma too (ADR [0022](adrs/0022-the-site-colors-code-with-chroma.md)).
+
+- `site/tools/chroma.mts` downloads Chroma's release, checks it, and has its version and checksums. When the download fails three times, the build fails and the live site stays as it was
+- `site/tools/highlight.mts` runs it on every snippet when the site builds. Code without a language, or with `text`, stays in one color
+- The colors are in `site/src/index.css`. They come from `chroma-brand.css` in the repo of `www.andrewconnell.com`, and the shared variables such as `--accent` and `--faint` from its `semantic-tokens.css`. When one changes there, change it here
+
+To raise the version, when `www.andrewconnell.com` moves to a Hugo with another Chroma:
+
+1. Find the version in that Hugo: `go version -m "$(which hugo)" | grep chroma`
+1. Change `CHROMA_VERSION` in `site/tools/chroma.mts`, and the checksums to those in the release's `chroma-<version>-checksums.txt`
+1. Run `npm test`. It colors every snippet and checks that the text stays the same
+
+## The contents list
+
+`site/src/content/contents.ts` makes it from the page's sections and their `###` headings, and the runbook's `##` headings. On a wide screen it follows the reader and shows the reading progress. On a small one it is a card that opens. `site/src/browser/useContents.ts` and `tocRail.ts` are ports of `Toc.tsx` and `tocRail.ts` in the repo of `www.andrewconnell.com`.
 
 ## The social image
 
@@ -79,7 +98,7 @@ If npm does not answer, a released plugin stays on the site with the version fro
 browser or agent -> Cloudflare -> shared Worker -> GitHub Pages
 ```
 
-GitHub Pages holds the files, but it sends fixed response headers and ignores `Accept`. One Cloudflare Worker in front of all the `andrewconnell.com` project sites adds what is missing ([ADR 0022](adrs/0022-response-headers-come-from-a-shared-worker.md)). It is not in this repo, and a deploy of the site needs no Cloudflare token.
+GitHub Pages holds the files, but it sends fixed response headers and ignores `Accept`. One Cloudflare Worker in front of all the `andrewconnell.com` project sites adds what is missing ([ADR 0027](adrs/0027-response-headers-come-from-a-shared-worker.md)). It is not in this repo, and a deploy of the site needs no Cloudflare token.
 
 | Header | On | Value |
 | --- | --- | --- |
@@ -166,12 +185,18 @@ The shared consent script is `https://www.andrewconnell.com/shared/v1/consent.js
 - The script does nothing on a host that it does not list, such as `localhost`
 - The **Cookie Preferences** link in the footer opens the preferences in place. That works only for exactly `https://www.andrewconnell.com/#cookie-preferences`
 
-The site sends two events, to Ahrefs and to the consent script. Google Analytics 4 shows the names with `_` in place of `/`.
+The site sends these events, to Ahrefs and to the consent script. Google Analytics 4 shows the names with `_` in place of `/`.
 
 | Event | When |
 | --- | --- |
 | `site/copy_install_command` | Someone copies an install command. `plugin` says which one |
 | `site/copy_agent_prompt` | Someone copies an agent prompt. `plugin` says which one |
+| `code_block/copy` | Someone copies a snippet with its button. `plugin`, `language` |
+| `code_block/toggle_linenos` | Someone turns a snippet's line numbers on or off. `plugin`, `on` |
+| `code_block/toggle_wrap` | Someone turns a snippet's line wrap on or off. `plugin`, `on` |
+| `toc/nav_click` | Someone clicks a link in the contents list. `plugin`, `headingId` |
+
+The last four have the names that `www.andrewconnell.com` uses for the same controls. Every value is a string, because Ahrefs takes only strings.
 
 Ahrefs would also report every click on a link and every form. The script tag turns both off.
 
@@ -185,6 +210,6 @@ This is about the site only. The plugins collect nothing: ADR [0002](adrs/0002-n
 
 1. `src/content/` turns the package files into typed data. `marked` parses the README at build time, so the browser gets no parser and no HTML from a README
 1. `vite build` builds the client, and `vite build --ssr` the renderer
-1. `tools/prerender.mts` writes each page as static HTML with its data beside it. React then takes over in the browser. Without JavaScript the pages read fully. The search, the theme button, the tabs and the copy buttons need it
+1. `tools/prerender.mts` writes each page as static HTML with its data beside it. React then takes over in the browser. Without JavaScript the pages read fully, with colored code and every link of the contents list. The search, the theme button, the tabs, the buttons of the code blocks, the copy buttons and the reading progress need it
 
 The look and several components come from Zonekeeper's site. There are no screenshot tests, because each new plugin would change them.

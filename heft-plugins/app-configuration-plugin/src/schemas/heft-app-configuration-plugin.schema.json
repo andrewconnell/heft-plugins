@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Options for heft-app-configuration-plugin",
+  "type": "object",
+  "properties": {
+    "endpoint": {
+      "description": "Address of the Azure App Configuration store, such as \"https://contoso.azconfig.io\". Never a connection string. Needs \"settings\" too. Without both, the plugin does nothing.",
+      "type": "string"
+    },
+    "settings": {
+      "description": "The variables to set, as { \"name of the variable\": \"key of the setting\" }. Only names, never a value. Needs \"endpoint\" too.",
+      "type": "object",
+      "minProperties": 1
+    },
+    "label": {
+      "description": "The label of every setting in \"settings\". Without it, the plugin reads the settings that have no label.",
+      "type": "string"
+    },
+    "overwrite": {
+      "description": "Whether a setting replaces a variable that already has a value. A variable that is empty counts as not set, and always gets the setting. The default is false.",
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

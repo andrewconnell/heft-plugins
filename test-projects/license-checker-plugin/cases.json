@@ -1,0 +1,154 @@
+{
+  "cases": [
+    {
+      "name": "with no options, a new project gets a report and passes",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:license-checker\\] Found \\d+ production packages: MIT \\(\\d+\\), https://aka\\.ms/spfx/license \\(17\\), ",
+          "\\[build:license-checker\\] Wrote temp/licenses\\.json"
+        ],
+        "contents": {
+          "temp/licenses.json": [
+            "\"name\": \"@microsoft/sp-webpart-base\"",
+            "\"license\": null"
+          ]
+        },
+        "noContents": {
+          "temp/licenses.json": [
+            "@rushstack/heft\"",
+            "\"result\"",
+            "node_modules"
+          ]
+        }
+      }
+    },
+    {
+      "name": "the allowed list in the README fits a new project",
+      "files": "allowed",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:license-checker\\] Every package is allowed, 1 of them by \"exceptions\""
+        ],
+        "noOutput": [
+          "No package needs"
+        ],
+        "contents": {
+          "temp/licenses.json": [
+            "\"result\": \"exception\""
+          ]
+        },
+        "noContents": {
+          "temp/licenses.json": [
+            "not-allowed"
+          ]
+        }
+      }
+    },
+    {
+      "name": "the allowed list fits a production build, and the report stays",
+      "files": "allowed",
+      "command": [
+        "test",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:license-checker\\] Every package is allowed"
+        ],
+        "files": [
+          "temp/licenses.json"
+        ]
+      }
+    },
+    {
+      "name": "a license that is not allowed fails the build and names the packages",
+      "files": "not-allowed",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "The license \"0BSD\" is not in \"allowed\": .*tslib 2\\.3\\.1",
+          "@microsoft/microsoft-graph-client 1\\.7\\.2-spfx \\(needed by .*\\) has no license in its package\\.json"
+        ],
+        "contents": {
+          "temp/licenses.json": [
+            "\"result\": \"not-allowed\""
+          ]
+        }
+      }
+    },
+    {
+      "name": "a license that is not allowed fails a production build",
+      "files": "not-allowed",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "The license \"0BSD\" is not in \"allowed\": .*tslib 2\\.3\\.1",
+          "@microsoft/microsoft-graph-client 1\\.7\\.2-spfx \\(needed by .*\\) has no license in its package\\.json"
+        ]
+      }
+    },
+    {
+      "name": "an empty allowed list fails the build",
+      "files": "empty",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\"allowed\" option is an empty list"
+        ]
+      }
+    },
+    {
+      "name": "a wrong exception fails the build and names the option",
+      "files": "bad-exception",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\"exceptions\" option has \"@microsoft/\\*\""
+        ]
+      }
+    },
+    {
+      "name": "a misspelled option fails the build and names it",
+      "files": "misspelled",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "additional properties: allow\\b"
+        ]
+      }
+    }
+  ]
+}
