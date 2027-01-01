@@ -55,7 +55,7 @@ function BlockContent({ block }: { block: Block }) {
         </p>
       );
     case "code":
-      return <CodeBlock language={block.language} value={block.value} />;
+      return <CodeBlock language={block.language} value={block.value} tokens={block.tokens} />;
     case "list": {
       const Tag = block.ordered ? "ol" : "ul";
       return (
@@ -72,7 +72,7 @@ function BlockContent({ block }: { block: Block }) {
       return (
         // scrolls by itself on a phone, so keyboard users must be able to reach it.
         // A group and not a region: regions are landmarks, and need unique names
-        <div tabIndex={0} role="group" aria-label="Table" className="overflow-x-auto rounded-xl border border-border-subtle bg-card">
+        <div tabIndex={0} role="group" aria-label="Table" className="themed-scrollbar overflow-x-auto rounded-xl border border-border-subtle bg-card">
           <table className="w-full min-w-xl text-left text-sm wrap-normal [&_code]:wrap-normal">
             <thead className="border-b border-border-subtle text-content">
               <tr>
