@@ -40,9 +40,12 @@ function parse(text: string): Record<string, unknown> {
   }
 }
 
-/** Azure puts the precise code in an error inside the error. */
+/**
+ * Azure puts the precise code in an error inside the error. App Configuration
+ * sends "problem details" instead (RFC 9457), with an address as its code.
+ */
 function findCodes(body: Record<string, unknown>): string[] {
-  const codes: string[] = [];
+  const codes: string[] = typeof body.type === 'string' ? [body.type] : [];
   let error = body.error as { code?: unknown; innererror?: unknown } | undefined;
   for (let depth = 0; depth < 5 && typeof error === 'object' && error !== null; depth++) {
     if (typeof error.code === 'string') codes.push(error.code);
@@ -60,13 +63,18 @@ function findTenant(header: string | null): string | undefined {
  * Returns the body of the answer. `url` must be at an address that the
  * caller has checked, because the token goes there.
  */
-export async function getJson(url: URL, token: string, log: (line: string) => void): Promise<Record<string, unknown>> {
+export async function getJson(
+  url: URL,
+  token: string,
+  log: (line: string) => void,
+  accept: string = 'application/json'
+): Promise<Record<string, unknown>> {
   for (let attempt = 1; ; attempt++) {
     let response: Response;
     let text: string;
     try {
       response = await fetch(url, {
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        headers: { Authorization: `Bearer ${token}`, Accept: accept },
         // Never take the token to another address.
         redirect: 'manual',
         signal: AbortSignal.timeout(TIMEOUT)

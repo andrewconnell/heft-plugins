@@ -67,7 +67,7 @@ Options 1 and A. The task runs in the `check-env` phase of ADR [0010](0010-check
 
 **Follow-up**
 
-- #34 decides whether the shared modules become a package
+- #34 decides whether the shared modules become a package. It did: they are copies that a check keeps the same. See ADR [0026](0026-plugins-share-code-as-checked-copies.md)
 
 ## References
 
