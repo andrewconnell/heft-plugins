@@ -1,0 +1,4 @@
+{
+  "extends": "@andrewconnell/jest-config-spfx",
+  "resolver": "@andrewconnell/heft-path-aliases-plugin/jest-resolver"
+}

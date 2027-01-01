@@ -15,5 +15,6 @@
   "heft-plugins/env-validator-plugin": "0.1.0",
   "heft-plugins/key-vault-plugin": "0.0.0",
   "heft-plugins/dev-server-plugin": "0.0.0",
+  "heft-plugins/path-aliases-plugin": "0.0.0",
   "heft-plugins/source-map-upload-plugin": "0.0.0"
 }

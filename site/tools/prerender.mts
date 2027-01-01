@@ -16,6 +16,8 @@ import { pluginPath } from "../src/content/site.ts";
 import type { Page, PluginSummary } from "../src/content/types.ts";
 import { renderCatalog, renderIndex, renderPluginMarkdown, renderRobots } from "../src/generate/agents.ts";
 import { renderPage, renderSitemap } from "../src/generate/page.ts";
+import { ensureChroma } from "./chroma.mts";
+import { colorPlugin } from "./highlight.mts";
 
 const root = join(import.meta.dirname, "..");
 const dist = join(root, "dist");
@@ -45,9 +47,11 @@ const lookUpAndReport: NpmLookup = async (name) => {
   if (result.state !== "published") console.warn(`${name}: ${result.state === "missing" ? "not on npm, so not on the site" : "npm did not answer"}`);
   return result;
 };
-const plugins = await loadCatalog(join(root, ".."), lookUpAndReport, { unreleased: forTests });
+const catalog = await loadCatalog(join(root, ".."), lookUpAndReport, { unreleased: forTests });
 // better to keep the site as it was than to deploy an empty one
-if (plugins.length === 0) throw new Error("npm has no plugin of this repo, so there is nothing to show");
+if (catalog.length === 0) throw new Error("npm has no plugin of this repo, so there is nothing to show");
+const chroma = await ensureChroma();
+const plugins = catalog.map((plugin) => colorPlugin(plugin, chroma));
 
 const summaries = plugins.map(
   ({ slug, name, description, category, keywords, version, downloads, spfx }): PluginSummary => ({

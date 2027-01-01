@@ -1,0 +1,46 @@
+{
+  "extends": "./node_modules/@microsoft/spfx-web-build-rig/profiles/default/tsconfig-base.json",
+  "compilerOptions": {
+    "target": "es2021",
+    "module": "esnext",
+    "moduleResolution": "node",
+    "outDir": "lib",
+    "inlineSources": false,
+    "lib": [
+      "es2021",
+      "dom"
+    ],
+    "baseUrl": "./src",
+    "paths": {
+      "@Store/*": [
+        "./store/*"
+      ],
+      "@Models/*": [
+        "./models/*"
+      ],
+      "@Helpers/*": [
+        "./helpers/*"
+      ],
+      "@Images/*": [
+        "./images/*"
+      ],
+      "@Components/*": [
+        "./components/*",
+        "../temp/sass-ts/components/*"
+      ],
+      "@types/*": [
+        "./types/*"
+      ],
+      "@Webparts/*": [
+        "./webparts/*"
+      ],
+      "@settings": [
+        "./settings.ts"
+      ]
+    }
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx"
+  ]
+}
