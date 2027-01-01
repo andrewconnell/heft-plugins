@@ -1,0 +1,113 @@
+{
+  "cases": [
+    {
+      "name": "heft start uses the port everywhere, and the page, the manifests and every script load from it",
+      "command": ["start", "--clean"],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:dev-server\\] The dev server uses port 47621, and not 47620 from config/serve\\.json\\. The page that opens is https://example\\.com/_layouts/workbench\\.aspx\\?debugManifestsFile=https%3A%2F%2Flocalhost%3A47621%2F",
+          "\\?debugManifestsFile=https%3A%2F%2Flocalhost%3A47621%2Ftemp%2Fbuild%2Fmanifests\\.js&debug=true",
+          "Loopback: https://localhost:47621/"
+        ],
+        "contents": {
+          "temp/served.json": [
+            "\"file\": \"https://localhost:47621/temp/build/manifests\\.js\"",
+            "\"origins\": \\{\\s+\"https://localhost:47621\": \\d+\\s+\\}",
+            "\"missing\": \\[\\]",
+            "\"scripts\": [1-9]\\d"
+          ],
+          "dist/hello-world-web-part.js": ["protocol=wss&hostname=localhost&port=47621&pathname=%2Fws"]
+        },
+        "noContents": {
+          "dist/hello-world-web-part.js": ["47620"],
+          "temp/build/manifests.js": ["47620"]
+        }
+      }
+    },
+    {
+      "name": "client settings reach the browser, also in production mode",
+      "files": "client",
+      "command": ["start", "--clean", "--production"],
+      "expect": {
+        "build": "passes",
+        "output": ["\\[build:dev-server\\] Changed client settings of the dev server: overlay, logging, webSocketURL$"],
+        "contents": {
+          "temp/served.json": ["\"missing\": \\[\\]"],
+          "dist/hello-world-web-part.js": [
+            "hostname=tunnel\\.example\\.com&port=8443&pathname=%2Fws&logging=warn&overlay=%7B%22errors%22%3Atrue%2C%22warnings%22%3Afalse%7D&"
+          ]
+        }
+      }
+    },
+    {
+      "name": "no options change nothing, and the output names the options",
+      "files": "defaults",
+      "command": ["start", "--clean"],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:dev-server\\] Changed nothing: set the \"port\" or \"client\" option of heft-dev-server-plugin in config/heft\\.json\\.$",
+          "Loopback: https://localhost:47620/"
+        ],
+        "contents": {
+          "temp/served.json": ["\"file\": \"https://localhost:47620/temp/build/manifests\\.js\""],
+          "dist/hello-world-web-part.js": ["hostname=localhost&port=47620&"]
+        }
+      }
+    },
+    {
+      "name": "heft build stays as it is",
+      "command": ["build", "--clean", "--verbose"],
+      "expect": {
+        "build": "passes",
+        "output": ["\\[build:dev-server\\] Nothing to do: this plugin changes only \"heft start\"\\.$"],
+        "contents": {
+          "temp/build/manifests.js": ["https://localhost:47620/dist/"]
+        },
+        "noContents": {
+          "temp/build/manifests.js": ["47621"]
+        }
+      }
+    },
+    {
+      "name": "a port that is in use ends heft start with a failure",
+      "files": "in-use",
+      "command": ["start", "--clean"],
+      "expect": {
+        "build": "fails",
+        "output": ["\\[build:dev-server\\] Port 47621 is in use on 127\\.0\\.0\\.1\\. Stop the program that uses it"],
+        "noOutput": ["Loopback:", "Waiting for changes", "did not end"],
+        "noFiles": ["temp/served.json"]
+      }
+    },
+    {
+      "name": "another port in the project's own webpack file ends heft start with a failure",
+      "files": "other-port",
+      "command": ["start", "--clean"],
+      "expect": {
+        "build": "fails",
+        "output": ["\"port\" option of heft-dev-server-plugin is 47621, and the project's own webpack changes set devServer\\.port to 47622\\."],
+        "noOutput": ["Loopback:", "did not end"]
+      }
+    },
+    {
+      "name": "a port that does not exist fails the build and names the option",
+      "files": "invalid-port",
+      "command": ["build", "--clean"],
+      "expect": {
+        "build": "fails",
+        "output": ["#/port"]
+      }
+    },
+    {
+      "name": "a misspelled client setting fails the build and names it",
+      "files": "misspelled",
+      "command": ["build", "--clean"],
+      "expect": {
+        "build": "fails",
+        "output": ["overlays"]
+      }
+    }
+  ]
+}

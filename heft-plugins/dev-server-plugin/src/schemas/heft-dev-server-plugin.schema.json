@@ -1,0 +1,54 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Options for heft-dev-server-plugin",
+  "type": "object",
+  "properties": {
+    "port": {
+      "description": "The port of the dev server in \"heft start\". It wins over \"port\" in config/serve.json. There is no default: without it, the port of config/serve.json stays.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "client": {
+      "description": "Settings of the script that the dev server adds to the bundles, which reloads the page after a change. Each one replaces the value that SPFx sets. There is no default.",
+      "type": "object",
+      "minProperties": 1,
+      "properties": {
+        "logging": {
+          "description": "How much the script writes to the browser console. Without it, webpack uses \"info\".",
+          "type": "string",
+          "enum": ["none", "error", "warn", "info", "log", "verbose"]
+        },
+        "overlay": {
+          "description": "Shows errors and warnings on top of the page. An object chooses which ones, and each one that it leaves out is on. SPFx sets false.",
+          "type": ["boolean", "object"],
+          "properties": {
+            "errors": { "description": "Shows the errors of webpack.", "type": "boolean" },
+            "warnings": { "description": "Shows the warnings of webpack.", "type": "boolean" },
+            "runtimeErrors": {
+              "description": "Shows errors that code on the page throws, also the code of SharePoint.",
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "progress": {
+          "description": "Writes the progress of each build to the browser console. Without it, webpack uses false.",
+          "type": "boolean"
+        },
+        "reconnect": {
+          "description": "How often the script tries to connect again after the dev server stops. true is without end, and false is never. Without it, webpack uses 10.",
+          "type": ["boolean", "integer"],
+          "minimum": 0
+        },
+        "webSocketURL": {
+          "description": "The full address that the script connects to, with the path, such as \"wss://tunnel.example.com/ws\". Only needed when the browser reaches the dev server through another address. Without it, the script uses the host and port of the dev server.",
+          "type": "string",
+          "pattern": "^wss?://[^/]+/."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
