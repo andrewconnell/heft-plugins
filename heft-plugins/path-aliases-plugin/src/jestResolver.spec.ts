@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { writeAliasesFile } from './aliasesFile.js';
@@ -49,6 +49,31 @@ describe('the Jest resolver', () => {
     writeAliasesFile(root, ALIASES);
     write('lib-commonjs/store/Store.js');
     expect(resolve('@Store/Store', 'node_modules/other/lib')).toBe('package @Store/Store');
+  });
+
+  it('leaves the imports of linked packages outside the project alone', () => {
+    writeAliasesFile(root, ALIASES);
+    write('lib-commonjs/store/Store.js');
+    const linked = mkdtempSync(path.join(tmpdir(), 'linked-'));
+    try {
+      write('node_modules/other.txt');
+      symlinkSync(linked, path.join(root, 'node_modules/linked'), 'junction');
+      for (const basedir of [linked, path.join(root, 'node_modules/linked')]) {
+        expect(sync('@Store/Store', { basedir, rootDir: root, defaultResolver })).toBe('package @Store/Store');
+      }
+    } finally {
+      rmSync(linked, { recursive: true });
+    }
+  });
+
+  it('fails when jest-config-spfx is there without its resolver', () => {
+    writeAliasesFile(root, ALIASES);
+    const folder = path.join(root, 'node_modules/@andrewconnell/jest-config-spfx');
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(path.join(folder, 'package.json'), '{}');
+    expect(() => resolve('lodash')).toThrow(
+      '@andrewconnell/heft-path-aliases-plugin needs lib/resolver.js of @andrewconnell/jest-config-spfx, and the installed version does not have it. Update both packages.'
+    );
   });
 
   it('gives the mocked module for an import of its mock, as the resolver of Heft does', () => {

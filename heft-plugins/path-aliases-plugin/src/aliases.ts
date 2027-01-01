@@ -1,4 +1,4 @@
-import { readdirSync, statSync } from 'node:fs';
+import { readdirSync, realpathSync, statSync } from 'node:fs';
 import * as path from 'node:path';
 import type * as TypeScript from 'typescript';
 
@@ -165,11 +165,35 @@ export function findTargets(aliases: IAlias[], request: string, outDir: string):
     // only types, so the code comes from somewhere else
     if (/\.d\.[cm]?ts$/.test(target)) return [];
     // resolve() also removes a slash at the end, which confuses webpack
-    return [compiled ? path.resolve(outDir, target.replace(/\.tsx?$/, '.js')) : path.resolve(target)];
+    return [compiled ? path.resolve(outDir, target.replace(/\.(?:tsx?|([cm])ts)$/, (_extension, kind: string = '') => `.${kind}js`)) : path.resolve(target)];
   });
 }
 
-/** Whether a folder is in an installed package, which has no aliases. */
+const realPaths = new Map<string, string>();
+
+/** The path without symlinks, also of a folder that does not exist yet. */
+function realPath(folder: string): string {
+  let real = realPaths.get(folder);
+  if (real === undefined) {
+    try {
+      real = realpathSync.native(folder);
+    } catch {
+      const parent = path.dirname(folder);
+      return parent === folder ? folder : path.join(realPath(parent), path.basename(folder));
+    }
+    realPaths.set(folder, real);
+  }
+  return real;
+}
+
+/**
+ * Whether the files of a folder belong to a package and not to the project,
+ * so that they have no aliases. A package that is linked from another
+ * folder, as `npm link` does, has a path without node_modules. Everything
+ * outside the project is therefore a package. The project can have a symlink
+ * in its own path.
+ */
 export function isInstalled(root: string, folder: string): boolean {
-  return (within(root, folder) ?? folder).split(path.sep).includes('node_modules');
+  const relative = within(realPath(root), realPath(folder));
+  return relative === undefined || relative.split(path.sep).includes('node_modules');
 }

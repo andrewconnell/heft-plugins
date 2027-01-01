@@ -97,9 +97,12 @@ The rules are those of TypeScript, and the plugin reads the file with the TypeSc
 - **Which alias wins.** One without a `*`, and then the one with the longest text before the `*`.
 - **Several paths.** The first one that has the file wins.
 - **No path has the file.** The import goes on to `node_modules`. An alias that only has types, such as `"some-package": ["./src/types/some-package.d.ts"]`, therefore keeps working.
-- **Installed packages** do not get the aliases for their own imports.
+- **Installed packages** do not get the aliases for their own imports, also when they are linked from another folder, as with `npm link`. The same is true for every file outside the project: an alias can point to one, and the imports in that file do not get the aliases.
 
 An alias fails the build when none of its paths exists. For a path with a `*`, the folder before the `*` must exist. If only some of the paths do not exist, the output names those, and the build passes.
+
+- An alias whose only path is a folder in `src` that another task creates fails the first build, because the plugin can run before that task. Commit the folder, for example with a `.gitkeep` file.
+- Write a path with the same upper and lower case as the folder. A difference can pass on macOS and Windows, and fail on a build server with Linux.
 
 Without `paths`, the plugin logs one line and changes nothing.
 
@@ -168,6 +171,7 @@ SPFx 1.22 does not create `temp/static-asset-ts`. Leave that path out there.
 
 - **`An alias in "paths" of … points to a folder or file that does not exist: …`** Correct the path in `tsconfig.json`. The message says where it starts. If you do not need the alias, remove it.
 - **`The bundle has no aliases, because the task "path-aliases" failed`** from `[build:webpack]`: the error of `[build:path-aliases]` says what to correct.
+- **`needs lib/resolver.js of @andrewconnell/jest-config-spfx`** in a test: the two packages do not fit together. Install the newest version of both.
 - **`TS2307: Cannot find module '@…'` from TypeScript:** for a style or an image, see [Styles and images](#styles-and-images). Otherwise the file does not exist, or the alias is spelled in another way.
 - **`Module not found: Error: Can't resolve '@…'` from webpack:** the output must have the `Found … aliases` line with that alias. If it does, the file is not in `lib`. TypeScript writes its own output and `.json` files there, and SPFx copies images. Add other file types to `staticAssetsToCopy` in `config/typescript.json`. If you just added the alias, start `heft start` again.
 - **`Cannot find module '@…' from 'lib-commonjs/…'` in a test:** set up [Jest](#jest).

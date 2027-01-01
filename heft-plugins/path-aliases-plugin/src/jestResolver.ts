@@ -24,6 +24,8 @@ interface IProject {
 /** The folder with the JavaScript that Jest runs, in SPFx's own config. */
 const JEST_FOLDER: string = 'lib-commonjs';
 
+const JEST_CONFIG: string = '@andrewconnell/jest-config-spfx';
+
 const projects = new Map<string, IProject>();
 
 /**
@@ -42,13 +44,21 @@ const heftResolver: Resolve = (request, options) => {
  */
 function findNext(root: string): Resolve {
   const load = createRequire(path.join(root, 'package.json'));
+  let folder: string;
   try {
-    const file = path.join(path.dirname(load.resolve('@andrewconnell/jest-config-spfx/package.json')), 'lib/resolver.js');
-    if (existsSync(file)) return (load(file) as { sync: Resolve }).sync;
+    folder = path.dirname(load.resolve(`${JEST_CONFIG}/package.json`));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'MODULE_NOT_FOUND') throw error;
+    return heftResolver;
   }
-  return heftResolver;
+  const file = path.join(folder, 'lib/resolver.js');
+  // Without this error, localized strings would stop working for no visible reason.
+  if (!existsSync(file)) {
+    throw new Error(
+      `@andrewconnell/heft-path-aliases-plugin needs lib/resolver.js of ${JEST_CONFIG}, and the installed version does not have it. Update both packages.`
+    );
+  }
+  return (load(file) as { sync: Resolve }).sync;
 }
 
 function findProject(root: string): IProject {

@@ -19,9 +19,10 @@ Notes for work on `@andrewconnell/heft-path-aliases-plugin`. The rules for every
 - **The details of an error come from this plugin's own task.** TypeScript often fails on the same alias, and then the webpack task never runs. The error in the webpack task only points to it
 - **Nothing is read again in watch mode,** except after an error. SPFx's TypeScript task does not read a changed `tsconfig.json` either (tried on 1.22 and 1.24)
 - **The resolver taps `normal-resolve`.** `resolve.alias` runs before that, so the project's own aliases win. It goes on in `relative`, where no alias applies, so an alias such as `*` cannot match its own result
+- **Every importing file outside the project counts as a package,** by its real path. Webpack resolves symlinks, so a linked package has no `node_modules` in its path
 - **Webpack's own `tsconfig` setting is turned off.** Webpack 5.113 turns it on by default, and it finds the TypeScript files in `src`. SPFx 1.24 has 5.105, which has the setting and leaves it off, and 1.22 has 5.95, which rejects it in a config. It is therefore set on the resolver and not in the config
 - **The Jest resolver has an export without conditions,** because Jest looks for `require`, and an `import` condition alone hides it. It is an ES module, which `require()` loads on every supported Node.js version. Never use a top-level `await` in what it imports
-- **The Jest resolver knows `lib/resolver.js` of `@andrewconnell/jest-config-spfx`.** That file is not in the package's `exports`. The test project fails when it moves
+- **The Jest resolver knows `lib/resolver.js` of `@andrewconnell/jest-config-spfx`.** That file is not in the package's `exports`. The test project installs the published version, so it does not notice a change in this repo. `scripts/jest-resolver-contract.test.mts` does, on every pull request. When an installed version does not have the file, the resolver throws an error that names both packages
 
 ## Tests
 

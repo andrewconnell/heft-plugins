@@ -1,5 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { runInNewContext } from 'node:vm';
 import type { HeftConfiguration, IHeftTaskSession } from '@rushstack/heft';
@@ -184,6 +185,25 @@ describe('PathAliasesPlugin', () => {
         expect(result()).toEqual(['the store', 'their store']);
       }
     );
+  });
+
+  it('leaves the imports of linked packages outside the project alone', async () => {
+    const linked = mkdtempSync(path.join(tmpdir(), 'linked-'));
+    try {
+      mkdirSync(path.join(linked, 'node_modules/@Store/Store'), { recursive: true });
+      writeFileSync(path.join(linked, 'node_modules/@Store/Store/index.js'), "exports.store = 'their store';");
+      writeFileSync(path.join(linked, 'index.js'), "module.exports = require('@Store/Store').store;");
+      const main = "import { store } from '@Store/Store'; import other from 'linked'; result.value = [store, other];";
+      await withProject({ ...STORE, 'lib/main.js': main }, async ({ heft, build, result, problems }) => {
+        mkdirSync(path.join(heft.root, 'node_modules'));
+        symlinkSync(linked, path.join(heft.root, 'node_modules/linked'), 'junction');
+        await build();
+        expect(problems).toEqual([]);
+        expect(result()).toEqual(['the store', 'their store']);
+      });
+    } finally {
+      rmSync(linked, { recursive: true });
+    }
   });
 
   it('reports an import that no target has, as webpack does', async () => {

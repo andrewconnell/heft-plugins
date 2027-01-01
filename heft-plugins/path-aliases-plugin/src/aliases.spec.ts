@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import ts from 'typescript';
-import { findTargets, readAliases, type IAliases } from './aliases.js';
+import { findTargets, isInstalled, readAliases, type IAliases } from './aliases.js';
 
 let root: string;
 beforeEach(() => void (root = mkdtempSync(path.join(tmpdir(), 'aliases-'))));
@@ -157,6 +157,10 @@ describe('findTargets', () => {
     expect(find(read({ paths: { '@Store/*': ['./src/store/*'] } }), '@Store/$&')).toEqual(['lib/store/$&']);
   });
 
+  it.each([['m.mts', 'm.mjs'], ['c.cts', 'c.cjs'], ['x.tsx', 'x.js']])('finds the output of %s', (source, output) => {
+    expect(find(read({ paths: { one: [`./src/${source}`] } }, { [`src/${source}`]: '' }), 'one')).toEqual([`lib/${output}`]);
+  });
+
   it('leaves relative imports alone', () => {
     const aliases = read({ paths }, Object.fromEntries(files.map((file) => [`src/${file}.ts`, ''])));
     for (const request of ['./foo', '../foo', '.', '..']) expect(find(aliases, request)).toEqual([]);
@@ -169,5 +173,25 @@ describe('findTargets', () => {
 
   it('matches nothing when no alias does', () => {
     expect(find(read({ paths: { '@Store/*': ['./src/store/*'] } }), '@Store')).toEqual([]);
+  });
+});
+
+describe('isInstalled', () => {
+  it('knows installed packages, also when they are linked from outside the project', () => {
+    write({ 'project/lib/main.js': '', 'project/node_modules/one/index.js': '', 'shared/index.js': '' });
+    const project = path.join(root, 'project');
+    symlinkSync(path.join(root, 'shared'), path.join(project, 'node_modules/shared'), 'junction');
+    expect(isInstalled(project, path.join(project, 'lib'))).toBe(false);
+    expect(isInstalled(project, path.join(project, 'node_modules/one'))).toBe(true);
+    expect(isInstalled(project, path.join(project, 'node_modules/shared'))).toBe(true);
+    expect(isInstalled(project, path.join(root, 'shared'))).toBe(true);
+  });
+
+  it('knows the code of a project that is opened through a symlink', () => {
+    write({ 'real/lib/main.js': '' });
+    symlinkSync(path.join(root, 'real'), path.join(root, 'link'), 'junction');
+    for (const [project, folder] of [['link', 'real/lib'], ['real', 'link/lib'], ['link', 'link/lib']] as const) {
+      expect(isInstalled(path.join(root, project), path.join(root, folder))).toBe(false);
+    }
   });
 });
