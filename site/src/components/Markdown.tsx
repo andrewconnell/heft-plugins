@@ -55,7 +55,7 @@ function BlockContent({ block }: { block: Block }) {
         </p>
       );
     case "code":
-      return <CodeBlock language={block.language} value={block.value} />;
+      return <CodeBlock language={block.language} value={block.value} tokens={block.tokens} />;
     case "list": {
       const Tag = block.ordered ? "ol" : "ul";
       return (

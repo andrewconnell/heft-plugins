@@ -1,6 +1,6 @@
 import type { ReactNode, SVGProps } from "react";
 
-export type IconName = "bot" | "github" | "copy" | "check" | "sun" | "moon" | "arrow-right" | "search";
+export type IconName = "bot" | "github" | "copy" | "check" | "sun" | "moon" | "arrow-right" | "search" | "line-numbers" | "wrap";
 
 const paths: Record<IconName, ReactNode> = {
   bot: (
@@ -32,6 +32,8 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M15 9V5.5a2 2 0 0 0-2-2H5.5a2 2 0 0 0-2 2V13a2 2 0 0 0 2 2H9" />
     </>
   ),
+  "line-numbers": <path d="M4 6h.01M4 12h.01M4 18h.01M9 6h11M9 12h11M9 18h11" />,
+  wrap: <path d="M4 6h16M4 12h13a3 3 0 0 1 0 6h-4m0 0l2-2m-2 2l2 2M4 18h5" />,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   sun: (
     <>

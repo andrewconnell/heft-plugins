@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 const PLUGIN = "/plugins/stylelint/";
 // every plugin's page, because each README can break its own
@@ -73,6 +73,73 @@ test("shows the runbook, and copies it and the agent prompt", async ({ page, con
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(file);
 });
 
+/** The snippets on a page, from the data that it was built from. */
+const snippets = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const found: string[] = [];
+    JSON.parse(document.getElementById("page:data")?.textContent ?? "", (_, value) => {
+      if (value?.type === "code" && "language" in value) found.push(value.value);
+      return value;
+    });
+    return found;
+  });
+
+test("copies a snippet exactly, with numbers and wrapping on", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto(PLUGIN);
+  const values = await snippets(page);
+  const blocks = page.locator(".code-block");
+  await expect(blocks).toHaveCount(values.length);
+  const i = values.findIndex((value) => value.split("\n").length > 5);
+  const block = blocks.nth(i);
+  await block.hover();
+  await block.getByRole("button", { name: "Toggle line wrap" }).click();
+  await block.getByRole("button", { name: "Copy code" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(values[i]);
+
+  // and by hand
+  await page.evaluate(() => navigator.clipboard.writeText(""));
+  await block.locator("pre").evaluate((element) => getSelection()?.selectAllChildren(element));
+  await page.keyboard.press("ControlOrMeta+c");
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(values[i]);
+});
+
+test("shows the code buttons", async ({ page, isMobile }) => {
+  await page.goto(PLUGIN);
+  const block = page.locator(".code-block").first();
+  const tools = block.locator(".code-tools");
+  if (isMobile) {
+    await expect(tools).toHaveCSS("opacity", "1");
+    const [buttons, line] = await Promise.all([tools.boundingBox(), block.locator(".line").first().boundingBox()]);
+    expect((buttons?.y ?? 0) + (buttons?.height ?? 0), "the buttons are above the code").toBeLessThanOrEqual(line?.y ?? 0);
+    return;
+  }
+  await expect(tools).toHaveCSS("opacity", "0");
+  await block.hover();
+  await expect(tools).toHaveCSS("opacity", "1");
+  await page.mouse.move(0, 0);
+  await expect(tools).toHaveCSS("opacity", "0");
+  await block.getByRole("button", { name: "Copy code" }).focus();
+  await expect(tools).toHaveCSS("opacity", "1");
+});
+
+test("wraps long lines, and numbers each line", async ({ page }) => {
+  await page.goto(PLUGIN);
+  await page.setViewportSize({ width: 360, height: 780 });
+  const tooWide = () => page.locator(".code-block pre").evaluateAll((all) => all.findIndex((pre) => pre.scrollWidth > pre.clientWidth));
+  const block = page.locator(".code-block").nth(await tooWide());
+  const fits = () => block.locator("pre").evaluate((pre) => pre.scrollWidth <= pre.clientWidth);
+  expect(await fits()).toBe(false);
+  await block.hover();
+  await block.getByRole("button", { name: "Toggle line wrap" }).click();
+  expect(await fits()).toBe(true);
+
+  const number = () => block.locator(".line").first().evaluate((line) => getComputedStyle(line, "::before").content);
+  expect(await number()).toContain("counter(line)");
+  await block.getByRole("button", { name: "Toggle line numbers" }).click();
+  expect(await number()).toBe("none");
+});
+
 test("the runbook is where the agent prompt says", async ({ request }) => {
   const response = await request.get(`${PLUGIN}llms.txt`);
   expect(response.status()).toBe(200);
@@ -117,6 +184,7 @@ test("reads fully without JavaScript", async ({ browser }) => {
   const runbook = page.getByRole("region", { name: "Agent runbook" });
   await expect(runbook.getByRole("heading", { name: "Check first" })).toBeVisible();
   await expect(runbook.getByRole("heading", { name: "Hand back" })).toBeVisible();
+  await expect(page.locator(".code-block .nt").first()).toBeVisible();
   await expect(page.getByRole("button")).toHaveCount(0);
   await context.close();
 });

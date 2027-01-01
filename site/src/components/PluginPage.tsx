@@ -4,6 +4,7 @@ import { CommandChip } from "./CommandChip";
 import { CopyButton } from "./CopyButton";
 import { Facts } from "./Facts";
 import { Markdown } from "./Markdown";
+import { PluginSlug } from "./PluginSlug";
 import { Container, textLink } from "./primitives";
 
 const RUNBOOK = { id: "page:runbook", title: "Agent runbook" };
@@ -67,6 +68,7 @@ export function PluginPage({ plugin }: { plugin: Plugin }) {
             ))}
           </ul>
         </nav>
+        <PluginSlug value={plugin.slug}>
         <article className="max-w-3xl min-w-0 wrap-anywhere space-y-4 leading-relaxed text-muted">
           <Markdown blocks={plugin.intro} />
           {plugin.sections.map((section) => (
@@ -95,6 +97,7 @@ export function PluginPage({ plugin }: { plugin: Plugin }) {
             <Markdown blocks={plugin.runbook.blocks} />
           </section>
         </article>
+        </PluginSlug>
       </div>
     </Container>
   );
