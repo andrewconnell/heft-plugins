@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Options for heft-key-vault-plugin",
+  "type": "object",
+  "properties": {
+    "vaultUrl": {
+      "description": "Address of the Azure Key Vault, such as \"https://contoso.vault.azure.net\". Needs \"secrets\" too. Without both, the plugin does nothing.",
+      "type": "string"
+    },
+    "secrets": {
+      "description": "The variables to set, as { \"name of the variable\": \"name of the secret\" }. Only names, never a value. Needs \"vaultUrl\" too.",
+      "type": "object",
+      "minProperties": 1
+    },
+    "overwrite": {
+      "description": "Whether a secret replaces a variable that already has a value. A variable that is empty counts as not set, and always gets the secret. The default is false.",
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}
