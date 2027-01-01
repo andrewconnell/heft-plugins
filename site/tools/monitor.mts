@@ -1,6 +1,6 @@
-// Checks the live site: every page and its files for agents, the redirect
-// to https and the certificate. GitHub renews the certificate, and that
-// can fail without notice. Needs no install.
+// Checks the live site: every page and its files for agents, the headers
+// and the markdown that the shared Worker adds, the redirect to https and
+// the certificate that visitors get. Needs no install.
 //
 //   node tools/monitor.mts [--issue]
 //
@@ -20,9 +20,26 @@ export interface Check {
   detail: string;
 }
 
+/** What the shared Worker in front of the site adds to a page. See docs/site.md, "How the site is served". */
+const PAGE_HEADERS: readonly (readonly [name: string, expected: RegExp])[] = [
+  ["strict-transport-security", /max-age=[1-9]/],
+  ["x-content-type-options", /^nosniff$/],
+  ["x-frame-options", /^DENY$/],
+  ["referrer-policy", /^strict-origin-when-cross-origin$/],
+  ["link", /\/index\.md>.*\/llms\.txt>/],
+  ["vary", /(^|,)\s*accept\s*(,|$)/i],
+];
+
+/** The headers that are missing or wrong. The content policy counts while it is report-only, and once it is enforced. */
+function wrongHeaders(headers: { get(name: string): string | null }): string[] {
+  const wrong = PAGE_HEADERS.filter(([name, expected]) => !expected.test(headers.get(name) ?? "")).map(([name]) => name);
+  const policy = headers.get("content-security-policy") ?? headers.get("content-security-policy-report-only") ?? "";
+  return policy.includes("'nonce-") ? wrong : [...wrong, "content-security-policy"];
+}
+
 interface Tools {
-  /** Must not follow redirects. */
-  get: (url: string) => Promise<Response>;
+  /** Must not follow redirects. Sends `accept` as the Accept header. */
+  get: (url: string, accept?: string) => Promise<Response>;
   /** When the host's certificate ends. Rejects when it is not trusted. */
   certificate: (host: string) => Promise<Date>;
   now: () => Date;
@@ -46,6 +63,18 @@ export async function checkSite(siteUrl: string, { get, certificate, now, wait }
       return { ok: !empty, detail: empty ? "200, but it is empty" : "200" };
     });
 
+  const headers = (url: string): Promise<Check> =>
+    check(`Headers of ${url}`, async () => {
+      const wrong = wrongHeaders((await get(url)).headers);
+      return { ok: wrong.length === 0, detail: wrong.length === 0 ? "all present" : `missing or wrong: ${wrong.join(", ")}` };
+    });
+  const markdown = (url: string): Promise<Check> =>
+    check(`Markdown of ${url}`, async () => {
+      const response = await get(url, "text/markdown");
+      const type = response.headers.get("content-type") ?? "no content-type";
+      return { ok: response.status === 200 && type.startsWith("text/markdown"), detail: `${answers(response)}, ${type}` };
+    });
+
   let pages: string[] = [];
   const sitemap = await check(`${siteUrl}sitemap.xml`, async () => {
     const response = await get(`${siteUrl}sitemap.xml`);
@@ -59,6 +88,7 @@ export async function checkSite(siteUrl: string, { get, certificate, now, wait }
   return [
     sitemap,
     ...(await Promise.all([...files, `${siteUrl}catalog.json`, `${siteUrl}robots.txt`].map(page))),
+    ...(await Promise.all([siteUrl, ...pages].flatMap((url) => [headers(url), markdown(url)]))),
     await check(`${http} goes to https`, async () => {
       const response = await get(http);
       return { ok: response.status > 300 && response.status < 400 && response.headers.get("location") === siteUrl, detail: answers(response) };
@@ -99,7 +129,7 @@ function readCertificate(host: string): Promise<Date> {
 
 if (import.meta.main) {
   const checks = await checkSite(SITE.url, {
-    get: (url) => fetch(url, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT) }),
+    get: (url, accept) => fetch(url, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT), headers: accept ? { Accept: accept } : {} }),
     certificate: readCertificate,
     now: () => new Date(),
     wait: () => new Promise((resolve) => setTimeout(resolve, 10_000)),
