@@ -21,7 +21,7 @@ Architecture decisions for this repo. Use the [template](0000-adr-template.md) f
 | [0017](0017-plugins-that-see-the-whole-build-are-lifecycle-plugins.md) | Plugins that see the whole build are lifecycle plugins | Accepted |
 | [0018](0018-jest-mocks-only-what-microsoft-does-not-publish.md) | The Jest config mocks only what Microsoft does not publish | Accepted |
 | [0019](0019-path-aliases-are-resolved-in-webpack-and-jest.md) | Path aliases are resolved in webpack and Jest | Proposed |
-| [0020](0020-the-dev-server-port-changes-in-the-webpack-config.md) | The dev server port changes in the webpack config, and a port in use ends Heft | Proposed |
+| [0020](0020-the-dev-server-port-changes-in-the-webpack-config.md) | The dev server port changes in the webpack config, and a port in use ends Heft | Accepted |
 | [0021](0021-plugins-that-load-from-azure-sign-in-with-azure-identity.md) | Plugins that load values from Azure sign in with Azure Identity | Proposed |
 | [0022](0022-the-site-colors-code-with-chroma.md) | The site colors code with Chroma's own release | Accepted |
 | [0024](0024-api-contracts-compare-in-one-direction.md) | API contracts compare in one direction | Proposed |
