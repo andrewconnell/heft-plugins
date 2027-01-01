@@ -104,6 +104,11 @@
       "reviewCategory": "plugins"
     },
     {
+      "packageName": "@andrewconnell/heft-app-configuration-plugin",
+      "projectFolder": "heft-plugins/app-configuration-plugin",
+      "reviewCategory": "plugins"
+    },
+    {
       "packageName": "@andrewconnell/heft-api-contract-plugin",
       "projectFolder": "heft-plugins/api-contract-plugin",
       "reviewCategory": "plugins"

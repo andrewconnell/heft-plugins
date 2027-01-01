@@ -1,0 +1,27 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+  "phasesByName": {
+    "check-env": {
+      "tasksByName": {
+        "app-configuration": {
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-app-configuration-plugin",
+            "options": {
+              "endpoint": "https://contoso.azconfig.io",
+              "settings": {
+                "CONTOSO_API_URL": "Api:Url/v1"
+              },
+              "label": "prod"
+            }
+          }
+        }
+      }
+    },
+    "build": {
+      "phaseDependencies": [
+        "check-env"
+      ]
+    }
+  }
+}
