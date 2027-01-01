@@ -155,12 +155,9 @@ npm can take some minutes to show a new version. After a release, `scripts/wait-
 
 The domain is a setting of the repository, under **Pages**, and a DNS record: a `CNAME` from `heftplugins.andrewconnell.com` to `andrewconnell.github.io`, which goes through Cloudflare ([How the site is served](#how-the-site-is-served)). To set up a new domain, leave the record DNS only until GitHub has issued its certificate and **Enforce HTTPS** is on.
 
-## Checks of the live site
+## Scan of the live site
 
-`.github/workflows/site-checks.yml` runs on a schedule, and by hand:
-
-- **Every day**, `site/tools/monitor.mts` checks that every page and its files for agents answer, that every page has the headers and the markdown that the shared Worker adds, that `http://` goes to `https://`, and that the certificate that visitors get, which is Cloudflare's, is good for more than 14 days. A failure opens the issue "The site check failed", and the next good run closes it. To check now, run `node site/tools/monitor.mts`
-- **Every Monday**, [afdocs](https://afdocs.dev/) and [isitagentready.com](https://isitagentready.com/) report how well agents can read the site, in the job summary. Findings do not fail the run
+`.github/workflows/site-checks.yml` runs every Monday, and by hand. [afdocs](https://afdocs.dev/) and [isitagentready.com](https://isitagentready.com/) report how well agents can read the site, in the job summary. Findings do not fail the run.
 
 GitHub turns off scheduled workflows in a public repository after 60 days without activity in it. Turn this one on again from the Actions tab.
 
