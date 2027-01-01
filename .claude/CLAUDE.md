@@ -68,6 +68,8 @@ Use `npm test`, not `heft test` alone. The script turns on Jest's ESM mode, whic
 
 The site has its own commands. See [`docs/site.md`](../docs/site.md).
 
+The site's response headers, its content policy and its markdown answers come from a Cloudflare Worker shared by the project sites, not from this repo. Never try to set a header in `site/`. Before you add a third-party host to the site, have it added to the shared content policy. See [`docs/site.md`](../docs/site.md#how-the-site-is-served).
+
 ## How a plugin works
 
 - `heft-plugin.json` declares the plugin, its entry point and its options schema

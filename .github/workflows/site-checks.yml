@@ -1,7 +1,8 @@
 name: Check the live site
 
-# Every day: do all pages answer, and is the certificate good? A failure
-# opens an issue, and the next good run closes it.
+# Every day: do all pages answer, with the headers and the markdown that
+# the shared Worker adds, and is the certificate good? A failure opens an
+# issue, and the next good run closes it.
 #
 # Every Monday: how well can AI agents read the site? Two outside
 # scanners write their findings to the job summary. Findings do not fail
@@ -28,7 +29,7 @@ concurrency:
 
 jobs:
   monitor:
-    name: Check pages and certificate
+    name: Check pages, headers and certificate
     if: github.event.schedule != '47 13 * * 1'
     runs-on: ubuntu-latest
     timeout-minutes: 10
