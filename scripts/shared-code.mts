@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Some plugins have the same source files, which must stay the same. See
@@ -16,21 +16,50 @@ export const SHARED_CODE: Record<string, string[]> = {
   'src/fakeAzure.spec.util.ts': ['key-vault-plugin', 'app-configuration-plugin'],
 };
 
-/** Returns one message for each file that differs from the first plugin's. */
-export function checkSharedCode(root: string, shared: Record<string, string[]>): string[] {
+/**
+ * Plugins that have a file with the same path and other content, and why.
+ * A fix to the shared file does not reach these, so look at them too.
+ */
+export const OWN_VERSIONS: Record<string, Record<string, string>> = {
+  'src/signIn.ts': {
+    'app-catalog-deploy-plugin': 'signs in to SharePoint with the CLI for Microsoft 365, and not to Azure (ADR 0013)',
+  },
+};
+
+/** Returns one message for each copy that differs, and each plugin that is in no list. */
+export function checkSharedCode(
+  root: string,
+  shared: Record<string, string[]>,
+  ownVersions: Record<string, Record<string, string>>
+): string[] {
+  const parent = join(root, 'heft-plugins');
+  const plugins = readdirSync(parent).sort();
   const read = (plugin: string, file: string): string | undefined => {
-    const path = join(root, 'heft-plugins', plugin, file);
+    const path = join(parent, plugin, file);
     return existsSync(path) ? readFileSync(path, 'utf8') : undefined;
   };
   return Object.entries(shared).flatMap(([file, [first = '', ...others]]) => {
+    const own = ownVersions[file] ?? {};
     const text = read(first, file);
-    if (text === undefined) return [`heft-plugins/${first}/${file} is missing. scripts/shared-code.mts lists it`];
-    return others
-      .filter((plugin) => read(plugin, file) !== text)
-      .map(
-        (plugin) =>
-          `${file} is not the same in ${first} and ${plugin}. Run "node scripts/shared-code.mts <plugin>" with the one that is right`
+    const problems = text === undefined ? [`heft-plugins/${first}/${file} is missing. SHARED_CODE in scripts/shared-code.mts lists it`] : [];
+    for (const plugin of text === undefined ? [] : others) {
+      if (read(plugin, file) === text) continue;
+      problems.push(`${file} is not the same in ${first} and ${plugin}. Run "node scripts/shared-code.mts <plugin>" with the one that is right`);
+    }
+    for (const plugin of plugins) {
+      if (read(plugin, file) === undefined || [first, ...others].includes(plugin) || Object.hasOwn(own, plugin)) continue;
+      problems.push(
+        `heft-plugins/${plugin}/${file} has the name of a shared file, and scripts/shared-code.mts does not list it. ` +
+          `If it is the same as in ${first}, add '${plugin}' to '${file}' in SHARED_CODE. ` +
+          `If it must differ, add '${plugin}': '<reason>' to '${file}' in OWN_VERSIONS`
       );
+    }
+    for (const [plugin, reason] of Object.entries(own)) {
+      if ([first, ...others].includes(plugin)) problems.push(`${file}: ${plugin} is in SHARED_CODE and in OWN_VERSIONS. Remove one`);
+      else if (read(plugin, file) === undefined) problems.push(`heft-plugins/${plugin}/${file} does not exist. Remove it from OWN_VERSIONS`);
+      if (!reason.trim()) problems.push(`${file}: ${plugin} needs a reason in OWN_VERSIONS`);
+    }
+    return problems;
   });
 }
 

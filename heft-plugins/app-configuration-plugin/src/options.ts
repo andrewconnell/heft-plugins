@@ -33,8 +33,6 @@ const CLOUDS: Record<string, ISignIn> = {
 /** A replica has its own name after the name of the store, so this can be long. */
 const STORE_NAME: RegExp = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/;
 const CONNECTION_STRING: RegExp = /(^|;)\s*(endpoint|id|secret)\s*=/i;
-/** Narrower, because almost every text can be a key. */
-const WHOLE_CONNECTION_STRING: RegExp = /endpoint=https?:.*secret=/i;
 const VARIABLE_NAME: RegExp = /^[a-z_][a-z0-9_]*$/i;
 /** Control characters, and halves of a character, which cannot be in an address. */
 const NOT_IN_A_NAME: RegExp = /[\p{Cc}\p{Cs}]/u;
@@ -69,9 +67,19 @@ function readEndpoint(endpoint: string): Omit<IStore, 'label'> {
   return { origin: url.origin, signIn: CLOUDS[suffix] };
 }
 
+/**
+ * Narrower than the check of the endpoint, because almost every text can be
+ * a key or a label. The parts of a connection string can have any order.
+ */
+function isConnectionString(text: string): boolean {
+  const parts = text.split(';').filter((part) => part.includes('='));
+  const names = parts.map((part) => part.split('=')[0].trim().toLowerCase());
+  return names.includes('secret') && (names.includes('id') || names.includes('endpoint'));
+}
+
 /** App Configuration allows almost every text as a key or a label. */
 function isName(value: unknown): value is string {
-  return typeof value === 'string' && value !== '' && !NOT_IN_A_NAME.test(value);
+  return typeof value === 'string' && value !== '' && !NOT_IN_A_NAME.test(value) && !isConnectionString(value);
 }
 
 /** Returns nothing when there is nothing to load, and throws when an option is wrong. */
@@ -86,8 +94,9 @@ export function readOptions({ endpoint, settings, label }: IAppConfigurationPlug
   }
   if (label !== undefined && !isName(label)) {
     throw new Error(
-      'The "label" option is empty, or has a character that the plugin does not accept. In config/heft.json, set it to the label of the settings, ' +
-        'or remove it to read the settings that have no label.'
+      'The "label" option cannot be the label of a setting, which is not empty, has no control characters, and is not a connection string. ' +
+        'In config/heft.json, set it to the label of the settings, or remove it to read the settings that have no label. ' +
+        'If you put a connection string there, make a new key for the store.'
     );
   }
   // No text from this option gets into a message. Somebody can have put a
@@ -103,7 +112,7 @@ export function readOptions({ endpoint, settings, label }: IAppConfigurationPlug
       throw new Error(`${entry}, the first text cannot be the name of a variable, which has only letters, digits and "_", and no digit at the start. ${advice}`);
     }
     // An address drops "." and "..", also when they are encoded.
-    if (!isName(key) || key === '.' || key === '..' || WHOLE_CONNECTION_STRING.test(key)) {
+    if (!isName(key) || key === '.' || key === '..') {
       throw new Error(`${entry}, the second text cannot be the key of a setting, which is not empty, "." or "..", has no control characters, and is not a connection string. ${advice}`);
     }
   }

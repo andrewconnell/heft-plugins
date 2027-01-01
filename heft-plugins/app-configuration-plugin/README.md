@@ -242,7 +242,7 @@ Do not run this for pull requests from people you do not trust. Their code runs 
 - **`The "endpoint" option is a connection string`** A connection string holds a key. Use the address only. If the connection string was in Git or in the output of another tool, make a new key for the store.
 - **`The "endpoint" option is not the address of an Azure App Configuration store`** Use the address of the store itself, as in the table above.
 - **`In entry … of the "settings" option, …`** The message gives the position, and not the text, because the text can be private. The name of the variable comes first, then the key of the setting, not its value.
-- **`The "label" option is empty, …`** To read settings without a label, remove the option.
+- **`The "label" option cannot be the label of a setting, …`** To read settings without a label, remove the option. If a connection string was there, make a new key for the store.
 - **The variable is not there in a task:** the task starts before `check-env` ends, or runs in another command. Compare `config/heft.json` with the snippet above.
 - **`heft start` stays stopped after a failure:** fix the cause, and start it again.
 

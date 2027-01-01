@@ -44,7 +44,7 @@ Option 4. `scripts/shared-code.mts` lists the shared files, and the plugins that
 
 - Change the file in one plugin, and run `node scripts/shared-code.mts <plugin folder>` to copy it to the others
 - A plugin that needs one of the files copies it, and adds its folder to the list for that file. It can take some files and not others
-- A plugin that needs a different version has its own file, and is not in the list for it
+- A plugin that needs a different version has its own file, and is in `OWN_VERSIONS` with the reason. The test fails for a plugin that has a file with a shared path and is in neither list, so that a fix cannot miss it
 - A shared file knows nothing about one service. What differs is a parameter
 
 ## Consequences

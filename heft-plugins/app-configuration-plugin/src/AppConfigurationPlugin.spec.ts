@@ -271,7 +271,14 @@ describe('options', () => {
     });
   }
 
-  for (const key of ['', '.', '..', 'a\nnot-a-real-value', '\0', '\ud800', `Endpoint=${STORE};Id=abcd;Secret=not-a-real-value`, 42, null, [VALUE]]) {
+  const connectionStrings = [
+    `Endpoint=${STORE};Id=abcd;Secret=not-a-real-value`,
+    'Id=abcd;Secret=not-a-real-value',
+    'Secret=not-a-real-value;Id=abcd',
+    `secret = not-a-real-value ; ENDPOINT = ${STORE}`
+  ];
+
+  for (const key of ['', '.', '..', 'a\nnot-a-real-value', '\0', '\ud800', ...connectionStrings, 42, null, [VALUE]]) {
     it(`does not accept ${JSON.stringify(key).slice(0, 60)} as the key of a setting, or show it`, async () => {
       const settings = { AC_OTHER: 'Other/Key', AC_TOKEN: key } as Record<string, string>;
       await run({ ...OPTIONS, settings }, {}, ({ error, azure }) => {
@@ -282,10 +289,11 @@ describe('options', () => {
     });
   }
 
-  for (const label of ['', '\0', 'not-a-real-value\n', '\ud800', 42, null]) {
+  for (const label of ['', '\0', 'not-a-real-value\n', '\ud800', ...connectionStrings, 42, null]) {
     it(`does not accept ${JSON.stringify(label)} as the label, or show it`, async () => {
       await run({ ...OPTIONS, label: label as string }, {}, ({ error, azure }) => {
-        expect(error).toContain('The "label" option is empty, or has a character');
+        expect(error).toContain('The "label" option cannot be the label of a setting');
+        expect(error).not.toContain('abcd');
         expect(azure.commands()).toEqual([]);
       });
     });
@@ -331,7 +339,7 @@ describe('labels and keys', () => {
     });
   });
 
-  for (const key of ['App/Api:Url', '100%', '%2F', '%2e%2e', '../kv/x', 'a?label=x&b#c', 'a b+c', 'a\\b', '.appconfig.x/y', 'naïve-日本-🚀', "it's(*)!", 'a,b']) {
+  for (const key of ['App/Api:Url', '100%', '%2F', '%2e%2e', '../kv/x', 'a?label=x&b#c', 'a b+c', 'a\\b', '.appconfig.x/y', 'naïve-日本-🚀', "it's(*)!", 'a,b', 'id=1;x=secret', 'Secret=x']) {
     it(`asks for ${JSON.stringify(key)} as it is, as a key and as a label`, async () => {
       await run({ endpoint: STORE, settings: { AC_TOKEN: key }, label: key }, { answer: () => ({ body: { value: VALUE } }) }, ({ error, azure }) => {
         expect(error).toBe('');
