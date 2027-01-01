@@ -71,6 +71,9 @@
     },
     "heft-plugins/api-contract-plugin": {
       "component": "heft-api-contract-plugin"
+    },
+    "heft-plugins/version-sync-plugin": {
+      "component": "heft-version-sync-plugin"
     }
   }
 }

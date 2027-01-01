@@ -19,5 +19,6 @@
   "heft-plugins/license-checker-plugin": "0.0.0",
   "heft-plugins/app-configuration-plugin": "0.0.0",
   "heft-plugins/source-map-upload-plugin": "0.0.0",
-  "heft-plugins/api-contract-plugin": "0.0.0"
+  "heft-plugins/api-contract-plugin": "0.0.0",
+  "heft-plugins/version-sync-plugin": "0.0.0"
 }

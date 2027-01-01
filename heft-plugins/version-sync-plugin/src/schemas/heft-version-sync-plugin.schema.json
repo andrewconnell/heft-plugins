@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Options for heft-version-sync-plugin",
+  "type": "object",
+  "properties": {
+    "fix": {
+      "description": "Whether to change a version that differs, in place of failing the build. With \"source\": \"package.json\", the plugin writes config/package-solution.json. With \"source\": \"git-tag\", it writes package.json too. The default is false.",
+      "type": "boolean"
+    },
+    "source": {
+      "description": "Where the right version comes from: \"package.json\", or \"git-tag\" for the highest version among the tags in the history of the current commit. The default is \"package.json\".",
+      "enum": ["package.json", "git-tag"]
+    }
+  },
+  "additionalProperties": false
+}
