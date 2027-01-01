@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
-import type { HeftConfiguration, IGlobOptions, IHeftTaskPlugin, IHeftTaskSession, IWatchedFileState } from '@rushstack/heft';
+import { HeftConfiguration } from '@rushstack/heft';
+import type { IGlobOptions, IHeftTaskPlugin, IHeftTaskSession, IWatchedFileState } from '@rushstack/heft';
 import fastGlob from 'fast-glob';
 
 // A stand-in for Heft that runs a plugin on real files. The `jest` global
@@ -104,20 +105,17 @@ export async function withFakeHeft<TOptions extends object>(
     logger: {
       emitError: (error: Error) => heft.errors.push(error.message),
       emitWarning: (warning: Error) => heft.warnings.push(warning.message),
-      terminal: { writeLine: line, writeVerboseLine: () => {}, writeWarningLine: line, writeErrorLine: line }
+      terminal: { writeLine: line, writeVerboseLine: () => {}, writeDebugLine: () => {}, writeWarningLine: line, writeErrorLine: line }
     }
   } as unknown as IHeftTaskSession;
 
   try {
     for (const [file, text] of Object.entries(files)) heft.write(file, text);
-    const configuration = {
-      buildFolderPath: root,
-      // The real one also follows "extends" and the rig.
-      tryLoadProjectConfigurationFileAsync: async ({ projectRelativeFilePath }: { projectRelativeFilePath: string }) => {
-        const file = path.join(root, projectRelativeFilePath);
-        return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf-8')) as unknown) : undefined;
-      }
-    } as unknown as HeftConfiguration;
+    if (!existsSync(path.join(root, 'package.json'))) heft.write('package.json', '{ "name": "fake", "version": "0.0.0" }');
+    // Heft's own, because it follows "extends" and the rig.
+    const terminalProvider = { supportsColor: false, eolCharacter: '\n', write: () => {} };
+    const configuration = HeftConfiguration.initialize({ cwd: root, terminalProvider, numberOfCores: 1 });
+    await configuration._checkForRigAsync();
     plugin.apply(session, configuration, options);
     // Heft applies every plugin first, and then gives access.
     for (const request of requests) request();

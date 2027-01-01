@@ -49,8 +49,9 @@ The source map upload plugin (#30) keeps the maps of production builds in Azure 
 Options 1 and A.
 
 - Delete the maps only when Azure confirmed all of them with HTTP 201, or has the same bytes already. Nothing in the container is deleted, also after a failure
-- Fail before the sign-in when the output has maps of another build, when a bundle points to a map next to it, or when `includeInPackage` of the source-maps plugin is on
-- Refuse a container that has a public access level
+- Fail before the sign-in when the output has maps of another build, when a bundle that webpack built points to a map next to it or has the map inside, or when `includeInPackage` of the source-maps plugin is on
+- Warn, and do not fail, for a map inside a file that webpack did not build, or in a string of a library. The project often cannot change that code, and nobody can say whose map it is. The source-maps plugin (#29) also leaves such files alone
+- Refuse a container that has a public access level, or an answer that is not from Azure Storage
 - Sign in with Azure Identity, and send requests with `fetch`, as in ADR [0021](0021-plugins-that-load-from-azure-sign-in-with-azure-identity.md). A token goes only to the three addresses of Azure Blob Storage
 - Watch mode uploads nothing, also with `--production`
 
@@ -58,12 +59,13 @@ Options 1 and A.
 
 **Positive**
 
-- A failed upload can be repeated, and a build that passed has no map to publish
+- A failed upload can be repeated, and a build that passed has no `.map` file in `dist` or `release`, and no bundle with a map of its own
 
 **Trade-offs**
 
 - Everyone who runs a production build needs the role Storage Blob Data Contributor
 - The container grows with each build. A lifecycle rule in Azure has to clean it up
+- A map inside the code of somebody else is still published, with a warning
 - The check of the access level does not see SAS tokens, a CDN with its own rights, or a later change
 - A new Azure cloud needs a new version of the plugin
 

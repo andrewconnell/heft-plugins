@@ -2,8 +2,9 @@ import { existsSync, globSync, realpathSync } from 'node:fs';
 import { readFile, rm } from 'node:fs/promises';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import type { Stats } from 'webpack';
+import type { Compilation, Stats } from 'webpack';
 import type { IMap } from './blobStorage.js';
+import { addressOf, findMapInside } from './comment.js';
 
 /** A map, and each place in the output that has it. */
 export interface IOutputMap extends IMap {
@@ -14,21 +15,24 @@ export interface IOutput {
   maps: IOutputMap[];
   /** The addresses that the bundles have for their maps. */
   addresses: string[];
+  /** Files with a map inside that webpack did not build. Nobody can say whose code it has. */
+  withMap: string[];
 }
-
-const COMMENT: RegExp = /(?:^|\n)(?:\/\/|\/\*)[#@] ?sourceMappingURL=([^\s'"`*]+)/g;
 
 function isInside(folder: string, file: string): boolean {
   const relative = path.relative(folder, file);
   return !/^\.\.(?:[\\/]|$)/.test(relative) && !path.isAbsolute(relative);
 }
 
-/** One name for a folder that is also reached through a link, so that paths can be compared. */
-const realPath = (folder: string): string => (existsSync(folder) ? realpathSync(folder) : folder);
+/** One name for a file or folder that is also reached through a link, so that paths can be compared. */
+const realPath = (file: string): string => (existsSync(file) ? realpathSync(file) : file);
 
-/** Where a bundle says that its map is. Code above the last lines can have such text too. */
-function commentOf(text: string): string | undefined {
-  return [...text.slice(-10_000).matchAll(COMMENT)].at(-1)?.[1];
+/**
+ * The files that webpack built, also in the compilers that some loaders start.
+ * Files that the project only copies to dist are assets too, and not in here.
+ */
+function builtFiles({ chunks, children }: Compilation): string[] {
+  return [...[...chunks].flatMap((chunk) => [...chunk.files]), ...children.flatMap(builtFiles)];
 }
 
 /**
@@ -38,20 +42,49 @@ function commentOf(text: string): string | undefined {
 export async function readOutput(project: string, builds: Stats[]): Promise<IOutput> {
   const root = realPath(project);
   const nameOf = (file: string): string => path.relative(root, file).replaceAll('\\', '/');
-  const outputs = builds.map(({ compilation }) => ({ compilation, folder: realPath(compilation.outputOptions.path ?? path.join(root, 'dist')) }));
-  const assets = new Set(
-    // A name can have a query, which is not in the name of the file.
-    outputs.flatMap(({ compilation, folder }) => compilation.getAssets().map(({ name }) => path.resolve(folder, name.split('?')[0])))
-  );
+  const outputs = builds.map(({ compilation }) => {
+    const folder = compilation.outputOptions.path ?? path.join(root, 'dist');
+    // A name can have a query, which is not in the name of the file. It can
+    // also start with "..", which webpack resolves before any link.
+    return { compilation, folder: realPath(folder), fileOf: (name: string) => realPath(path.resolve(folder, name.split('?')[0])) };
+  });
+  const assets = new Set(outputs.flatMap(({ compilation, fileOf }) => compilation.getAssets().map(({ name }) => fileOf(name))));
   const written = [...assets].filter((file) => file.endsWith('.map')).sort();
 
-  const isNotOurs = globSync(['dist/**/*.map', 'release/**/*.map'], { cwd: root })
-    .map((file) => path.join(root, file))
-    .filter((file) => !assets.has(file));
+  const findAll = (...names: string[]): string[] =>
+    globSync(['dist', 'release'].flatMap((folder) => names.map((name) => `${folder}/**/${name}`)), { cwd: root }).map((file) => realPath(path.join(root, file)));
+  const isNotOurs = findAll('*.map').filter((file) => !assets.has(file));
   if (isNotOurs.length > 0) {
     throw new Error(
       `The output has source maps that webpack did not write in this build: ${isNotOurs.map(nameOf).sort().join(', ')}. They could be ` +
         'published. Build again with --clean. If they come back, another task puts them there: remove that.'
+    );
+  }
+
+  const roots = [...outputs.map(({ folder }) => folder), realPath(path.join(root, 'release/assets')), root];
+  const nameIn = (file: string): string | undefined => {
+    const folder = roots.find((one) => isInside(one, file));
+    return folder && path.relative(folder, file).replaceAll('\\', '/');
+  };
+
+  const isScript = (file: string): boolean => /\.(?:[cm]?js|css)$/.test(file) && existsSync(file);
+  const ours = [...assets].filter(isScript).sort();
+  // SPFx copies the bundles to release/assets, where they have the same name.
+  const built = new Set(outputs.flatMap(({ compilation, fileOf }) => builtFiles(compilation).map((name) => nameIn(fileOf(name)))));
+  const inside = new Map<string, string>();
+  const withMap = new Map<string, string>();
+  for (const file of new Set([...ours, ...findAll('*.js', '*.cjs', '*.mjs', '*.css').sort()])) {
+    const found = findMapInside(file, await readFile(file, 'utf8'));
+    if (!found) continue;
+    const name = nameIn(file) ?? file;
+    const list = found === 'comment' && built.has(name) ? inside : withMap;
+    if (!list.has(name)) list.set(name, nameOf(file));
+  }
+  if (inside.size > 0) {
+    throw new Error(
+      `These files contain their source map, which everyone who can load them could read: ${[...inside.values()].join(', ')}. Nothing was ` +
+        'uploaded. Remove the "devtool" setting, or the webpack plugin, that puts it there from config/spfx-customize-webpack.js or the webpack ' +
+        'patch. Then build again with --clean, and do not package or deploy before the build passes.'
     );
   }
   if (written.length === 0) {
@@ -61,12 +94,10 @@ export async function readOutput(project: string, builds: Stats[]): Promise<IOut
     );
   }
 
-  const roots = [...outputs.map(({ folder }) => folder), path.join(root, 'release/assets'), root];
   const maps = new Map<string, IOutputMap>();
   for (const file of written) {
-    const folder = roots.find((one) => isInside(one, file));
-    if (folder === undefined) throw new Error(`Webpack wrote the source map ${file} outside the project. Change its output to a folder in the project.`);
-    const name = path.relative(folder, file).replaceAll('\\', '/');
+    const name = nameIn(file);
+    if (name === undefined) throw new Error(`Webpack wrote the source map ${file} outside the project. Change its output to a folder in the project.`);
     const data = await readFile(file).catch(() => {
       throw new Error(`Could not read ${nameOf(file)}, which webpack wrote. Look for another task that moves or deletes source maps.`);
     });
@@ -78,8 +109,8 @@ export async function readOutput(project: string, builds: Stats[]): Promise<IOut
 
   const lost: string[] = [];
   const addresses = new Set<string>();
-  for (const file of [...assets].filter((one) => /\.(?:[cm]?js|css)$/.test(one) && existsSync(one)).sort()) {
-    const comment = commentOf(await readFile(file, 'utf8'));
+  for (const file of ours) {
+    const comment = addressOf(file, await readFile(file, 'utf8'));
     if (comment === undefined || !URL.canParse(comment, pathToFileURL(file).href)) continue;
     const url = new URL(comment, pathToFileURL(file));
     if (/^https?:$/.test(url.protocol)) addresses.add(new URL('.', url).href);
@@ -92,7 +123,7 @@ export async function readOutput(project: string, builds: Stats[]): Promise<IOut
         'copies them, do not copy the source map.'
     );
   }
-  return { maps: [...maps.values()], addresses: [...addresses] };
+  return { maps: [...maps.values()], addresses: [...addresses], withMap: [...withMap.values()] };
 }
 
 /** Deletes the maps. Call it only when every one is uploaded. */

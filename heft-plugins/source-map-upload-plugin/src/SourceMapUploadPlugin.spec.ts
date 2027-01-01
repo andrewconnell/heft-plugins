@@ -1,4 +1,4 @@
-import { existsSync, globSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import type { HeftConfiguration, IHeftTaskSession } from '@rushstack/heft';
@@ -276,6 +276,9 @@ describe('an upload that fails', () => {
     ['a redirect', refuse('PUT', 307, '', { location: 'https://example.com/' }), /HTTP 307/],
     ['a checksum that is wrong', refuse('PUT', 400, 'Md5Mismatch'), /HTTP 400/],
     ['an answer that is not from Azure', refuse('PUT', 200), /did not confirm the upload of one\.js\.map \(HTTP 200/],
+    ['an upload that something else answered', refuse('PUT', 201), /did not confirm the upload of one\.js\.map \(HTTP 201/],
+    ['a page in place of the container', refuse('HEAD', 200, '', { 'content-type': 'text/html' }), /^Could not find out who can read the container https.*Nothing was uploaded/],
+    ['another 2xx status for the container', refuse('HEAD', 204, '', { 'x-ms-version': '2021-12-02' }), /^Could not find out who can read the container .*HTTP 204/],
     ['another tenant', refuse('HEAD', 401, 'InvalidAuthenticationInfo', { 'www-authenticate': `Bearer authorization_uri=https://login.microsoftonline.com/${TENANT}/oauth2/authorize resource_id=https://storage.azure.com` }), new RegExp(`az login --tenant ${TENANT}`)],
     ['a tenant that is not an id', refuse('HEAD', 401, '', { 'www-authenticate': `Bearer authorization_uri=https://login.microsoftonline.com/${ANSWER}/` }), /to the tenant of the storage account/],
     ['a connection that closes', { answer: ({ method }: IFakeRequest) => (method === 'PUT' ? { hangUp: true } : undefined) }, /The connection to .* failed/]
@@ -390,6 +393,48 @@ describe('the output', () => {
     return early({ files: { ...config(), 'config/heft.json': heftJson } }, /"includeInPackage" on, which publishes the source maps/);
   });
 
+  describe('when the package would have the maps, also in a file that config/heft.json extends', () => {
+    const task = { taskPlugin: { pluginPackage: '@andrewconnell/heft-source-maps-plugin', options: { includeInPackage: true } } };
+    const base = JSON.stringify({ phasesByName: { 'package-solution': { tasksByName: { maps: task } } } });
+    const child = (from: string, more: object = {}): string =>
+      JSON.stringify({ extends: from, phasesByName: { build: {}, 'package-solution': { tasksByName: { other: {} } }, ...more } });
+    const rig = { 'node_modules/my-rig/package.json': '{ "name": "my-rig", "version": "1.0.0" }', 'node_modules/my-rig/profiles/default/config/heft.json': base };
+    const rigJson = JSON.stringify({ rigPackageName: 'my-rig' });
+
+    for (const [name, files] of [
+      ['a file next to it', { 'config/heft-base.json': base, 'config/heft.json': child('./heft-base.json') }],
+      ['two files up', { 'config/heft-base.json': base, 'config/heft-more.json': child('./heft-base.json'), 'config/heft.json': child('./heft-more.json') }],
+      ['a package', { ...rig, 'config/heft.json': child('my-rig/profiles/default/config/heft.json') }],
+      ['a rig, without config/heft.json', { ...rig, 'config/rig.json': rigJson }]
+    ] as [string, Record<string, string>][]) {
+      it(`fails with ${name}`, () => early({ files: { ...config(), ...files } }, /"includeInPackage" on/));
+    }
+
+    it('passes when config/heft.json turns the option off again', async () => {
+      const off = { 'package-solution': { tasksByName: { maps: { taskPlugin: { options: { includeInPackage: false } } } } } };
+      await withProject({ files: { ...config(), 'config/heft-base.json': base, 'config/heft.json': child('./heft-base.json', off) } }, async ({ build }) =>
+        expect(await build()).toBe('')
+      );
+    });
+  });
+
+  it('finds the maps when dist is a link to another folder', async () => {
+    await withProject({}, async ({ build, heft, maps, azure }) => {
+      mkdirSync(path.join(heft.root, 'temp/output'), { recursive: true });
+      symlinkSync(path.join(heft.root, 'temp/output'), path.join(heft.root, 'dist'), 'junction');
+      expect(await build()).toBe('');
+      expect(maps()).toEqual([]);
+      expect(globSync('temp/output/**/*.map', { cwd: heft.root })).toEqual([]);
+      expect(existsSync(path.join(heft.root, 'temp/output/one.js'))).toBe(true);
+      expect(azure.blobs.size).toBe(2);
+    });
+  });
+
+  it('refuses CSS that points to a map next to it on the line of the code', () => {
+    const plugins = "adds('a.css', 'a{color:red}/*# sourceMappingURL=a.css.map */'), adds('a.css.map', '{}')";
+    return early({ files: config(undefined, plugins) }, /^These files point to a source map next to them.*: dist\/a\.css\./);
+  });
+
   it('fails when it does not wait for webpack', async () => {
     await withProject({}, async ({ build }) => {
       expect(await build(true)).toMatch(/"taskDependencies": \["webpack"\]/);
@@ -400,6 +445,74 @@ describe('the output', () => {
     await withProject({ noWebpack: true }, async ({ build, maps }) => {
       expect(await build()).toMatch(/move this task to the "build" phase/);
       expect(maps()).toEqual(MAPS);
+    });
+  });
+});
+
+describe('a map inside a script', () => {
+  const MAP = JSON.stringify({ version: 3, sources: ['secret.ts'], sourcesContent: ['x'.repeat(30_000)], names: [], mappings: 'AAAA' });
+  const BASE64 = `data:application/json;charset=utf-8;base64,${Buffer.from(MAP).toString('base64')}`;
+  const IS_IN = /^These files contain their source map, which everyone who can load them could read: /;
+  const early = (files: Record<string, string>, message: RegExp): Promise<void> => fails({ files }, message, ({ azure }) => expect(azure.commands()).toEqual([]));
+  /** Changes the text of a bundle, after webpack wrote its map. */
+  const changes = (name: string, text: string): string =>
+    `{ apply: (compiler) => compiler.hooks.thisCompilation.tap('changes', (compilation) => compilation.hooks.processAssets.tap({ name: 'changes', stage: 4000 }, () =>
+      compilation.updateAsset(${JSON.stringify(name)}, (source) => new compiler.webpack.sources.RawSource(${text})))) }`;
+  const add = (file: string, text: string): string => `adds(${JSON.stringify(file)}, ${JSON.stringify(text)})`;
+
+  it('fails for one bundle, with a map of its own for the other', () => {
+    const maps = `new (require(${JSON.stringify(load.resolve('webpack'))}).SourceMapDevToolPlugin)`;
+    return early(config('false', `${maps}({ include: /one/ }), ${maps}({ include: /two/, filename: '[file].map', append: false }), ${add('one.js.map', '{}')}`), new RegExp(`${IS_IN.source}dist/one\\.js\\. Nothing was uploaded`));
+  });
+
+  it('fails when every map is in a bundle', async () => {
+    await withProject({ files: config("'inline-source-map'") }, async ({ build }) => expect(await build()).toMatch(IS_IN));
+  });
+
+  it('fails for maps in eval, where each module has one', async () => {
+    await withProject({ files: config("'eval-source-map'") }, async ({ build }) => expect(await build()).toMatch(IS_IN));
+  });
+
+  for (const [name, comment] of [
+    ['over 10 kB', `//# sourceMappingURL=${BASE64}`],
+    ['above other code', `//# sourceMappingURL=${BASE64}\n/* license */\n${'y();'.repeat(5_000)}`],
+    ['that is not base64', `//# sourceMappingURL=data:application/json,${encodeURIComponent(MAP)}`],
+    ['that is plain JSON', `//# sourceMappingURL=data:application/json,${MAP}`]
+  ]) {
+    it(`fails for a map ${name}`, () => early(config(undefined, changes('one.js', `source.source() + ${JSON.stringify(`\n${comment}`)}`)), /dist\/one\.js\. Nothing was uploaded/));
+  }
+
+  for (const [name, text] of [
+    ['code that makes a map', `f("//# sourceMappingURL=data:application/json;base64," + btoa(m));\ng("\\n//# sourceMappingURL=data:application/json," + encodeURIComponent(m));`],
+    ['a template that makes a map', 'f(`\n//# sourceMappingURL=data:application/json;base64,${btoa(m)}`);'],
+    ['a text that is no map', '//# sourceMappingURL=data:application/json;base64,bm90IGEgbWFwIGF0IGFsbCwganVzdCB0ZXh0\nx();']
+  ]) {
+    it(`passes without a word for ${name}`, async () => {
+      await withProject({ files: config(undefined, changes('one.js', `source.source() + ${JSON.stringify(`\n${text}`)}`)) }, async ({ build, heft }) => {
+        expect(await build()).toBe('');
+        expect(heft.lines).toHaveLength(2);
+      });
+    });
+  }
+
+  for (const [name, plugin, file] of [
+    ['a script that the project copies', add('lib/vendor.js', `v()\n//# sourceMappingURL=${BASE64}`), 'dist/lib/vendor.js'],
+    ['a style sheet that the project copies', add('vendor.css', `a{}/*# sourceMappingURL=${BASE64} */`), 'dist/vendor.css'],
+    ['a library that has a style sheet in a string', changes('one.js', `source.source() + ${JSON.stringify(`\nstyle("a{}/*# sourceMappingURL=${BASE64} */");`)}`), 'dist/one.js']
+  ]) {
+    it(`passes and warns for ${name}`, async () => {
+      await withProject({ files: config(undefined, plugin) }, async ({ build, heft, maps }) => {
+        expect(await build()).toBe('');
+        expect(heft.lines[0]).toContain(`source map of somebody else's code, or of an earlier build: ${file}.`);
+        expect(maps()).toEqual([]);
+      });
+    });
+  }
+
+  it('warns for a file that an earlier build left', async () => {
+    await withProject({ files: { ...config(), 'release/assets/old.js': `v()\n//# sourceMappingURL=${BASE64}` } }, async ({ build, heft }) => {
+      expect(await build()).toBe('');
+      expect(heft.lines[0]).toContain('of an earlier build: release/assets/old.js.');
     });
   });
 });

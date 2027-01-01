@@ -296,6 +296,82 @@
       }
     },
     {
+      "name": "it also refuses them when the task is in a file that config/heft.json extends",
+      "files": "in-package-extended",
+      "command": [
+        "package-solution",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "heft-source-maps-plugin has \"includeInPackage\" on, which publishes the source maps",
+          "fake: dist has 1 map, release has 0, and the container got 0$"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)|text-of-an-answer|not-a-real-signature"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "it refuses a script that has its map inside, next to one with a map of its own",
+      "files": "inside",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "These files contain their source map, which everyone who can load them could read: dist/[\\w.-]*other[\\w.-]*\\.js\\. Nothing was uploaded",
+          "fake: dist has 1 map, release has 0, and the container got 0$"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)|text-of-an-answer|not-a-real-signature"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
+      "name": "it warns for a script of somebody else that has a map inside, and uploads the project's own",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in",
+        "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "These files contain a source map of somebody else's code, or of an earlier build: dist/vendor\\.js\\.",
+          "fake: dist has 0 maps, release has 0, and the container got 1$"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)|text-of-an-answer|not-a-real-signature"
+        ]
+      },
+      "files": "copied"
+    },
+    {
       "name": "it fails when it does not wait for webpack",
       "files": "no-dependency",
       "command": [

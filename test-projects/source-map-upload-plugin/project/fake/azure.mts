@@ -61,7 +61,7 @@ function start(): Promise<number> {
       request.on('data', (chunk: Buffer) => chunks.push(chunk));
       request.on('end', () => {
         const answer = (status: number, headers: Record<string, string> = {}): void => {
-          response.writeHead(status, { ...headers, connection: 'close' });
+          response.writeHead(status, { 'x-ms-version': '2021-12-02', ...headers, connection: 'close' });
           response.end(status < 400 ? '' : 'text-of-an-answer');
         };
         if (request.headers.authorization !== 'Bearer fake-header.fake-payload.fake-signature') return answer(401);

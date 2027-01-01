@@ -1,4 +1,4 @@
-import type { HeftConfiguration, IHeftTaskPlugin, IHeftTaskSession } from '@rushstack/heft';
+import type { ConfigurationFile, HeftConfiguration, IHeftTaskPlugin, IHeftTaskSession } from '@rushstack/heft';
 import type { IWebpackPluginAccessor } from '@rushstack/heft-webpack5-plugin';
 import type { Stats } from 'webpack';
 import { BlobContainer } from './blobStorage.js';
@@ -19,12 +19,21 @@ interface IHeftJson {
   phasesByName?: Record<string, { tasksByName?: Record<string, { taskPlugin?: { pluginPackage?: string; options?: { includeInPackage?: unknown } } }> }>;
 }
 
+// As Heft itself reads the file. Without this, a file replaces the phases of
+// the one that it extends. Heft exports only the type, and wants the same
+// object each time.
+const HEFT_JSON: ConfigurationFile.IProjectConfigurationFileSpecification<IHeftJson> = {
+  projectRelativeFilePath: 'config/heft.json',
+  jsonSchemaObject: { type: 'object' },
+  propertyInheritanceDefaults: {
+    object: { inheritanceType: 'merge' as ConfigurationFile.InheritanceType.merge },
+    array: { inheritanceType: 'append' as ConfigurationFile.InheritanceType.append }
+  }
+};
+
 /** Whether the source-maps plugin puts the maps in the .sppkg file, which a later command does. */
 async function putsMapsInPackage(heftConfiguration: HeftConfiguration, { logger }: IHeftTaskSession): Promise<boolean> {
-  const config = await heftConfiguration.tryLoadProjectConfigurationFileAsync<IHeftJson>(
-    { projectRelativeFilePath: 'config/heft.json', jsonSchemaObject: { type: 'object' } },
-    logger.terminal
-  );
+  const config = await heftConfiguration.tryLoadProjectConfigurationFileAsync<IHeftJson>(HEFT_JSON, logger.terminal);
   return Object.values(config?.phasesByName ?? {})
     .flatMap(({ tasksByName }) => Object.values(tasksByName ?? {}))
     .some(({ taskPlugin }) => taskPlugin?.pluginPackage === SOURCE_MAPS_PACKAGE && taskPlugin.options?.includeInPackage === true);
@@ -59,7 +68,13 @@ export default class SourceMapUploadPlugin implements IHeftTaskPlugin<ISourceMap
         );
       }
       // Everything that can be wrong here comes before the sign-in.
-      const { maps, addresses } = await readOutput(root, builds);
+      const { maps, addresses, withMap } = await readOutput(root, builds);
+      if (withMap.length > 0) {
+        logger.terminal.writeWarningLine(
+          `These files contain a source map of somebody else's code, or of an earlier build: ${withMap.join(', ')}. Everyone who can load them can ` +
+            'read it. If it can have your code, build again with --clean, or do not copy the file.'
+        );
+      }
       for (const address of addresses) {
         logger.terminal.writeWarningLine(
           address.startsWith(`${destination.origin}/`)

@@ -34,7 +34,16 @@ export class BlobContainer {
     const url = new URL(this.url);
     url.searchParams.set('restype', 'container');
     // https://learn.microsoft.com/rest/api/storageservices/get-container-properties
-    const { headers } = await this._send({ method: 'HEAD', url }, 'check who can read');
+    const answer = await this._send({ method: 'HEAD', url }, 'check who can read');
+    const { status, headers } = answer;
+    // Something between this computer and Azure can answer too, and then the
+    // header below is missing for another reason.
+    if (status !== 200 || !headers.has('x-ms-version')) {
+      throw new Error(
+        `Could not find out who can read the container ${this.url} (${describe(answer)}): the answer is not from Azure Storage. Nothing was ` +
+          'uploaded. Look for a proxy or a sign-in page between this computer and Azure.'
+      );
+    }
     // Azure leaves the header out when the container is private.
     if (headers.has('x-ms-blob-public-access')) {
       throw new Error(
@@ -76,9 +85,8 @@ export class BlobContainer {
           'own folder, with the version in the "pathPrefix" option in config/heft.json.'
       );
     }
-    // Something between this computer and Azure can answer too.
-    if (answer.status !== 201) {
-      throw new Error(`${this._destination.origin} did not confirm the upload of ${name} (${describe(answer)}, and not 201).`);
+    if (answer.status !== 201 || !answer.headers.has('x-ms-version')) {
+      throw new Error(`${this._destination.origin} did not confirm the upload of ${name} (${describe(answer)}). Azure Storage answers with 201 and its version.`);
     }
     return true;
   }

@@ -100,7 +100,7 @@ The plugin deletes a map only after Azure has confirmed every one of them. Azure
 
 ### Who can read the maps
 
-Before each upload, the plugin asks Azure for the access level of the container. If everyone may read it, the build fails and nothing is uploaded. The plugin cannot see other ways to open a container, such as SAS tokens, a CDN with its own rights, or a role that many people have. It also checks only when it uploads, so do not change the access level later. To rule it out for the whole account, [turn off anonymous access](https://learn.microsoft.com/azure/storage/blobs/anonymous-read-access-prevent).
+Before each upload, the plugin asks Azure for the access level of the container. If everyone may read it, the build fails and nothing is uploaded. If the answer does not come from Azure Storage, such as from a proxy, the build fails too. The plugin cannot see other ways to open a container, such as SAS tokens, a CDN with its own rights, or a role that many people have. It also checks only when it uploads, so do not change the access level later. To rule it out for the whole account, [turn off anonymous access](https://learn.microsoft.com/azure/storage/blobs/anonymous-read-access-prevent).
 
 ### Where the bundles point to
 
@@ -111,11 +111,14 @@ A bundle can have a comment with the address of its map. With the two tasks abov
 | None | Uploads |
 | A map next to the bundle, because the project sets webpack's `devtool` to `source-map` | Fails before it uploads, because the map would be gone. Remove the setting |
 | An address in your storage account, from `sourceMappingUrl` of the source-maps plugin | Uploads, and warns that everyone who loads the bundles can read the address. Browsers cannot open a private map there |
+| The map itself, as `data:`, because the project sets `devtool` to `inline-source-map` or `eval-source-map` | Fails before it uploads, because the map would be published. Remove the setting |
 | Another address | Uploads, and warns that the maps are not put there |
+
+The plugin checks the scripts and style sheets in `dist` and `release`. A file with a map inside that webpack did not build, such as a library that the project copies, gives a warning with its name and the build passes. So does a library in a bundle that has a style sheet with a map in a string. That map is published, and the plugin cannot say whose code it has.
 
 ### Not together with `includeInPackage`
 
-The source-maps plugin can add the maps to the `.sppkg` file, which publishes them to everyone who can load the bundles. This plugin does the opposite, so the build fails when `config/heft.json` has both.
+The source-maps plugin can add the maps to the `.sppkg` file, which publishes them to everyone who can load the bundles. This plugin does the opposite, so the build fails when `config/heft.json` has both. It also finds the option in a file that `config/heft.json` extends, and in a rig.
 
 ## Sign in
 
@@ -187,6 +190,8 @@ Builds of pull requests should not upload. Run `npx heft build --clean` there, w
 - **`This phase has no webpack task`** Move the task to the `build` phase.
 - **`The output has source maps that webpack did not write in this build`** An earlier build left them in `dist` or `release`, and they could be deployed. Build with `--clean`.
 - **`These files point to a source map next to them`** Remove `devtool` from the project's webpack files. The source-maps plugin needs no such setting. If the project copies a script of somebody else with its map, do not copy the map.
+- **`These files contain their source map`** Remove `devtool`, or the webpack plugin that puts the map there, and build with `--clean`. A library can also bring such a comment, when the project turns the minifier off.
+- **`These files contain a source map of somebody else's code, or of an earlier build`** The build passes. Look at the files that it names. If one can have your code, build with `--clean`. Everyone who can load the file can read the map.
 - **`… are different source maps with one name`** Two bundles in different output folders have the same name. Rename one.
 - **`… has "includeInPackage" on`** See [above](#not-together-with-includeinpackage).
 - **`The bundles have the address of your storage`, `The bundles point to …`** The build passes. See [Where the bundles point to](#where-the-bundles-point-to).
@@ -196,6 +201,7 @@ Builds of pull requests should not upload. Run `npx heft build --clean` there, w
 - **`… The account that is signed in may not do this`** It needs the role **Storage Blob Data Contributor** on the container. A new role can take some minutes to work.
 - **`The network settings of the storage account probably do not let this computer in`** Allow its address, or build in a network that the account allows.
 - **`There is no such container`** Create it, or correct `container`.
+- **`Could not find out who can read the container`** Something between you and Azure answered, such as a proxy or a sign-in page. Nothing was uploaded.
 - **`Everyone on the internet may read the container`** Change its access level to **Private**, or use another container.
 - **`… is there already, with another source map`** See [Names, versions and older releases](#names-versions-and-older-releases).
 - **`There is no https://… , or this computer cannot find it`** Check `accountUrl` and your network.

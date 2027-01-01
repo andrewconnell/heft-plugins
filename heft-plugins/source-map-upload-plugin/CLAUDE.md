@@ -7,6 +7,7 @@ Notes for work on `@andrewconnell/heft-source-map-upload-plugin`. The rules for 
 - `src/SourceMapUploadPlugin.ts`: the order of the steps, and the connection to Heft and webpack
 - `src/options.ts`: checks the options, and has the list of clouds. A token goes to `accountUrl`
 - `src/output.ts`: finds the maps of this build, checks what the bundles point to, and deletes the maps
+- `src/comment.ts`: reads what a bundle says about its map, and finds maps inside a file
 - `src/blobStorage.ts`: checks the container, uploads, and turns Azure's errors into messages
 - `src/signIn.ts`, `src/azureRequest.ts`: know nothing about maps. They come from the Key Vault plugin (#33). `signIn.ts` is the same file, so change both
 
@@ -17,6 +18,8 @@ Notes for work on `@andrewconnell/heft-source-map-upload-plugin`. The rules for 
 - **Nothing that came from outside is printed as it is.** Not the text of an answer, not an error of Azure Identity or `fetch`, and no `cause`, which `--debug` can print. An option that is wrong is not shown either
 - **`AZURE_LOG_LEVEL` can print an access token.** It is the log of Azure Identity, which the plugin cannot filter. A case in the test project records it. When that case fails after an update of the library, look at what it logs now, and correct the README
 - **There is no way to allow another address,** not by an option, a variable or a flag. Tests replace `fetch` in their own process instead
+- **A map inside a bundle fails only when it is a comment, or in webpack's `eval`.** In a string it is from a library, and the project cannot remove it, so that is a warning. The same is true for files that webpack did not build, as in the source-maps plugin. Code that makes a map has no data after `data:`, and is ignored
+- **`config/heft.json` is read with Heft's own rules for `extends`.** Without them, a file replaces the phases of the one that it extends, and `includeInPackage` is missed
 - **The list of maps comes from webpack, and is compared with the folders.** A map that is only in a folder is from an older build, and can be of other code
 
 ## Tests

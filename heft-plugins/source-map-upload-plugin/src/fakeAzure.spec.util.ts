@@ -89,13 +89,13 @@ export async function withFakeAzure(
     if (headers.authorization !== `Bearer ${TOKEN}`) return refuse(401, 'InvalidAuthenticationInfo');
     if (method === 'HEAD') {
       if (url !== `${account}/${CONTAINER}?restype=container`) return refuse(404, 'ContainerNotFound');
-      return { headers: access ? { 'x-ms-blob-public-access': access } : {} };
+      return { headers: { 'x-ms-version': headers['x-ms-version'] as string, ...(access && { 'x-ms-blob-public-access': access }) } };
     }
     if (method === 'GET') return blobs.has(url) ? { body: blobs.get(url) } : refuse(404, 'BlobNotFound');
     if (blobs.has(url)) return refuse(409, 'BlobAlreadyExists');
     if (headers['content-md5'] !== createHash('md5').update(body).digest('base64')) return refuse(400, 'Md5Mismatch');
     blobs.set(url, body);
-    return { status: 201 };
+    return { status: 201, headers: { 'x-ms-version': headers['x-ms-version'] as string } };
   };
   const server = createServer((message, response) => {
     const chunks: Buffer[] = [];
