@@ -51,7 +51,7 @@ Options 1 and A.
 - Delete the maps only when Azure confirmed all of them with HTTP 201, or has the same bytes already. Nothing in the container is deleted, also after a failure
 - Fail before the sign-in when the output has maps of another build, when a bundle points to a map next to it, or when `includeInPackage` of the source-maps plugin is on
 - Refuse a container that has a public access level
-- Sign in with Azure Identity, and send requests with `fetch`, as the Key Vault plugin (#33) does. A token goes only to the three addresses of Azure Blob Storage
+- Sign in with Azure Identity, and send requests with `fetch`, as in ADR [0021](0021-plugins-that-load-from-azure-sign-in-with-azure-identity.md). A token goes only to the three addresses of Azure Blob Storage
 - Watch mode uploads nothing, also with `--production`
 
 ## Consequences
@@ -74,6 +74,6 @@ Options 1 and A.
 ## References
 
 - Issues: #30, #29, #33
-- ADR: [0011](0011-source-maps-go-into-the-package-after-spfx-packs-it.md)
+- ADRs: [0011](0011-source-maps-go-into-the-package-after-spfx-packs-it.md), [0021](0021-plugins-that-load-from-azure-sign-in-with-azure-identity.md)
 - [Source maps in Application Insights](https://learn.microsoft.com/azure/azure-monitor/app/source-map-support)
 - [Put Blob](https://learn.microsoft.com/rest/api/storageservices/put-blob), [Get Container Properties](https://learn.microsoft.com/rest/api/storageservices/get-container-properties)
