@@ -1,0 +1,172 @@
+{
+  "cases": [
+    {
+      "name": "a new project passes a production build with a warning, before the build",
+      "command": [
+        "test",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[check-version:version-sync\\] Warning: The versions are those of a new SPFx project, and they differ: 0\\.0\\.1 in package\\.json",
+          "---- check-version finished[^]*---- build started"
+        ],
+        "files": [
+          "dist"
+        ],
+        "contents": {
+          "config/package-solution.json": [
+            "^    \"version\": \"1\\.0\\.0\\.0\""
+          ]
+        }
+      }
+    },
+    {
+      "name": "other versions that differ stop the build before anything is compiled",
+      "files": "different",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\\[check-version:version-sync\\] .*\"solution\\.version\" in config/package-solution\\.json is \"1\\.2\\.0\\.0\", and the version in package\\.json is 0\\.0\\.1"
+        ],
+        "noOutput": [
+          "\\[build:"
+        ],
+        "noFiles": [
+          "lib",
+          "dist",
+          "temp/build"
+        ]
+      }
+    },
+    {
+      "name": "versions that differ stop heft package-solution before it packs",
+      "files": "different",
+      "command": [
+        "package-solution",
+        "--production"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\\[check-version:version-sync\\] .*is 0\\.0\\.1, which is lower\\. Correct package\\.json, or set \"solution\\.version\" to \"0\\.0\\.1\\.0\"\\.$"
+        ],
+        "noOutput": [
+          "\\[package-solution:",
+          "\"fix\" option"
+        ]
+      }
+    },
+    {
+      "name": "fix writes the solution version and not that of the feature, and warns that it is lower",
+      "files": "fix",
+      "command": [
+        "test",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[check-version:version-sync\\] Changed \"solution\\.version\" in config/package-solution\\.json from 1\\.0\\.0\\.0 to 0\\.0\\.1\\.0",
+          "\\[check-version:version-sync\\] Warning: \"fix\" lowered \"solution\\.version\" in config/package-solution\\.json from 1\\.0\\.0\\.0 to 0\\.0\\.1\\.0\\. SharePoint"
+        ],
+        "files": [
+          "dist"
+        ],
+        "contents": {
+          "package.json": [
+            "^  \"version\": \"0\\.0\\.1\""
+          ],
+          "config/package-solution.json": [
+            "^    \"version\": \"0\\.0\\.1\\.0\"",
+            "^        \"version\": \"1\\.0\\.0\\.0\""
+          ]
+        }
+      }
+    },
+    {
+      "name": "git-tag with fix writes both files, and the web part gets the new version in the same build",
+      "files": "git-tag",
+      "command": [
+        "test",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "GIT_DIR": "repo.git"
+      },
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[check-version:version-sync\\] Changed \"version\" in package\\.json from 0\\.0\\.1 to 2\\.3\\.4-beta\\.1"
+        ],
+        "contents": {
+          "package.json": [
+            "^  \"version\": \"2\\.3\\.4-beta\\.1\""
+          ],
+          "config/package-solution.json": [
+            "^    \"version\": \"2\\.3\\.4\\.0\""
+          ],
+          "dist/6f0c3b52-3a0e-4a4e-9b7d-2f1f5a1c9e41.manifest.json": [
+            "\"version\": ?\"2\\.3\\.4\""
+          ]
+        }
+      }
+    },
+    {
+      "name": "git-tag without a Git repo fails the build and names the option",
+      "files": "git-tag",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "GIT_DIR": "no-repo.git"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "The \"source\" option is \"git-tag\", and the version could not be read: Git failed: .*not a git repository"
+        ],
+        "noOutput": [
+          "\\[build:"
+        ]
+      }
+    },
+    {
+      "name": "a misspelled option fails the build and names it",
+      "files": "misspelled",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "fixx\\b"
+        ]
+      }
+    },
+    {
+      "name": "a wrong source fails the build and names the option",
+      "files": "bad-source",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "/source"
+        ]
+      }
+    }
+  ]
+}

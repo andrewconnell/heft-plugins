@@ -1,0 +1,21 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+  "phasesByName": {
+    "check-version": {
+      "tasksByName": {
+        "version-sync": {
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-version-sync-plugin"
+          }
+        }
+      }
+    },
+    "build": {
+      "phaseDependencies": ["check-version"]
+    },
+    "package-solution": {
+      "phaseDependencies": ["check-version"]
+    }
+  }
+}

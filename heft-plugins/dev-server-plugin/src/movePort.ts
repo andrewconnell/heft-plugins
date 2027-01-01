@@ -98,8 +98,9 @@ export function movePort(configs: Configuration[], devServer: IDevServer, to: nu
   if (open !== undefined) devServer.open = open;
   manifests!.debugInternalModuleBaseUrls = movedUrls;
   // SPFx leaves this one at https://localhost:4321, whatever config/serve.json
-  // says. Always https, because the dev server never uses http, also when
-  // config/serve.json has no "https" and SPFx writes http in other places.
+  // says. Always https, because SPFx's dev server uses https unless the
+  // project changes that, also when config/serve.json has no "https" and
+  // SPFx writes http in other places.
   // Nothing here shows whether SPFx still reads this field: its default is
   // not in the options. The test project checks that.
   libraries.baseUrl = `https://${new URL(first).hostname}:${to}`;

@@ -1,0 +1,140 @@
+{
+  "cases": [
+    {
+      "name": "a type that fits passes",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:api-contract\\] Compared IOrder in src/models/IOrder\\.ts with Order in api/openapi\\.yaml: 7 fields"
+        ],
+        "noOutput": [
+          "not compared",
+          "Only in the type"
+        ]
+      }
+    },
+    {
+      "name": "fields that are missing or have another type fail the build, with their paths",
+      "files": "drift",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "src/models/IOrder\\.ts:3:1 - IOrder\\.comment: the API has this field \\(string \\| null, optional\\), and the type does not",
+          "src/models/IOrder\\.ts:5:3 - IOrder\\.customer: the type requires this field \\(string\\), and the API does not have it",
+          "IOrder\\.status: the API says \"new\" \\| \"sent\", and the type says \"new\", without \"sent\"",
+          "IOrder\\.created: the API says string \\(date-time\\), and the type says Date\\. JSON has no such type",
+          "src/models/IOrderLine\\.ts:3:3 - IOrder\\.lines\\[\\]\\.price: the API says number, and the type says string \\(Order in api/openapi\\.yaml\\)"
+        ]
+      }
+    },
+    {
+      "name": "a production build fails too",
+      "files": "drift",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "src/models/IOrderLine\\.ts:3:3 - IOrder\\.lines\\[\\]\\.price: the API says number, and the type says string \\(Order in api/openapi\\.yaml\\)"
+        ]
+      }
+    },
+    {
+      "name": "OpenAPI 3.1 in JSON works",
+      "files": "json31",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:api-contract\\] Compared IOrder in src/models/IOrder\\.ts with Order in api/openapi\\.json: 7 fields"
+        ]
+      }
+    },
+    {
+      "name": "what it cannot compare is a warning, and an optional field of the type is only listed",
+      "files": "notes",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "Warning: src/models/IOrder\\.ts:7:3 - IOrder\\.created: not compared, because the type is any",
+          "Only in the type: IOrder\\.selected"
+        ]
+      }
+    },
+    {
+      "name": "without contracts, it names the option and passes",
+      "files": "no-contracts",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[build:api-contract\\] Nothing to check\\. Set the \"contracts\" option"
+        ]
+      }
+    },
+    {
+      "name": "an unknown option fails the build and names it",
+      "files": "unknown-option",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "schemaName"
+        ]
+      }
+    },
+    {
+      "name": "a Swagger 2.0 file fails the build",
+      "files": "swagger",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\"openApiFile\" option of contracts\\[0\\] is \"api/openapi\\.yaml\", and it is a Swagger 2\\.0 file"
+        ]
+      }
+    },
+    {
+      "name": "a $ref to an address fails the build",
+      "files": "remote",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "points outside the file, and this plugin reads only the OpenAPI file itself"
+        ]
+      }
+    }
+  ]
+}

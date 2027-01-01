@@ -1,0 +1,24 @@
+openapi: 3.0.3
+info:
+  title: Orders
+  version: 1.0.0
+paths: {}
+components:
+  schemas:
+    Order:
+      type: object
+      required: [id, status, created, lines]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [new, sent] }
+        created: { type: string, format: date-time }
+        comment: { type: string, nullable: true }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/OrderLine' }
+    OrderLine:
+      type: object
+      required: [product, price]
+      properties:
+        product: { type: string }
+        price: { type: number }
