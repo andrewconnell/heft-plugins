@@ -1,0 +1,24 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+  "phasesByName": {
+    "package-solution": {
+      "phaseDependencies": [
+        "build"
+      ],
+      "tasksByName": {
+        "source-maps": {
+          "taskDependencies": [
+            "package-solution"
+          ],
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-source-maps-plugin",
+            "options": {
+              "includeInPackage": true
+            }
+          }
+        }
+      }
+    }
+  }
+}
