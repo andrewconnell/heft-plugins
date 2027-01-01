@@ -97,6 +97,11 @@
       "packageName": "@andrewconnell/heft-path-aliases-plugin",
       "projectFolder": "heft-plugins/path-aliases-plugin",
       "reviewCategory": "plugins"
+    },
+    {
+      "packageName": "@andrewconnell/heft-license-checker-plugin",
+      "projectFolder": "heft-plugins/license-checker-plugin",
+      "reviewCategory": "plugins"
     }
   ]
 }
