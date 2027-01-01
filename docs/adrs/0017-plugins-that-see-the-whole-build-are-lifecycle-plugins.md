@@ -1,7 +1,7 @@
 ---
 number: "0017"
 title: Plugins that see the whole build are lifecycle plugins
-status: Proposed
+status: Accepted
 ---
 
 # Plugins that see the whole build are lifecycle plugins

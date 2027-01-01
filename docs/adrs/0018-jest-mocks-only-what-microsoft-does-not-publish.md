@@ -1,7 +1,7 @@
 ---
 number: "0018"
 title: The Jest config mocks only what Microsoft does not publish
-status: Proposed
+status: Accepted
 ---
 
 # The Jest config mocks only what Microsoft does not publish
