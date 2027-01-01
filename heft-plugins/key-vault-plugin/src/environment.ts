@@ -10,7 +10,8 @@ export interface INames {
 
 /** An empty variable counts as not set, as in the env-validator plugin. */
 export function sortNames(names: string[], overwrite: boolean): INames {
-  const isKept = (name: string): boolean => !overwrite && !!process.env[name];
+  // Not every name that process.env answers to is a variable: "constructor".
+  const isKept = (name: string): boolean => !overwrite && Object.hasOwn(process.env, name) && !!process.env[name];
   return { toLoad: names.filter((name) => !isKept(name)), kept: names.filter(isKept) };
 }
 

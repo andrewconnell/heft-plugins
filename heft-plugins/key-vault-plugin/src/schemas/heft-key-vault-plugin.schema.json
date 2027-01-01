@@ -10,7 +10,6 @@
     "secrets": {
       "description": "The variables to set, as { \"name of the variable\": \"name of the secret\" }. Only names, never a value. Needs \"vaultUrl\" too.",
       "type": "object",
-      "additionalProperties": { "type": "string" },
       "minProperties": 1
     },
     "overwrite": {

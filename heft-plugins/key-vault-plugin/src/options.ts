@@ -65,18 +65,21 @@ export function readOptions({ vaultUrl, secrets }: IKeyVaultPluginOptions): ISet
   if (secrets === undefined) {
     throw new Error('The "vaultUrl" option is set, and "secrets" is not. Set it in config/heft.json to the variables to load, and the name of the secret for each.');
   }
-  for (const [variable, secret] of Object.entries(secrets)) {
+  // No text from this option gets into a message. Somebody can have put the
+  // secret itself here, also in the place of the variable.
+  for (const [index, [variable, secret]] of Object.entries<unknown>(secrets).entries()) {
+    // JavaScript moves a name of digits to the front, so its position is unknown.
+    const entry = /^\d+$/.test(variable)
+      ? 'In an entry of the "secrets" option that starts with only digits'
+      : `In entry ${index + 1} of the "secrets" option`;
+    const advice =
+      'In config/heft.json, each entry is "name of the variable": "name of the secret". If you put the secret itself there, remove it, and replace the secret.';
     if (!VARIABLE_NAME.test(variable)) {
-      throw new Error(
-        `The "secrets" option has ${JSON.stringify(variable)}, which cannot be the name of a variable. Use letters, digits and "_", and no digit at the start. ` +
-          'The name of the variable comes first, and then the name of the secret.'
-      );
+      throw new Error(`${entry}, the first text cannot be the name of a variable, which has only letters, digits and "_", and no digit at the start. ${advice}`);
     }
-    if (!SECRET_NAME.test(secret)) {
-      // Somebody may have put the secret itself here.
+    if (typeof secret !== 'string' || !SECRET_NAME.test(secret)) {
       throw new Error(
-        `The "secrets" option has for ${variable} a text that cannot be the name of a secret. In config/heft.json, use the name that it has in the ` +
-          'vault, which has only letters, digits and "-". Not its address, its version or its value.'
+        `${entry}, the second text cannot be the name of a secret, which has only letters, digits and "-". It is not an address or a version. ${advice}`
       );
     }
   }

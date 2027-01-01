@@ -228,6 +228,113 @@
       }
     },
     {
+      "name": "a malformed answer with a token is not shown",
+      "command": [
+        "--debug",
+        "check-env"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_PWSH": "malformed",
+        "AZURE_TOKEN_CREDENTIALS": "AzurePowerShellCredential"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\\[check-env:key-vault\\] .*Not signed in to Azure"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)"
+        ],
+        "noContents": {
+          "temp/fake-calls.txt": [
+            "GET"
+          ]
+        }
+      }
+    },
+    {
+      "name": "with AZURE_LOG_LEVEL, Azure Identity itself logs the token of a malformed answer (README warns about it)",
+      "command": [
+        "--debug",
+        "check-env"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_PWSH": "malformed",
+        "AZURE_TOKEN_CREDENTIALS": "AzurePowerShellCredential",
+        "AZURE_LOG_LEVEL": "info"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\\[check-env:key-vault\\] .*Not signed in to Azure",
+          "fake-header\\.fake-payload\\.fake-signature"
+        ],
+        "noOutput": [
+          "\\[check-env:key-vault\\].*fake-"
+        ],
+        "noContents": {
+          "temp/fake-calls.txt": [
+            "GET"
+          ]
+        }
+      }
+    },
+    {
+      "name": "with AZURE_LOG_LEVEL, Azure Identity itself logs the start of a token that is not in JSON (README warns about it)",
+      "command": [
+        "--debug",
+        "check-env"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "malformed",
+        "AZURE_TOKEN_CREDENTIALS": "AzureCliCredential",
+        "AZURE_LOG_LEVEL": "info"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\\[check-env:key-vault\\] .*Not signed in to Azure",
+          "azure:identity:info .*fake-head"
+        ],
+        "noOutput": [
+          "\\[check-env:key-vault\\].*fake-"
+        ],
+        "noContents": {
+          "temp/fake-calls.txt": [
+            "GET"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a secret in the place of a variable is not shown, by the plugin or by Heft",
+      "files": "swapped",
+      "command": [
+        "build",
+        "--clean"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "In entry 1 of the \"secrets\" option"
+        ],
+        "noOutput": [
+          "s3cr3t",
+          "\\[build:"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
       "name": "a misspelled option fails the build and names it",
       "files": "misspelled",
       "command": [

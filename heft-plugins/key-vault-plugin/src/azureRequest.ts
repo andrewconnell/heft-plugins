@@ -7,6 +7,8 @@ const LONGEST_WAIT: number = 60;
 const DEFAULT_WAIT: number = 5;
 /** In milliseconds. */
 const TIMEOUT: number = 30_000;
+/** The other side closed the connection. Asking again is safe, as it is a GET. */
+const DROPPED: string[] = ['ECONNRESET', 'UND_ERR_SOCKET'];
 const GUID: RegExp = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** The service answered with an error. The message is safe to print. */
@@ -73,6 +75,11 @@ export async function getJson(url: URL, token: string, log: (line: string) => vo
     } catch (error) {
       const { name, cause } = error as { name?: string; cause?: { code?: unknown } };
       const code = String(cause?.code ?? 'no reason given');
+      if (DROPPED.includes(code) && attempt < TRIES) {
+        log(`${url.origin} dropped the connection (${code}). Trying again in ${DEFAULT_WAIT} seconds`);
+        await wait(DEFAULT_WAIT);
+        continue;
+      }
       if (code === 'ENOTFOUND') throw new Error(`There is no ${url.origin}, or this computer cannot find it (ENOTFOUND).`);
       throw new Error(`The connection to ${url.origin} failed (${name === 'TimeoutError' ? `no answer in ${TIMEOUT / 1000} seconds` : code}).`);
     }

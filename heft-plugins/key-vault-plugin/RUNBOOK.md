@@ -8,7 +8,7 @@ It adds a task that reads secrets from Azure Key Vault when a build starts, and 
 
 It ends with a working build and an open pull request. It does not merge, deploy, change source files, or create or change anything in Azure.
 
-**You never need the value of a secret.** Do not read one from the vault, print one, ask for one, or print the environment (`env`, `printenv`, `console.log(process.env)`).
+**You never need the value of a secret.** Do not read one from the vault, print one, ask for one, or print the environment (`env`, `printenv`, `console.log(process.env)`). Never set `AZURE_LOG_LEVEL`: with `info` or `verbose`, Microsoft's sign-in library can print an access token.
 
 ## Check first
 

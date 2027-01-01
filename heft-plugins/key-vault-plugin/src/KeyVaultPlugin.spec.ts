@@ -162,6 +162,14 @@ describe('overwrite', () => {
     });
   }
 
+  it('does not take a name that every object has for a variable that is set', async () => {
+    await run({ ...OPTIONS, secrets: { constructor: 'upload-token' } as unknown as Record<string, string> }, {}, ({ error, lines }) => {
+      expect(error).toBe('');
+      expect(lines).toEqual([`Loaded from ${VAULT}: constructor`]);
+      expect(process.env.constructor).toBe(SECRET);
+    });
+  });
+
   it('replaces a value when it is true', async () => {
     await run({ ...OPTIONS, overwrite: true }, { env: { KV_TOKEN: 'mine' } }, ({ error }) => {
       expect(error).toBe('');
@@ -217,22 +225,41 @@ describe('options', () => {
     });
   }
 
-  for (const secret of ['', 'not-a-real-secret!', `${VAULT}/secrets/not-a-real-secret`, '../keys/x', 'name/version', 'a'.repeat(128)]) {
-    it(`does not accept ${JSON.stringify(secret.slice(0, 60))} as the name of a secret, or show it`, async () => {
-      await run({ ...OPTIONS, secrets: { KV_TOKEN: secret } }, {}, ({ error, azure }) => {
-        expect(error).toMatch(/The "secrets" option has for KV_TOKEN a text that cannot be the name of a secret/);
+  for (const secret of ['', 'not-a-real-secret!', `${VAULT}/secrets/not-a-real-secret`, '../keys/x', 'name/version', 'a'.repeat(128), 42, null, [SECRET]]) {
+    it(`does not accept ${JSON.stringify(secret)?.slice(0, 60)} as the name of a secret, or show it`, async () => {
+      const secrets = { KV_OTHER: 'other-key', KV_TOKEN: secret } as Record<string, string>;
+      await run({ ...OPTIONS, secrets }, {}, ({ error, azure }) => {
+        expect(error).toContain('In entry 2 of the "secrets" option, the second text cannot be the name of a secret');
+        expect(error).not.toContain('KV_TOKEN');
         expect(azure.commands()).toEqual([]);
       });
     });
   }
 
-  for (const variable of ['', '1A', 'A-B', 'A=B', 'A B']) {
-    it(`does not accept ${JSON.stringify(variable)} as the name of a variable`, async () => {
-      await run({ ...OPTIONS, secrets: { [variable]: 'upload-token' } }, {}, ({ error }) => {
-        expect(error).toContain(`The "secrets" option has ${JSON.stringify(variable)}`);
+  for (const variable of ['', '1A', 'A-B', 'A=B', 'A B', 'not-a-real-secret/value+abc==']) {
+    it(`does not accept ${JSON.stringify(variable)} as the name of a variable, or show it`, async () => {
+      await run({ ...OPTIONS, secrets: { KV_OTHER: 'other-key', [variable]: 'UPLOAD_TOKEN' } }, {}, ({ error, azure }) => {
+        expect(error).toContain('In entry 2 of the "secrets" option, the first text cannot be the name of a variable');
+        if (variable) expect(error).not.toContain(variable);
+        expect(error).not.toContain('UPLOAD_TOKEN');
+        expect(azure.commands()).toEqual([]);
       });
     });
   }
+
+  it('gives no position for a name of digits only, which JavaScript moves to the front', async () => {
+    await run({ ...OPTIONS, secrets: { KV_OTHER: 'other-key', 123456: 'upload-token' } }, {}, ({ error }) => {
+      expect(error).toContain('In an entry of the "secrets" option that starts with only digits');
+      expect(error).not.toContain('123456');
+    });
+  });
+
+  it('shows neither side when a secret that looks like a variable is on the wrong side', async () => {
+    await run({ ...OPTIONS, secrets: { s3cr3tvalue: 'UPLOAD_TOKEN' } }, {}, ({ error }) => {
+      expect(error).toContain('In entry 1 of the "secrets" option');
+      expect(error).not.toMatch(/s3cr3tvalue|UPLOAD_TOKEN/);
+    });
+  });
 });
 
 describe('a secret that cannot be used', () => {
@@ -274,6 +301,30 @@ describe('a secret that cannot be used', () => {
       expect(error).toContain('"other-key" for KV_OTHER');
     });
     await run(OPTIONS, fail(403, refusal('SecretDisabled')), ({ error }) => expect(error).toContain('The secret is disabled'));
+  });
+});
+
+describe('several answers', () => {
+  const secrets = { KV_A: 'a', KV_B: 'b', KV_C: 'c' };
+  const answers = (...statuses: number[]): IFakeAzureSetup => ({ answer: (_request, count) => ({ status: statuses[count - 1] ?? 500 }) });
+
+  it('reports each secret that the vault refuses, also with another status', async () => {
+    await run({ vaultUrl: VAULT, secrets }, answers(404, 400, 404), ({ error, azure }) => {
+      expect(azure.requests).toHaveLength(3);
+      expect(error.split('\n')).toEqual([
+        expect.stringContaining('"a" for KV_A (HTTP 404'),
+        `Could not read the secret "b" for KV_B from ${VAULT} (HTTP 400, request ${REQUEST_ID}).`,
+        expect.stringContaining('"c" for KV_C (HTTP 404')
+      ]);
+    });
+  });
+
+  it('reports what it found before a failure of the whole vault, and then stops', async () => {
+    await run({ vaultUrl: VAULT, secrets }, answers(404, 401), ({ error, azure }) => {
+      expect(azure.requests).toHaveLength(2);
+      expect(error.split('\n')).toEqual([expect.stringContaining('"a" for KV_A'), expect.stringContaining('did not accept the sign-in')]);
+      expect(process.env.KV_A).toBeUndefined();
+    });
   });
 });
 
@@ -334,8 +385,20 @@ describe('a vault that does not answer', () => {
     await run(OPTIONS, fail(400, {}, { 'x-ms-request-id': SECRET }), ({ error }) => expect(error).toContain('(HTTP 400)'));
   });
 
-  it('says that the connection failed', async () => {
-    await run(OPTIONS, { answer: () => ({ hangUp: true }) }, ({ error }) => expect(error).toMatch(/^The connection to https:\/\/contoso\S+ failed \(\w+\)\.$/));
+  it('tries again after a dropped connection', async () => {
+    await run(OPTIONS, { answer: (_request, count) => (count === 1 ? { hangUp: true } : undefined) }, ({ error, lines, azure }) => {
+      expect(error).toBe('');
+      expect(process.env.KV_TOKEN).toBe(SECRET);
+      expect(azure.waits).toEqual([5]);
+      expect(lines[0]).toMatch(/dropped the connection \(\w+\)\. Trying again in 5 seconds$/);
+    });
+  });
+
+  it('gives up after four dropped connections', async () => {
+    await run(two, { answer: () => ({ hangUp: true }) }, ({ error, azure }) => {
+      expect(error).toMatch(/^The connection to https:\/\/contoso\S+ failed \(\w+\)\.$/);
+      expect(azure.requests).toHaveLength(4);
+    });
   });
 });
 

@@ -57,6 +57,8 @@ export async function loadSecrets(
       if (status === 404) {
         throw new SecretError(`${origin} does not have ${name} (${what}). Create it, or correct its name in the "secrets" option in config/heft.json.`);
       }
+      // Any other 4xx can be about this secret only. Not a busy vault.
+      if (status >= 400 && status < 500 && status !== 429) throw new SecretError(`Could not read ${name} from ${origin} (${what}).`);
       throw error;
     }
     const problem = findProblem(value);
@@ -67,13 +69,13 @@ export async function loadSecrets(
   const values = new Map<string, string>();
   const problems: string[] = [];
   // One after another, so that a failure of the sign-in or the whole vault
-  // is asked for and reported once.
+  // is asked for and reported once, after what was found before it.
   for (const [variable, secret] of secrets) {
     try {
       values.set(variable, await read(secret, variable));
     } catch (error) {
-      if (!(error instanceof SecretError)) throw error;
-      problems.push(error.message);
+      problems.push((error as Error).message);
+      if (!(error instanceof SecretError)) break;
     }
   }
   return { values, problems };

@@ -3,6 +3,9 @@
 echo "az $*" >> "$FAKE_CALLS"
 if [ "$FAKE_AZ" = "signed-in" ]; then
   echo '{ "accessToken": "fake-header.fake-payload.fake-signature", "expires_on": 4102444800, "tokenType": "Bearer" }'
+elif [ "$FAKE_AZ" = "malformed" ]; then
+  # A bare token, and not JSON.
+  echo "fake-header.fake-payload.fake-signature"
 else
   echo "ERROR: Please run 'az login' to setup account." >&2
   exit 1

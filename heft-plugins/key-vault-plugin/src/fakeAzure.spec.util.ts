@@ -128,7 +128,7 @@ export async function withFakeAzure(
     await use({ requests, refused, waits, commands: () => (existsSync(calls) ? readFileSync(calls, 'utf8').trim().split('\n') : []) });
   } finally {
     both.forEach((each, index) => {
-      for (const name of Object.keys(each)) if (!(name in saved[index])) delete each[name];
+      for (const name of Object.keys(each)) if (!Object.hasOwn(saved[index], name)) delete each[name];
       Object.assign(each, saved[index]);
     });
     globalThis.fetch = fetch;

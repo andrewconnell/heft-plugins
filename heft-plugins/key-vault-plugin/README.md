@@ -122,7 +122,7 @@ An option with the wrong name, type or value fails the build. Without `vaultUrl`
 ### What it loads
 
 - The newest version of each secret
-- All or nothing: when one secret fails, no variable is set, and the build stops before anything is compiled. The output names each secret that failed
+- All or nothing: when one secret fails, no variable is set, and the build stops before anything is compiled. The output names each secret that failed. A failure of the whole vault, such as a sign-in that it does not accept, ends the loading: the output then has that failure and those before it, and the other secrets were not tried
 - A secret that is empty fails the build
 
 ### When it runs
@@ -185,12 +185,12 @@ jobs:
       id-token: write
     steps:
       # check out the code and set up Node.js first
+      - run: npm ci # before the sign-in, so that install scripts cannot use it
       - uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - run: npm ci
       - run: npm run build
         env:
           AZURE_TOKEN_CREDENTIALS: AzureCliCredential
@@ -207,18 +207,19 @@ To use two vaults, add a second task with another name in `check-env`. Let `env-
 - **`Could not sign in to Azure`** There is a sign-in, and it did not work. If the message has a code such as `AADSTS7000215`, look it up in [Microsoft's list](https://learn.microsoft.com/entra/identity-platform/reference-error-codes). Without a code, check the network.
 - **`… did not accept the sign-in … The vault belongs to the tenant …`** You are signed in to another tenant. Run the command in the message.
 - **`… The account that is signed in may not read it`** The account needs the role **Key Vault Secrets User**, or the permission **Get**. Owner or Contributor of the vault is not enough. A new role can take some minutes to work.
-- **`… does not have the secret …`** Check the name in `secrets`. It is the name in the vault, not the name of the variable.
+- **`… does not have the secret …`** Check the name in `secrets`. It is the name in the vault, not the name of the variable. If the message shows a secret itself, because it was put in `secrets` by mistake, take it out of `config/heft.json` and out of Git, and replace the secret: it is now in the output, and it was sent to the vault in an address.
 - **`The secret is disabled`** Enable it in the vault.
 - **`The firewall of the vault does not let this computer in`, `The vault allows only private connections`** Change the network settings of the vault, or build in a network that it allows.
 - **`There is no https://… , or this computer cannot find it`** Check `vaultUrl` and your network.
 - **`The connection to … failed`** Behind a proxy, set `HTTPS_PROXY` and `NODE_USE_ENV_PROXY=1`.
-- **`… is busy`** The plugin waits and tries again, up to three times.
+- **`… is busy`, `… dropped the connection`** The plugin waits and tries again, up to three times.
 - **`The "vaultUrl" option is not the address of an Azure Key Vault`** Use the address of the vault itself, as in the table above.
-- **`The "secrets" option has for … a text that cannot be the name of a secret`** Use the name of the secret, not its address, version or value. If you put the value there, take it out of `config/heft.json` and out of Git, and replace the secret.
+- **`In entry … of the "secrets" option, …`** The message gives the position, and not the text, because the text can be a secret. The name of the variable comes first. Then the name of the secret, not its address, version or value. If you put the secret itself there, take it out of `config/heft.json` and out of Git, and replace the secret.
 - **The variable is not there in a task:** the task starts before `check-env` ends, or runs in another command. Compare `config/heft.json` with the snippet above.
 - **`heft start` stays stopped after a failure:** fix the cause, and start it again.
 
-Azure Identity has its own log, which `AZURE_LOG_LEVEL=verbose` turns on. The secrets never pass through that library, but the log can have names of accounts and tenants. Read it before you share it.
+> [!WARNING]
+> Azure Identity, the sign-in library, has its own log, which the variable `AZURE_LOG_LEVEL` turns on. With `info` or `verbose`, **that log can contain an access token**, for example when Azure PowerShell or the Azure CLI answers in an unexpected form. Never turn it on in CI, and never share its output. The plugin cannot filter it. The secrets from the vault do not pass through that library.
 
 ## Supported versions
 
