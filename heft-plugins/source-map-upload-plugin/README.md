@@ -218,7 +218,7 @@ Builds of pull requests should not upload. Run `npx heft build --clean` there, w
 - **`The output has source maps that webpack did not write in this build`** An earlier build left them in `dist` or `release`, and they could be deployed. Build with `--clean`.
 - **`These files point to a source map next to them`** Remove `devtool` from the project's webpack files. The source-maps plugin needs no such setting. If the project copies a script of somebody else with its map, do not copy the map.
 - **`These files contain their source map`** Remove `devtool`, or the webpack plugin that puts the map there, and build with `--clean`. A library can also bring such a comment, when the project turns the minifier off.
-- **`These files contain the source map of a module in their code`** Set `sourceMap` to `false` in the options of `css-loader`, and build with `--clean`. See [Maps inside a file](#maps-inside-a-file).
+- **`These files contain the source map of a module in their code`** Set `sourceMap` to `false` in the options of `css-loader`. If your code imports a map as a file, load it at run time instead. Then build with `--clean`. See [Maps inside a file](#maps-inside-a-file).
 - **`These files contain a source map of a library, or one that this plugin cannot place`** The build passes, and everyone who can load the file can read the map. Look at the files that it names. If an earlier build left one, build with `--clean`. See [Maps inside a file](#maps-inside-a-file).
 - **`… are different source maps with one name`** Two bundles in different output folders have the same name. Rename one.
 - **`… has "includeInPackage" on`** See [above](#not-together-with-includeinpackage).

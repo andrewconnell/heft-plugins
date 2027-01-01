@@ -629,6 +629,9 @@ importers:
       '@types/node':
         specifier: 22.20.8
         version: 22.20.8
+      css-loader:
+        specifier: 7.1.5
+        version: 7.1.5(webpack@5.113.0)
       fast-glob:
         specifier: 3.3.3
         version: 3.3.3
@@ -638,6 +641,15 @@ importers:
       jest-environment-node:
         specifier: ~30.3.0
         version: 30.3.0
+      sass:
+        specifier: 1.89.2
+        version: 1.89.2
+      sass-loader:
+        specifier: 16.0.5
+        version: 16.0.5(sass@1.89.2)(webpack@5.113.0)
+      source-map:
+        specifier: 0.7.6
+        version: 0.7.6
       ts-jest:
         specifier: 29.4.16
         version: 29.4.16(@babel/core@7.29.21)(@jest/transform@30.3.0)(@jest/types@30.5.1)(babel-jest@30.3.0(@babel/core@7.29.21))(jest-util@30.5.1)(jest@30.3.0(@types/node@22.20.8))(typescript@5.9.3)

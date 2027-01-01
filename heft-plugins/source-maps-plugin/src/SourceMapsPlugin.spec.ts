@@ -341,6 +341,86 @@ describe('SourceMapsPlugin in the phase that runs webpack', () => {
     });
   });
 
+  describe('with css-loader, which writes its maps as objects', () => {
+    const css = JSON.stringify({ loader: load.resolve('css-loader') });
+    const sass = JSON.stringify({ loader: load.resolve('sass-loader'), options: { implementation: load.resolve('sass') } });
+    const OWN = '/* only-in-the-map */\n.own { color: red; }\n';
+    const CREATED = 'Created source maps in dist: 1. The bundles do not point to them.';
+    const IS_IN = /^These bundles contain the source map of a module, .*: app_\w+\.js\. They were not written\. .*css-loader.*"sourceMap": false.* load it at run time instead\./;
+    const IS_LIBRARY = /^These bundles contain a source map of a library, .*: app_\w+\.js\./;
+    const show = (from: string): string => `import * as all from ${JSON.stringify(from)};\nconsole.log(all);\n`;
+    const project = (index: string, files: Record<string, string>, use: string[] = [css], more: string = ''): Record<string, string> => {
+      const all = { ...PROJECT, ...files, 'src/index.js': index };
+      const rules = `module: { rules: [{ test: /\\.s?css$/, use: [${use.join()}] }] }, ${more} entry`;
+      return { ...all, 'webpack.config.js': PROJECT['webpack.config.js']!.replace('entry', rules) };
+    };
+    const refuses = (files: Record<string, string>, setup?: ISetup): Promise<void> =>
+      withWebpack(files, async ({ heft, build, written, errors }) => {
+        await build();
+        expect(errors).toEqual([expect.stringMatching(IS_IN)]);
+        expect(written()).toEqual([]);
+        expect(heft.lines).toEqual([]);
+      }, setup);
+    const passes = (files: Record<string, string>, ...lines: unknown[]): Promise<void> =>
+      withWebpack(files, async ({ heft, build, written, errors }) => {
+        await build();
+        expect(errors).toEqual([]);
+        expect(written()).toHaveLength(2);
+        expect(heft.lines).toEqual([...lines, CREATED]);
+      });
+
+    for (const minimize of [true, false]) {
+      const more = `optimization: { minimize: ${minimize}, emitOnErrors: true },`;
+      const kind = minimize ? 'minified' : 'not minified';
+      it(`refuses the project's own style sheet, ${kind}`, () => refuses(project(show('./own.css'), { 'src/own.css': OWN }, [css], more)));
+      it(`refuses it behind Sass, ${kind}`, () =>
+        refuses(project(show('./own.scss'), { 'src/own.scss': '$c: red;\n.own { .in { color: $c; } }\n' }, [css, sass], more)));
+      it(`warns for the style sheet of a library, ${kind}`, () =>
+        passes(project(show('lib/own.css'), { 'node_modules/lib/own.css': OWN }, [css], more), expect.stringMatching(IS_LIBRARY)));
+      it(`says nothing about libraries that handle maps, ${kind}`, () =>
+        passes(
+          project(
+            ['source-map', 'css-loader/dist/runtime/api', 'css-loader/dist/runtime/sourceMaps']
+              .map((name, index) => `import * as m${index} from ${JSON.stringify(load.resolve(name))};\nconsole.log(m${index});`)
+              .join('\n'),
+            {},
+            [css],
+            `${more} resolve: { fallback: { fs: false, path: false, url: false } },`
+          )
+        ));
+    }
+
+    it('refuses it with sourceMappingUrl, and on the dev server, which writes to the same folders', async () => {
+      const files = project(show('./own.css'), { 'src/own.css': OWN });
+      await refuses(files, { options: { sourceMappingUrl: URL } });
+      await refuses(files, { serve: true });
+    });
+
+    it('refuses it next to the style sheet of a library', () =>
+      refuses(project(`${show('./own.css')}import * as b from 'lib/own.css'; console.log(b);`, { 'src/own.css': OWN, 'node_modules/lib/own.css': OWN })));
+
+    it('refuses a map that the project imports as a file', () => {
+      const map = JSON.stringify({ version: 3, sources: ['src/own.ts'], names: [], mappings: 'AAAA', sourcesContent: [OWN] });
+      return refuses(project(show('./map.json'), { 'src/map.json': map }));
+    });
+
+    it('warns for a library that was built with such a map', () => {
+      const map = JSON.stringify({ version: 3, sources: ['webpack://./src/own.css'], names: [], mappings: 'AAAA', sourcesContent: [OWN] });
+      return passes(project(show('lib'), { 'node_modules/lib/index.js': `export const list = ["a", ${map}];` }), expect.stringMatching(IS_LIBRARY));
+    });
+
+    it('passes with "sourceMap": false', () =>
+      passes(project(show('./own.css'), { 'src/own.css': OWN }, [JSON.stringify({ loader: load.resolve('css-loader'), options: { sourceMap: false } })])));
+
+    it('leaves it in a development build', () =>
+      withWebpack(project(show('./own.css'), { 'src/own.css': OWN }), async ({ heft, build, read, errors }) => {
+        await build();
+        expect(errors).toEqual([]);
+        expect(read('app.js')).toContain('only-in-the-map');
+        expect(heft.lines).toEqual(['Changed nothing: SPFx creates source maps in development builds.']);
+      }, { production: false }));
+  });
+
   it('says what "eval" puts in the bundles', async () => {
     await withWebpack(config("'eval'"), async ({ heft, build, errors }) => {
       await build();

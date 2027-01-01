@@ -12,6 +12,8 @@ export const SHARED_CODE: Record<string, string[]> = {
   'src/signIn.ts': ['key-vault-plugin', 'app-configuration-plugin', 'source-map-upload-plugin'],
   'src/azureRequest.ts': ['key-vault-plugin', 'app-configuration-plugin'],
   'src/environment.ts': ['key-vault-plugin', 'app-configuration-plugin'],
+  'src/mapObjects.ts': ['source-map-upload-plugin', 'source-maps-plugin'],
+  'src/mapObjects.spec.ts': ['source-map-upload-plugin', 'source-maps-plugin'],
   'src/noRealAzure.spec.util.ts': ['key-vault-plugin', 'app-configuration-plugin', 'source-map-upload-plugin'],
   'src/fakeAzure.spec.util.ts': ['key-vault-plugin', 'app-configuration-plugin'],
 };

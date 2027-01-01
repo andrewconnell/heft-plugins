@@ -521,7 +521,7 @@ describe('a map inside a script', () => {
 describe('a map that css-loader writes as an object', () => {
   const css = JSON.stringify({ loader: load.resolve('css-loader') });
   const sass = JSON.stringify({ loader: load.resolve('sass-loader'), options: { implementation: load.resolve('sass') } });
-  const IS_IN = /^These files contain the source map of a module in their code, .*: dist\/one\.js\. Nothing was uploaded\. .*"sourceMap": false/;
+  const IS_IN = /^These files contain the source map of a module in their code, .*: dist\/one\.js\. Nothing was uploaded\. .*"sourceMap": false.* load it at run time instead\./;
   const OWN = '/* only-in-the-map */\n.own { color: red; }\n';
   const project = (one: string, files: Record<string, string>, use: string[] = [css], more: string = '', minimize: boolean = true): Record<string, string> => ({
     ...config(),

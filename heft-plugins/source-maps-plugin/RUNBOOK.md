@@ -15,7 +15,8 @@ It ends with a working build and an open pull request. It does not merge, deploy
 1. `npx heft build --clean --production` passes before you change anything. If it fails, stop and report the error.
 1. `ls dist/*.map` and `grep -o "sourceMappingURL=.\{0,80\}" dist/*.js` find nothing. If one of them finds something, the project already creates maps. A `data:` address means that the source code is in the bundles that are deployed now: tell the person at once.
 1. `grep -ns "devtool\|SourceMapDevToolPlugin" config/spfx-customize-webpack.js config/webpack-patch.json` finds nothing. `grep` then ends with exit code 1, or 2 if one of the files does not exist, which is normal. If `config/webpack-patch.json` exists, search each file in its `patchFiles` too, and every file that these files load. Do this also when the check before found nothing: SPFx drops the maps of a setting such as `inline-source-map`, and this plugin makes the setting take effect. If you find a setting for production builds, ask the person, as below.
-1. `config/heft.json`: note whether it exists, and whether it already has a task that uses this package. If it does, check its options and go to step 4.
+1. `grep -ns "css-loader" config/spfx-customize-webpack.js config/webpack-patch.json` finds nothing. Search the same patch files as in the check before. If it finds a rule, its options need `sourceMap: false`, because this plugin makes `css-loader` write the source code of the style sheets into the bundles otherwise, and then fails the production build. Ask the person, as below.
+1. `config/heft.json`: note whether it exists, and whether it already has a task that uses this package. If it does, check its options and go to step 4. If the installed version is 0.1.0 and the check before found a `css-loader` rule without `sourceMap: false`, update the package first, and tell the person: the deployed bundles can contain the source of the style sheets, so they must deploy the new package after this work.
 1. `git check-ignore dist release sharepoint/solution/debug` prints all three paths. If it does not, tell the person: the maps in `dist` must not be committed.
 
 ## Ask the person first
@@ -29,6 +30,10 @@ It ends with a working build and an open pull request. It does not merge, deploy
 Ask this only if the project sets `devtool` or already creates maps:
 
 - Remove the project's own setting? Suggest yes. With this plugin, a setting that puts the map in the bundles, such as `inline-source-map` or `eval-source-map`, fails the production build. With `source-map`, the deployed bundles point to maps that are not there. If the person needs the setting in development builds, set it only when `config.mode` is not `production`
+
+Ask this only if the project has its own rule with `css-loader`:
+
+- Set `sourceMap` to `false` in the options of `css-loader`? Suggest yes. It changes nothing in what the style sheets do. Development builds then have no maps for these style sheets
 
 ## Steps
 
@@ -95,7 +100,7 @@ Ask this only if the project sets `devtool` or already creates maps:
    npx heft build --clean --production
    ```
 
-   Check: the build passes, the output has a line that starts with `[build:source-maps] Created source maps in dist:`, and `ls dist/*.map` finds the files. If it fails with `These bundles contain their source map`, the project sets `devtool` itself: ask the person, as above. Do not try to get past this error in another way. After the correction, run the same command again, with `--clean`, and do not package before it passes. If the person has watch mode running, it must be started again, because it reads the webpack files only when it starts.
+   Check: the build passes, the output has a line that starts with `[build:source-maps] Created source maps in dist:`, and `ls dist/*.map` finds the files. If it fails with `These bundles contain their source map`, the project sets `devtool` itself: ask the person, as above. If it fails with `These bundles contain the source map of a module`, a `css-loader` rule has no `sourceMap: false`: ask the person, as above. Do not try to get past this error in another way. After the correction, run the same command again, with `--clean`, and do not package before it passes. If the person has watch mode running, it must be started again, because it reads the webpack files only when it starts.
 
 1. Check where the bundles point to:
 
@@ -115,7 +120,7 @@ Ask this only if the project sets `devtool` or already creates maps:
 
 1. Run the project's production build, which is usually `npm run build`. Check: it passes.
 1. `git status`. Check: it lists no `.map` file.
-1. Commit `package.json`, the lockfile and `config/heft.json`. Push, and open a pull request. Say in it where the maps go, and who can read them.
+1. Commit `package.json`, the lockfile and `config/heft.json`. Add the webpack file if you changed it. Push, and open a pull request. Say in it where the maps go, and who can read them.
 
 ## Undo
 

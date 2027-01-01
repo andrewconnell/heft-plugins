@@ -2,9 +2,10 @@ import { existsSync, globSync, realpathSync } from 'node:fs';
 import { readFile, rm } from 'node:fs/promises';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import type { Compilation, Module, Stats } from 'webpack';
+import type { Compilation, Stats } from 'webpack';
 import type { IMap } from './blobStorage.js';
-import { addressOf, findMapInside, findMapObjects, type IMapObject } from './comment.js';
+import { addressOf, findMapInside } from './comment.js';
+import { createIsFromLibrary, findMapObjects } from './mapObjects.js';
 
 /** A map, and each place in the output that has it. */
 export interface IOutputMap extends IMap {
@@ -33,33 +34,6 @@ const realPath = (file: string): string => (existsSync(file) ? realpathSync(file
  */
 function builtFiles({ chunks, children }: Compilation): string[] {
   return [...[...chunks].flatMap((chunk) => [...chunk.files]), ...children.flatMap(builtFiles)];
-}
-
-const LIBRARY: RegExp = /(?:^|[\\/])node_modules[\\/]/;
-
-function modulesOf({ modules, children }: Compilation): Module[] {
-  // Webpack can join modules into one, which then has them in a list.
-  const all = [...modules].flatMap((module) => [module, ...((module as { modules?: Module[] }).modules ?? [])]);
-  return [...all, ...children.flatMap(modulesOf)];
-}
-
-/** Finds out whether a map has only code of libraries. */
-function createIsFromLibrary(compilations: Compilation[]): (map: IMapObject) => boolean {
-  const keyOf = ({ sources, sourcesContent, mappings }: IMapObject): string => JSON.stringify([sources, sourcesContent, mappings]);
-  let known: Set<string> | undefined;
-  return (map) => {
-    if (map.sources.length > 0 && map.sources.every((source) => LIBRARY.test(String(source)))) return true;
-    // A library can come with such a map, and its paths then look like those
-    // of a project. Webpack knows which module it came in.
-    known ??= new Set(
-      compilations
-        .flatMap(modulesOf)
-        .filter((module) => LIBRARY.test((module as { resource?: string }).resource ?? ''))
-        .flatMap((module) => findMapObjects(module.originalSource()?.source().toString() ?? ''))
-        .map(keyOf)
-    );
-    return known.has(keyOf(map));
-  };
 }
 
 /**
@@ -122,7 +96,8 @@ export async function readOutput(project: string, builds: Stats[]): Promise<IOut
     throw new Error(
       `These files contain the source map of a module in their code, which everyone who can load them could read: ${[...asObject.values()].join(', ')}. ` +
         'Nothing was uploaded. css-loader writes such maps when webpack creates source maps: set "sourceMap": false in its options, where ' +
-        'config/spfx-customize-webpack.js or the webpack patch adds it. Then build again with --clean, and do not package or deploy before the build passes.'
+        'config/spfx-customize-webpack.js or the webpack patch adds it. If your code imports a map as a file, load it at run time instead. ' +
+        'Then build again with --clean, and do not package or deploy before the build passes.'
     );
   }
   if (written.length === 0) {
