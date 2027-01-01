@@ -1,4 +1,4 @@
-import { trackEvent, type EventName } from "../browser/analytics";
+import { trackEvent, type CopyEventName } from "../browser/analytics";
 import { useCopy } from "../browser/useCopy";
 import { Icon } from "./Icon";
 
@@ -10,7 +10,7 @@ interface CopyButtonProps {
   /** Shows the label as text, and not only an icon. */
   showLabel?: boolean;
   /** What to count when the copy worked. */
-  event?: { name: EventName; plugin: string };
+  event?: { name: CopyEventName; plugin: string };
 }
 
 export function CopyButton({ value, label, className = "", showLabel = false, event }: CopyButtonProps) {

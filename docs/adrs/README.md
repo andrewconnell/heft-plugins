@@ -23,6 +23,7 @@ Architecture decisions for this repo. Use the [template](0000-adr-template.md) f
 | [0019](0019-path-aliases-are-resolved-in-webpack-and-jest.md) | Path aliases are resolved in webpack and Jest | Proposed |
 | [0020](0020-the-dev-server-port-changes-in-the-webpack-config.md) | The dev server port changes in the webpack config, and a port in use ends Heft | Proposed |
 | [0021](0021-plugins-that-load-from-azure-sign-in-with-azure-identity.md) | Plugins that load values from Azure sign in with Azure Identity | Proposed |
+| [0022](0022-the-site-colors-code-with-chroma.md) | The site colors code with Chroma's own release | Proposed |
 
 - Design: [`issue-006-20261228-plugin-rollout-design.md`](../superpowers/specs/issue-006-20261228-plugin-rollout-design.md)
 - ADR rules: [`.claude/rules/ADR.md`](../../.claude/rules/ADR.md)

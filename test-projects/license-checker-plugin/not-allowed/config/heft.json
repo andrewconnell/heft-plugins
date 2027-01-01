@@ -1,0 +1,27 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+  "phasesByName": {
+    "build": {
+      "tasksByName": {
+        "license-checker": {
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-license-checker-plugin",
+            "options": {
+              "allowed": [
+                "MIT",
+                "ISC",
+                "Apache-2.0",
+                "BSD-2-Clause",
+                "BSD-3-Clause",
+                "BlueOak-1.0.0",
+                "https://aka.ms/spfx/license"
+              ],
+              "exceptions": []
+            }
+          }
+        }
+      }
+    }
+  }
+}

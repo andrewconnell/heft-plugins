@@ -99,6 +99,11 @@
       "reviewCategory": "plugins"
     },
     {
+      "packageName": "@andrewconnell/heft-license-checker-plugin",
+      "projectFolder": "heft-plugins/license-checker-plugin",
+      "reviewCategory": "plugins"
+    },
+    {
       "packageName": "@andrewconnell/heft-version-sync-plugin",
       "projectFolder": "heft-plugins/version-sync-plugin",
       "reviewCategory": "plugins"
