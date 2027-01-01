@@ -71,8 +71,8 @@ export default class SourceMapUploadPlugin implements IHeftTaskPlugin<ISourceMap
       const { maps, addresses, withMap } = await readOutput(root, builds);
       if (withMap.length > 0) {
         logger.terminal.writeWarningLine(
-          `These files contain a source map of somebody else's code, or of an earlier build: ${withMap.join(', ')}. Everyone who can load them can ` +
-            'read it. If it can have your code, build again with --clean, or do not copy the file.'
+          `These files contain a source map of a library, or one that this plugin cannot place: ${withMap.join(', ')}. Everyone who can load them can ` +
+            'read it. If it has your code, take it out of the file. If an earlier build left the file, build again with --clean.'
         );
       }
       for (const address of addresses) {

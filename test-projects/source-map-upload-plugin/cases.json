@@ -348,6 +348,32 @@
       }
     },
     {
+      "name": "it refuses a style sheet whose map css-loader writes into the web part",
+      "files": "css-loader",
+      "command": [
+        "build",
+        "--clean",
+        "--production"
+      ],
+      "env": {
+        "NODE_OPTIONS": "--import ./fake/azure.mts",
+        "FAKE_AZ": "signed-in"
+      },
+      "expect": {
+        "build": "fails",
+        "output": [
+          "These files contain the source map of a module in their code, which everyone who can load them could read: dist/hello-world-web-part_\\w+\\.js\\. Nothing was uploaded\\. .*\"sourceMap\": false",
+          "fake: dist has 1 map, release has 0, and the container got 0$"
+        ],
+        "noOutput": [
+          "fake-(header|payload|signature)|text-of-an-answer|not-a-real-signature"
+        ],
+        "noFiles": [
+          "temp/fake-calls.txt"
+        ]
+      }
+    },
+    {
       "name": "it warns for a script of somebody else that has a map inside, and uploads the project's own",
       "command": [
         "build",
@@ -362,7 +388,7 @@
       "expect": {
         "build": "passes",
         "output": [
-          "These files contain a source map of somebody else's code, or of an earlier build: dist/vendor\\.js\\.",
+          "These files contain a source map of a library, or one that this plugin cannot place: dist/vendor\\.js\\.",
           "fake: dist has 0 maps, release has 0, and the container got 1$"
         ],
         "noOutput": [

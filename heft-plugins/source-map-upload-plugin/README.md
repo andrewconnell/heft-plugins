@@ -114,7 +114,34 @@ A bundle can have a comment with the address of its map. With the two tasks abov
 | The map itself, as `data:`, because the project sets `devtool` to `inline-source-map` or `eval-source-map` | Fails before it uploads, because the map would be published. Remove the setting |
 | Another address | Uploads, and warns that the maps are not put there |
 
-The plugin checks the scripts and style sheets in `dist` and `release`. A file with a map inside that webpack did not build, such as a library that the project copies, gives a warning with its name and the build passes. So does a library in a bundle that has a style sheet with a map in a string. That map is published, and the plugin cannot say whose code it has.
+### Maps inside a file
+
+A map can also be in the text of a script or style sheet, where nobody can remove it after the build. The plugin searches the scripts and style sheets in `dist` and `release` for these forms:
+
+| Form | Where it comes from |
+| --- | --- |
+| A `sourceMappingURL=data:` comment | `devtool` set to `inline-source-map`, or `eval-source-map` in each module |
+| An object in the code, or JSON in a string, with the source code in `sourcesContent` | `css-loader`, when the project adds its own rule for it. It writes maps when webpack creates source maps. The style sheets that SPFx itself handles do not have them |
+
+If webpack built the file, the build fails before it uploads and names the file. For `css-loader`, set `sourceMap` to `false` in its options:
+
+```js
+// config/spfx-customize-webpack.js
+module.exports = (config) => {
+  config.module.rules.unshift({
+    test: /\.pcss$/,
+    use: [{ loader: 'css-loader', options: { sourceMap: false } }]
+  });
+};
+```
+
+The build passes with a warning, and **the map is published**, when:
+
+- The map is an object that has only code from `node_modules`
+- Webpack did not build the file, such as a script that the project copies or a file of an earlier build
+- The comment is in the middle of a line of a script, such as in a string
+
+The plugin does not find a map in another form, such as one that is compressed, or an object without the source code. If the project uses loaders that SPFx does not have, search the bundles once for a comment of your own code.
 
 ### Not together with `includeInPackage`
 
@@ -191,7 +218,8 @@ Builds of pull requests should not upload. Run `npx heft build --clean` there, w
 - **`The output has source maps that webpack did not write in this build`** An earlier build left them in `dist` or `release`, and they could be deployed. Build with `--clean`.
 - **`These files point to a source map next to them`** Remove `devtool` from the project's webpack files. The source-maps plugin needs no such setting. If the project copies a script of somebody else with its map, do not copy the map.
 - **`These files contain their source map`** Remove `devtool`, or the webpack plugin that puts the map there, and build with `--clean`. A library can also bring such a comment, when the project turns the minifier off.
-- **`These files contain a source map of somebody else's code, or of an earlier build`** The build passes. Look at the files that it names. If one can have your code, build with `--clean`. Everyone who can load the file can read the map.
+- **`These files contain the source map of a module in their code`** Set `sourceMap` to `false` in the options of `css-loader`, and build with `--clean`. See [Maps inside a file](#maps-inside-a-file).
+- **`These files contain a source map of a library, or one that this plugin cannot place`** The build passes, and everyone who can load the file can read the map. Look at the files that it names. If an earlier build left one, build with `--clean`. See [Maps inside a file](#maps-inside-a-file).
 - **`… are different source maps with one name`** Two bundles in different output folders have the same name. Rename one.
 - **`… has "includeInPackage" on`** See [above](#not-together-with-includeinpackage).
 - **`The bundles have the address of your storage`, `The bundles point to …`** The build passes. See [Where the bundles point to](#where-the-bundles-point-to).

@@ -476,6 +476,7 @@ describe('a map inside a script', () => {
   for (const [name, comment] of [
     ['over 10 kB', `//# sourceMappingURL=${BASE64}`],
     ['above other code', `//# sourceMappingURL=${BASE64}\n/* license */\n${'y();'.repeat(5_000)}`],
+    ['with quotes in its type', `//# ${`sourceMappingURL=${BASE64}`.replace('utf-8', '"utf-8"')}`],
     ['that is not base64', `//# sourceMappingURL=data:application/json,${encodeURIComponent(MAP)}`],
     ['that is plain JSON', `//# sourceMappingURL=data:application/json,${MAP}`]
   ]) {
@@ -503,7 +504,7 @@ describe('a map inside a script', () => {
     it(`passes and warns for ${name}`, async () => {
       await withProject({ files: config(undefined, plugin) }, async ({ build, heft, maps }) => {
         expect(await build()).toBe('');
-        expect(heft.lines[0]).toContain(`source map of somebody else's code, or of an earlier build: ${file}.`);
+        expect(heft.lines[0]).toContain(`source map of a library, or one that this plugin cannot place: ${file}.`);
         expect(maps()).toEqual([]);
       });
     });
@@ -512,9 +513,70 @@ describe('a map inside a script', () => {
   it('warns for a file that an earlier build left', async () => {
     await withProject({ files: { ...config(), 'release/assets/old.js': `v()\n//# sourceMappingURL=${BASE64}` } }, async ({ build, heft }) => {
       expect(await build()).toBe('');
-      expect(heft.lines[0]).toContain('of an earlier build: release/assets/old.js.');
+      expect(heft.lines[0]).toContain('cannot place: release/assets/old.js.');
     });
   });
+});
+
+describe('a map that css-loader writes as an object', () => {
+  const css = JSON.stringify({ loader: load.resolve('css-loader') });
+  const sass = JSON.stringify({ loader: load.resolve('sass-loader'), options: { implementation: load.resolve('sass') } });
+  const IS_IN = /^These files contain the source map of a module in their code, .*: dist\/one\.js\. Nothing was uploaded\. .*"sourceMap": false/;
+  const OWN = '/* only-in-the-map */\n.own { color: red; }\n';
+  const project = (one: string, files: Record<string, string>, use: string[] = [css], more: string = '', minimize: boolean = true): Record<string, string> => ({
+    ...config(),
+    'webpack.config.js': config()['webpack.config.js']
+      .replace('minimize: false', `minimize: ${minimize}`)
+      .replace('entry:', `module: { rules: [{ test: /\\.s?css$/, use: [${use.join()}] }] }, ${more} entry:`),
+    'src/one.js': one,
+    ...files
+  });
+  const fixed = (files: Record<string, string>, line?: RegExp): Promise<void> =>
+    withProject({ files }, async ({ build, heft, maps }) => {
+      expect(await build()).toBe('');
+      expect(heft.lines).toHaveLength(line ? 3 : 2);
+      if (line) expect(heft.lines[0]).toMatch(line);
+      expect(maps()).toEqual([]);
+    });
+  const LIBRARY = /source map of a library, or one that this plugin cannot place: dist\/one\.js\./;
+  const show = (from: string): string => `import * as all from '${from}';\nconsole.log(all);\n`;
+
+  for (const minimize of [true, false]) {
+    const kind = minimize ? 'minified' : 'not minified';
+    it(`fails for the project's own style sheet, ${kind}`, () =>
+      fails({ files: project(show('./own.css'), { 'src/own.css': OWN }, [css], '', minimize) }, IS_IN, ({ azure, heft }) => {
+        expect(readFileSync(path.join(heft.root, 'dist/one.js'), 'utf8')).toContain('only-in-the-map');
+        expect(azure.commands()).toEqual([]);
+      }));
+
+    it(`fails behind Sass, ${kind}`, () =>
+      fails({ files: project(show('./own.scss'), { 'src/own.scss': '$c: red;\n// only-in-the-map\n.own { .in { color: $c; } }\n' }, [css, sass], '', minimize) }, IS_IN));
+
+    it(`passes and warns for the style sheet of a library, ${kind}`, () =>
+      fixed(project(show('lib/own.css'), { 'node_modules/lib/own.css': OWN }, [css], '', minimize), LIBRARY));
+
+    it(`passes without a word for libraries that handle maps, ${kind}`, () =>
+      fixed(
+        project(
+          ['source-map', 'css-loader/dist/runtime/api', 'css-loader/dist/runtime/sourceMaps'].map((name, index) => `import * as m${index} from ${JSON.stringify(load.resolve(name))};\nconsole.log(m${index});`).join('\n'),
+          {},
+          [css],
+          "resolve: { fallback: { fs: false, path: false, url: false } },",
+          minimize
+        )
+      ));
+  }
+
+  it('fails when a library and the project each have one', () =>
+    fails({ files: project(`${show('./own.css')}import * as b from 'lib/own.css'; console.log(b);`, { 'src/own.css': OWN, 'node_modules/lib/own.css': OWN }) }, IS_IN));
+
+  it('passes and warns for a library that was built with such a map', () => {
+    const map = JSON.stringify({ version: 3, sources: ['webpack://./src/own.css'], names: [], mappings: 'AAAA', sourcesContent: [OWN], sourceRoot: '' });
+    return fixed(project(show('lib'), { 'node_modules/lib/index.js': `export const list = ["a", ${map}];` }), LIBRARY);
+  });
+
+  it('passes with "sourceMap": false', () =>
+    fixed(project(show('./own.css'), { 'src/own.css': OWN }, [JSON.stringify({ loader: load.resolve('css-loader'), options: { sourceMap: false } })])));
 });
 
 describe('builds that upload nothing', () => {

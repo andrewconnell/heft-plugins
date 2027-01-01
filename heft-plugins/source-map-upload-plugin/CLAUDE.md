@@ -18,7 +18,9 @@ Notes for work on `@andrewconnell/heft-source-map-upload-plugin`. The rules for 
 - **Nothing that came from outside is printed as it is.** Not the text of an answer, not an error of Azure Identity or `fetch`, and no `cause`, which `--debug` can print. An option that is wrong is not shown either
 - **`AZURE_LOG_LEVEL` can print an access token.** It is the log of Azure Identity, which the plugin cannot filter. A case in the test project records it. When that case fails after an update of the library, look at what it logs now, and correct the README
 - **There is no way to allow another address,** not by an option, a variable or a flag. Tests replace `fetch` in their own process instead
-- **A map inside a bundle fails only when it is a comment, or in webpack's `eval`.** In a string it is from a library, and the project cannot remove it, so that is a warning. The same is true for files that webpack did not build, as in the source-maps plugin. Code that makes a map has no data after `data:`, and is ignored
+- **A map inside a bundle fails when it is a comment, in webpack's `eval`, or an object with the source code.** An object passes with a warning when its paths, or the module that webpack took it from, are in `node_modules`. A comment in a string is a warning too, because nobody can say whose it is.
+- **The search is for a whole object of fixed values,** not for the name of a loader. Code that handles maps has variables in the object. The tests run the real `css-loader` and Sass, and bundle `source-map`, which must stay silent
+- **Files that webpack did not build give a warning.** This is the same choice as in the source-maps plugin. Code that makes a map has no data after `data:`, and is ignored
 - **`config/heft.json` is read with Heft's own rules for `extends`.** Without them, a file replaces the phases of the one that it extends, and `includeInPackage` is missed
 - **The list of maps comes from webpack, and is compared with the folders.** A map that is only in a folder is from an older build, and can be of other code
 
