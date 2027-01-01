@@ -125,7 +125,8 @@ class SourceMapsWebpackPlugin implements WebpackPluginInstance {
               `These bundles contain the source map of a module, which everyone who can load them could read: ${asObject.join(', ')}. ` +
                 'They were not written. The map has the source code of the module. css-loader writes such maps when webpack creates ' +
                 'source maps: set "sourceMap": false in its options, where config/spfx-customize-webpack.js or the webpack patch ' +
-                'adds it. Then build again with --clean, and do not package or deploy before the build passes: the release folder ' +
+                'adds it. If your code imports a map as a file, load it at run time instead. ' +
+                'Then build again with --clean, and do not package or deploy before the build passes: the release folder ' +
                 'can have bundles of an earlier build.'
             )
           );

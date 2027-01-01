@@ -346,7 +346,7 @@ describe('SourceMapsPlugin in the phase that runs webpack', () => {
     const sass = JSON.stringify({ loader: load.resolve('sass-loader'), options: { implementation: load.resolve('sass') } });
     const OWN = '/* only-in-the-map */\n.own { color: red; }\n';
     const CREATED = 'Created source maps in dist: 1. The bundles do not point to them.';
-    const IS_IN = /^These bundles contain the source map of a module, .*: app_\w+\.js\. They were not written\. .*css-loader.*"sourceMap": false/;
+    const IS_IN = /^These bundles contain the source map of a module, .*: app_\w+\.js\. They were not written\. .*css-loader.*"sourceMap": false.* load it at run time instead\./;
     const IS_LIBRARY = /^These bundles contain a source map of a library, .*: app_\w+\.js\./;
     const show = (from: string): string => `import * as all from ${JSON.stringify(from)};\nconsole.log(all);\n`;
     const project = (index: string, files: Record<string, string>, use: string[] = [css], more: string = ''): Record<string, string> => {
@@ -398,6 +398,11 @@ describe('SourceMapsPlugin in the phase that runs webpack', () => {
 
     it('refuses it next to the style sheet of a library', () =>
       refuses(project(`${show('./own.css')}import * as b from 'lib/own.css'; console.log(b);`, { 'src/own.css': OWN, 'node_modules/lib/own.css': OWN })));
+
+    it('refuses a map that the project imports as a file', () => {
+      const map = JSON.stringify({ version: 3, sources: ['src/own.ts'], names: [], mappings: 'AAAA', sourcesContent: [OWN] });
+      return refuses(project(show('./map.json'), { 'src/map.json': map }));
+    });
 
     it('warns for a library that was built with such a map', () => {
       const map = JSON.stringify({ version: 3, sources: ['webpack://./src/own.css'], names: [], mappings: 'AAAA', sourcesContent: [OWN] });
