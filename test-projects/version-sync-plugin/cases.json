@@ -55,10 +55,11 @@
       "expect": {
         "build": "fails",
         "output": [
-          "\\[check-version:version-sync\\] .*Set \"solution\\.version\" to \"0\\.0\\.1\\.0\""
+          "\\[check-version:version-sync\\] .*is 0\\.0\\.1, which is lower\\. Correct package\\.json, or set \"solution\\.version\" to \"0\\.0\\.1\\.0\"\\.$"
         ],
         "noOutput": [
-          "\\[package-solution:"
+          "\\[package-solution:",
+          "\"fix\" option"
         ]
       }
     },
