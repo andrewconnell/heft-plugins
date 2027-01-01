@@ -123,7 +123,7 @@ The Entra app that the CLI signs in with needs these permissions of **Office 365
 
 Microsoft plans to require `SharePointTenantSettings.ReadWrite.All` from January 31, 2027. Grant it before that date, or uploads to the tenant app catalog from a build server can stop working. See [Microsoft's page about this permission](https://learn.microsoft.com/sharepoint/dev/spfx/tenant-app-catalog-app-only-permissions).
 
-- **The person** must be able to manage the app catalog, and to read the address of the tenant app catalog at the site in `siteUrl`. It is not confirmed that a site collection administrator who is not also a SharePoint administrator may read it. If they may not, they cannot deploy to the app catalog of their own site with this plugin
+- **The person** must be able to manage the app catalog, and to read the address of the tenant app catalog at the site in `siteUrl`. A site collection administrator who is not also a SharePoint administrator can deploy to the app catalog of their own site
 - **The tenant** must be the one in `siteUrl`. `m365 status` shows who is signed in
 
 ## Examples
@@ -184,6 +184,7 @@ A message that ends with `Nothing was uploaded` changed nothing in the tenant.
 - **`Could not upload …`** The package is not deployed. If the connection broke, the file can be in the app catalog. The app catalog of a site keeps its library when an administrator turns it off, so the plugin finds the library, and SharePoint can refuse the upload. Ask the administrator whether it is turned on.
 - **`Uploaded …, but could not deploy it`** The new package is in the app catalog and is not deployed. Deploy again, or open the app catalog and deploy or delete it there.
 - **`SharePoint accepted the deploy, but does not confirm it`** SharePoint did not say in time that the package is valid and deployed. Look at the package in the app catalog, which has a column for errors. It is safe to deploy again.
+- **Sites still offer a web part after you removed the solution:** it was deployed with `skipFeatureDeployment`. Retracting and removing a solution can leave its web parts available in every site. Set `skipFeatureDeployment` to `false` in `config/heft.json` and in `config/package-solution.json`, raise `solution.version`, and deploy once more. Then retract the solution and remove it. If you already removed it, this works too.
 - **Nothing happens with `npm run build --deploy`:** the `--` is missing. Use `npm run build -- --deploy`.
 - **`The connection to … failed`** Behind a proxy, set `NODE_USE_ENV_PROXY=1` and `HTTPS_PROXY`.
 - **`Unrecognized arguments: --deploy`** Only `heft package-solution` knows the flag.
@@ -195,3 +196,4 @@ A code and a request id in a message are SharePoint's. Give them to Microsoft su
 - SPFx 1.22 to 1.24
 - Node.js 22.22.2 or later, and 24.15.0 or later. SPFx 1.22 supports Node.js 22 only
 - SharePoint Online. SharePoint Server is not supported
+- Deploys to a real tenant were tested on macOS, with SPFx 1.24, Node.js 22 and a person who signs in. Deploys from a build server and from Windows were not

@@ -122,6 +122,7 @@ Undo the change to the project:
 That does not undo a deploy. A deploy is undone in the tenant, and that also needs the person's approval, with the target named first, because it can break the sites that use the solution:
 
 - **The solution was there before:** build and deploy the last good commit, with a higher `solution.version`. Or the person restores the earlier file from the version history of the **Apps for SharePoint** library, and deploys it
+- **The solution was new, and was deployed with `skipFeatureDeployment`:** first set `skipFeatureDeployment` to `false` in `config/heft.json` and in `config/package-solution.json`, raise `solution.version`, and deploy once more, with the approval that each deploy needs. Without this, sites can still offer its web parts after it is removed. Then retract and remove it, as below. So do this before you remove the task from the project
 - **The solution was new:** the person retracts it, which stops it in every site that uses it, and then removes it. In the app catalog, or with the CLI:
 
   ```bash
