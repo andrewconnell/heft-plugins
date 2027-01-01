@@ -1,7 +1,7 @@
 ---
 number: "0010"
 title: Checks that must come before the build get their own phase
-status: Proposed
+status: Accepted
 ---
 
 # Checks that must come before the build get their own phase
