@@ -113,6 +113,21 @@ describe('ApiContractPlugin', () => {
     });
   });
 
+  it.each(['unknown', 'unknown[]'])('fails when the whole type is %s, because nothing is compared', async (type) => {
+    const files = { 'src/IOrder.ts': `export type IOrder = ${type};`, 'api/openapi.yaml': type === 'unknown' ? API : API.replace('Order:\n      type: object', 'Order:\n      type: array\n      items: { type: string }') };
+    await use({ contracts: [CONTRACT] }, files, async (heft) => {
+      await heft.run();
+      expect(heft.errors.join()).toContain('not compared, because the type is unknown, so this contract checks nothing');
+    });
+  });
+
+  it('says what the code can read when a field is optional in the API', async () => {
+    await use({ contracts: [CONTRACT] }, { 'api/openapi.yaml': API.replace('[id, lines]', '[lines]') }, async (heft) => {
+      await heft.run();
+      expect(heft.lines).toEqual([COMPARED, '  Optional in the API and required in the type, so the code can read undefined there: IOrder.id']);
+    });
+  });
+
   it('says what passes and is not the same', async () => {
     const files = { 'src/IOrder.ts': ORDER.replace('id: string', 'id: string; selected?: boolean; open?: boolean') };
     await use({ contracts: [CONTRACT] }, files, async (heft) => {

@@ -89,13 +89,15 @@ The plugin asks one question: does every value that the API describes fit the ty
 | The API can send `null` (`nullable`, or `null` in `type`), and the type does not have `null`. `name?: string` is not enough | Fails |
 | The API lists a value in an `enum` that the type does not have | Fails |
 | A date is a `Date` in the type. JSON has only text, so the type of a `date-time` is `string` | Fails |
-| A field is optional in the API and required in the type | Passes, and is listed |
+| A field is optional in the API and required in the type. Your code can read `undefined` there, and TypeScript does not warn | Passes, and is listed |
+| A `writeOnly` field is required in the type. In a response, your code reads `undefined` there | Passes, and is listed |
+| A required field is only in the type, and is `any`, `unknown` or a union with `undefined` | Passes, and is listed |
 | An optional field, a method or an accessor is only in the type | Passes, and is listed |
 | A `readOnly` or `writeOnly` field of the API is not in the type, because one type is often for only requests or only responses. When the type has the field, it is compared | Passes, and is listed |
 | The API says `string` or `number`, and the type lists values, such as `'a' \| 'b'` | Passes, and is listed |
 | The type accepts more than the API sends, such as `string \| null` or one more enum value | Passes |
 
-"Listed" means a line in the output below the one for the contract, such as `Optional in the API, and always there in the type: IOrder.comment`. Many APIs do not say which fields are required, so this does not fail the build.
+"Listed" means a line in the output below the one for the contract, such as `Optional in the API and required in the type, so the code can read undefined there: IOrder.comment`. Many APIs do not say which fields are required, so this does not fail the build. If the API can really leave the field out, make it optional in the type (`comment?: string`), and TypeScript finds the code that does not expect it.
 
 **To leave a field out of the check,** declare it as `unknown`: `internalNotes?: unknown`. TypeScript then makes your code look at the value before it uses it.
 
@@ -105,13 +107,18 @@ The plugin asks one question: does every value that the API describes fit the ty
 - **TypeScript:** everything that gives a type, such as `extends`, `Partial<T>`, `Omit<T>`, unions, enums, and types from other files or packages. It uses the project's own TypeScript and `tsconfig.json`
 - **Not read:** Swagger 2.0, and a `$ref` to another file or an address. These fail the build. The plugin never opens a file or an address that the OpenAPI file names
 - **`oneOf` and `anyOf`:** each choice must fit a part of the union in the type, or one type that has the fields of all choices as optional fields
+- **`discriminator`:** with `oneOf` or `anyOf`, the keys of its `mapping` are the values of that field in each choice. Without a `mapping`, the value is the name of the schema. An `enum` or `const` of the field itself comes first. A `discriminator` on a base schema without `oneOf` or `anyOf` has no effect
+- **Template literal types:** the values that the API lists must fit, such as `order-1` for `` `order-${number}` ``
+- **Tuples:** OpenAPI 3.0 can say how many items a list has (`minItems` equal to `maxItems`), and what each can be, but not in which order. So `[string, number]` fits a list of two items that are `string` or `number`, and the order is listed as not checked. A tuple fails when the items of the list can be something that no part of the tuple accepts
+- **Files:** `format: binary`, and `contentMediaType: application/octet-stream` in 3.1, also fit a `Blob`
 
 ### What it cannot compare
 
-A field that the plugin cannot compare gives a warning with `not compared`, and the build passes. If that is the whole type, the build fails, because the contract would check nothing.
+A field that the plugin cannot compare gives a warning with `not compared`, and the build passes. If that is the whole type, or the items of a type that is only a list, the build fails, because the contract would check nothing. This is also so for `unknown`, `unknown[]` and `Record<string, unknown>` as the whole type.
 
 - The type is `any`, or the OpenAPI file does not say what a field is, such as `{ "type": "object" }` without `properties`
-- `not`, `if`, `then`, `else`, `dependentSchemas`, `patternProperties`, `prefixItems`, `$dynamicRef` and `$id` in the OpenAPI file
+- `not`, `if`, `then`, `else`, `dependentSchemas`, `patternProperties`, `prefixItems`, `$dynamicRef`, `$id`, and `unevaluatedProperties` with a schema, in the OpenAPI file
+- A field that `allOf` describes more than once, when no value fits all of them, such as `integer` and `string`
 - Keywords without an effect: `nullable` in OpenAPI 3.1, and keywords next to a `$ref` in 3.0
 
 Limits such as `maxLength`, `pattern` and `minimum` have no form in TypeScript, so the plugin ignores them without a message. This is also so for the text in a `format` such as `uuid`.
@@ -160,7 +167,7 @@ export type OrderPage = IPage<IOrder>;
 - **`… points outside the file, and this plugin reads only the OpenAPI file itself`** Bundle the files into one, for example with `npx @redocly/cli bundle`, and name the result.
 - **`… components.schemas does not have it. It has …`** The name of a schema is exact, with upper and lower case.
 - **`… it is generic. Name a type without parameters`** See the example above.
-- **`… cannot be compared with …`** The OpenAPI file has a mistake, such as a `$ref` to something that is not there. The message has the reason.
+- **`… cannot be compared with …`** The OpenAPI file has a mistake, such as a `$ref` to something that is not there, or is too large to compare: too many `oneOf` and `anyOf` inside each other, or more than 100 levels. The message has the reason.
 - **`TypeScript cannot read …`** The file has a syntax error, or `tsconfig.json` is wrong.
 - **`The project's TypeScript … has no API that this plugin can use.`** Use the TypeScript version that your SPFx version brings.
 - **`Can be null in the API. Not compared, because strictNullChecks is off in tsconfig.json`** New SPFx projects have `strict` on. Turn on `strictNullChecks` to compare `null`.

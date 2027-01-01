@@ -28,7 +28,8 @@ export type ApiVariant =
   | { kind: 'boolean'; values?: Set<boolean> }
   | { kind: 'number'; values?: Set<number>; integer: boolean }
   | { kind: 'string'; values?: Set<string>; format?: string }
-  | { kind: 'array'; items: SchemaNode[] }
+  /** `length` when minItems and maxItems are the same. */
+  | { kind: 'array'; items: SchemaNode[]; length?: number }
   | IApiObject;
 
 /** A value of the API is one of `variants`. None means that it is never there. */
@@ -72,6 +73,17 @@ const IGNORED_NEXT_TO_REF: string[] = [
   'oneOf',
   'anyOf'
 ];
+
+const NO_VALUE: string = 'a schema that no value fits';
+
+// Choices inside choices multiply. The largest public APIs stay far below.
+const MAX_VARIANTS: number = 1_000;
+const MAX_STEPS: number = 1_000_000;
+
+/** Thrown for a schema or a type that would take all time and memory. */
+export function tooLarge(): Error {
+  return new Error('the schema and the type have too many combinations to compare. Use fewer oneOf and anyOf inside each other');
+}
 
 function isObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -125,7 +137,8 @@ function intersect(a: ApiVariant, b: ApiVariant): ApiVariant | undefined {
     const additional = unique([...(a.additional ?? []), ...(b.additional ?? [])]);
     both = { kind: 'object', name: a.name ?? b.name, fields, ...(additional.length > 0 ? { additional } : {}) };
   } else if (a.kind === 'array' && b.kind === 'array') {
-    both = { kind: 'array', items: unique([...a.items, ...b.items]) };
+    const length = a.length ?? b.length;
+    both = { kind: 'array', items: unique([...a.items, ...b.items]), ...(length === undefined ? {} : { length }) };
   } else if (a.kind === 'string' && b.kind === 'string') {
     both = { kind: 'string', values: intersectValues(a.values, b.values), format: a.format ?? b.format };
   } else if (a.kind === 'number' && b.kind === 'number') {
@@ -136,10 +149,6 @@ function intersect(a: ApiVariant, b: ApiVariant): ApiVariant | undefined {
     return a.kind === b.kind ? a : undefined;
   }
   return 'values' in both && both.values?.size === 0 ? undefined : both;
-}
-
-function intersectAll(a: ApiVariant[], b: ApiVariant[]): ApiVariant[] {
-  return a.flatMap((one) => b.map((other) => intersect(one, other)).filter((both) => both !== undefined));
 }
 
 /** Joins the variants of the same kind, except arrays and objects. */
@@ -166,8 +175,12 @@ export class OpenApiFile {
   private readonly _is30: boolean;
   private readonly _values: Map<SchemaNode, IApiValue> = new Map();
   private readonly _refs: Map<unknown, IApiValue> = new Map();
+  /** The values that a discriminator gives a field, as a schema. */
+  private readonly _tags: Map<string, SchemaNode> = new Map();
+  private readonly _tagValues: Map<SchemaNode, Set<string>> = new Map();
   /** How often a schema was found inside itself. */
   private _cuts: number = 0;
+  private _steps: number = 0;
 
   /** Throws when the text is not an OpenAPI 3 file. */
   public constructor(text: string, json: boolean) {
@@ -205,18 +218,41 @@ export class OpenApiFile {
     );
   }
 
+  /** Call this before each comparison, which has a limit of its own. */
+  public resetLimit(): void {
+    this._steps = 0;
+  }
+
   /** What the API can send for a value that all of `nodes` describe. */
   public getValue(nodes: SchemaNode[]): IApiValue {
     let variants: ApiVariant[] = [{ kind: 'unknown' }];
     const skipped: string[] = [];
+    let tags: Set<string> | undefined;
+    let never = false;
     for (const node of nodes) {
+      const values = this._tagValues.get(node);
+      if (values) {
+        const before: Set<string> | undefined = tags;
+        tags = before ? new Set([...values].filter((item) => before.has(item))) : values;
+        continue;
+      }
       let value = this._values.get(node);
       if (!value) {
         value = this._read(node, []);
         this._values.set(node, value);
       }
-      variants = intersectAll(variants, value.variants);
+      // The schema `false`
+      if (value.variants.length === 0) never = true;
+      variants = this._intersectAll(variants, value.variants);
       skipped.push(...value.skipped);
+    }
+    if (never) return { variants: [], skipped: unique(skipped) };
+    if (variants.length === 0 || tags?.size === 0) {
+      variants = [{ kind: 'unknown' }];
+      skipped.push(NO_VALUE);
+    } else if (tags) {
+      const values = tags;
+      variants = variants.map((variant) => this._addTags(variant, values));
     }
     return { variants, skipped: unique(skipped) };
   }
@@ -224,6 +260,7 @@ export class OpenApiFile {
   /** Whether a field has readOnly or writeOnly, also through a $ref or allOf. */
   public hasFlag(nodes: SchemaNode[], flag: 'readOnly' | 'writeOnly', seen: SchemaNode[] = []): boolean {
     return nodes.some((node) => {
+      this._step();
       if (typeof node === 'boolean' || seen.includes(node)) return false;
       const next = [...seen, node];
       const ref = get(node, '$ref');
@@ -238,6 +275,7 @@ export class OpenApiFile {
   public describe({ variants }: IApiValue, depth: number = 0): string {
     const list = <T>(values: Set<T>): string => [...values].map((value) => JSON.stringify(value)).join(' | ');
     const texts = variants.map((variant) => {
+      this._step();
       switch (variant.kind) {
         case 'unknown':
           return 'any value';
@@ -249,7 +287,8 @@ export class OpenApiFile {
           return variant.values ? list<boolean>(variant.values) : 'boolean';
         case 'array': {
           const items = depth > 2 ? '…' : this.describe(this.getValue(variant.items), depth + 1);
-          return items.includes(' | ') ? `(${items})[]` : `${items}[]`;
+          const length = variant.length === undefined ? '' : ` with ${variant.length} items`;
+          return `${items.includes(' | ') ? `(${items})[]` : `${items}[]`}${length}`;
         }
         case 'object': {
           if (variant.name) return variant.name;
@@ -261,6 +300,66 @@ export class OpenApiFile {
       }
     });
     return unique(texts).join(' | ') || 'nothing';
+  }
+
+  private _step(): void {
+    this._steps += 1;
+    if (this._steps > MAX_STEPS) throw tooLarge();
+  }
+
+  private _intersectAll(a: ApiVariant[], b: ApiVariant[]): ApiVariant[] {
+    const both: ApiVariant[] = [];
+    for (const one of a) {
+      for (const other of b) {
+        this._step();
+        const fitting = intersect(one, other);
+        if (fitting) both.push(fitting);
+        if (both.length > MAX_VARIANTS) throw tooLarge();
+      }
+    }
+    return both;
+  }
+
+  private _unite(variants: ApiVariant[]): ApiVariant[] {
+    const joined = unite(variants);
+    if (joined.length > MAX_VARIANTS) throw tooLarge();
+    return joined;
+  }
+
+  /** Values that the field has in its own schema are more exact. */
+  private _addTags(variant: ApiVariant, tags: Set<string>): ApiVariant {
+    if (variant.kind === 'unknown') return { kind: 'string', values: tags };
+    return variant.kind === 'string' && !variant.values ? { ...variant, values: tags } : variant;
+  }
+
+  /** Adds what the discriminator of `node` says about one of its choices. */
+  private _readChoice(node: JsonObject, choice: SchemaNode, stack: SchemaNode[]): IApiValue {
+    const value = this._read(choice, stack);
+    const discriminator = get(node, 'discriminator');
+    const field = isObject(discriminator) ? get(discriminator, 'propertyName') : undefined;
+    const ref = isObject(choice) ? get(choice, '$ref') : undefined;
+    if (!isObject(discriminator) || typeof field !== 'string' || typeof ref !== 'string') return value;
+    const name = ref.replace(/^#\/components\/schemas\//, '');
+    const mapping = get(discriminator, 'mapping');
+    const keys = isObject(mapping) ? Object.keys(mapping).filter((key) => mapping[key] === ref || mapping[key] === name) : [];
+    const values = keys.length > 0 ? keys : [decodeURIComponent(name).replaceAll('~1', '/').replaceAll('~0', '~')];
+
+    // The same schema for the same values, so that the comparison sees it
+    const key = JSON.stringify(values);
+    const tag = this._tags.get(key) ?? {};
+    this._tags.set(key, tag);
+    this._tagValues.set(tag, new Set(values));
+    return {
+      ...value,
+      variants: value.variants.map((variant) => {
+        if (variant.kind !== 'object') return variant;
+        const own = variant.fields.get(field);
+        // A choice that has choices of its own knows better.
+        if (own?.nodes.some((item) => this._tagValues.has(item))) return variant;
+        const fields = new Map(variant.fields).set(field, { nodes: [...(own?.nodes ?? []), tag], required: own?.required ?? true });
+        return { ...variant, fields };
+      })
+    };
   }
 
   private _resolve(ref: unknown): SchemaNode {
@@ -290,6 +389,7 @@ export class OpenApiFile {
 
   /** `stack` has the schemas that this one is a part of. */
   private _read(node: SchemaNode, stack: SchemaNode[]): IApiValue {
+    this._step();
     if (typeof node === 'boolean') return { variants: node ? [{ kind: 'unknown' }] : [], skipped: [] };
     const has = (key: string): boolean => Object.hasOwn(node, key);
     const ref = get(node, '$ref');
@@ -311,23 +411,24 @@ export class OpenApiFile {
     }
 
     for (const key of NOT_COMPARED.filter(has)) skipped.push(`"${key}"`);
+    if (isObject(get(node, 'unevaluatedProperties'))) skipped.push('"unevaluatedProperties"');
     if (has('nullable') && !this._is30) skipped.push('"nullable", which is not in OpenAPI 3.1,');
 
     let variants = this._readOwn(node, skipped);
     const narrow = (value: IApiValue): void => {
-      variants = intersectAll(variants, value.variants);
+      variants = this._intersectAll(variants, value.variants);
       skipped.push(...value.skipped);
     };
     if (ref !== undefined) narrow(this._readRef(ref, inside));
     for (const part of toList(get(node, 'allOf'), 'allOf')) narrow(this._read(toNode(part, 'allOf'), inside));
     for (const key of ['oneOf', 'anyOf']) {
       if (!has(key)) continue;
-      const choices = toList(get(node, key), key).map((choice) => this._read(toNode(choice, key), inside));
-      narrow({ variants: unite(choices.flatMap((choice) => choice.variants)), skipped: choices.flatMap((choice) => choice.skipped) });
+      const choices = toList(get(node, key), key).map((choice) => this._readChoice(node, toNode(choice, key), inside));
+      narrow({ variants: this._unite(choices.flatMap((choice) => choice.variants)), skipped: choices.flatMap((choice) => choice.skipped) });
     }
     if (variants.length === 0) {
       variants = [{ kind: 'unknown' }];
-      skipped.push('a schema that no value fits');
+      skipped.push(NO_VALUE);
     }
     if (this._is30 && get(node, 'nullable') === true) variants = unite([...variants, { kind: 'null' }]);
     return { variants, skipped: unique(skipped) };
@@ -383,15 +484,20 @@ export class OpenApiFile {
       types.map((item): ApiVariant => {
         switch (item) {
           case 'string': {
-            const format = get(node, 'format');
+            // How OpenAPI 3.1 writes the format "binary"
+            const raw = get(node, 'contentMediaType') === 'application/octet-stream' && !has('contentEncoding');
+            const format = raw ? 'binary' : get(node, 'format');
             return { kind: 'string', ...(typeof format === 'string' ? { format } : {}) };
           }
           case 'number':
           case 'integer':
             // ["integer", "number"] is a number
             return { kind: 'number', integer: item === 'integer' && !types.includes('number') };
-          case 'array':
-            return { kind: 'array', items: [has('items') ? toNode(get(node, 'items'), 'items') : true] };
+          case 'array': {
+            const length = get(node, 'minItems');
+            const fixed = typeof length === 'number' && length === get(node, 'maxItems');
+            return { kind: 'array', items: [has('items') ? toNode(get(node, 'items'), 'items') : true], ...(fixed ? { length } : {}) };
+          }
           case 'object':
             return this._readObject(node);
           default:

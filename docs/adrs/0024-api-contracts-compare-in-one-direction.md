@@ -32,7 +32,7 @@ The API contract plugin (#38) compares a TypeScript type with a schema in an Ope
 Option 1, with these exceptions that are listed in the output and do not fail the build:
 
 - A field that is optional in the API and required in the type. Many APIs do not say what is required
-- A `readOnly` or `writeOnly` field that the type does not have
+- A `readOnly` or `writeOnly` field that the type does not have, and a `writeOnly` field that the type requires
 - `string` or `number` in the API, and a list of values in the type
 
 A field that the API has and the type does not always fails, also when it is optional, because the issue asks for it. `name?: unknown` leaves a field out.
@@ -45,6 +45,7 @@ A field that the API has and the type does not always fails, also when it is opt
 
 **Trade-offs**
 
+- A field that is optional in the API and required in the type passes. The code can then read `undefined` where TypeScript says that there is a value. The output lists each such field with this consequence. Failing would stop most builds, because many APIs never say what is required
 - `null` in the API and not in the type fails, also for a request type, where it is harmless
 - A stricter rule later breaks builds that pass now, so it needs an option or a major version
 

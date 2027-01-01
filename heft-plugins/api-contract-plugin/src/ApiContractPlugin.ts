@@ -26,13 +26,15 @@ interface IProblems {
 }
 
 const NOTES: Record<Note, string> = {
-  optional: 'Optional in the API, and always there in the type',
+  optional: 'Optional in the API and required in the type, so the code can read undefined there',
+  writeOnly: 'writeOnly in the API and required in the type, so in a response the code reads undefined there',
   onlyInType: 'Only in the type',
   narrower: 'The API does not list the values, and the type does',
   oneDirection: 'readOnly or writeOnly in the API, and not in the type',
   index: 'Read through the index signature of the type',
   moreFields: 'The API can send more fields than the type has, or leave these out',
   length: 'The API does not fix the length of the list, and the type does',
+  order: 'The API can send these items in any order, and the type has one order',
   null: 'Can be null in the API. Not compared, because strictNullChecks is off in tsconfig.json',
   union: 'Compared with all parts of the union together'
 };
@@ -134,8 +136,7 @@ function check(contracts: IContract[], typescript: TypeScript, root: string, inp
     for (const finding of result.errors) problems.errors.push(toMessage(finding));
     for (const finding of result.warnings) {
       // Otherwise a contract that compares nothing would pass.
-      const nothing = finding.stopped && finding.path === '';
-      problems[nothing ? 'errors' : 'warnings'].push(toMessage({ ...finding, text: `not compared, because ${finding.text}` }));
+      problems[finding.whole ? 'errors' : 'warnings'].push(toMessage({ ...finding, text: `not compared, because ${finding.text}` }));
     }
     const count = result.fieldCount === 1 ? '1 field' : `${result.fieldCount} fields`;
     log(`Compared ${type} in ${typeFile} with ${pair}: ${count}`);

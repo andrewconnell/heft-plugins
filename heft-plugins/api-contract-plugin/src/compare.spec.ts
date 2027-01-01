@@ -32,7 +32,7 @@ function ref(name: string): object {
 }
 
 /** Compares a schema with the type T in `source`, in real files. */
-function run(schema: unknown, source: string, { version = '3.0.3', schemas = {}, files = {}, strict = true }: ISetup = {}): IOutcome {
+function runAll(schema: unknown, source: string, { version = '3.0.3', schemas = {}, files = {}, strict = true }: ISetup = {}): { outcome: IOutcome; whole: boolean } {
   const root = mkdtempSync(path.join(tmpdir(), 'compare-'));
   try {
     const config = { compilerOptions: { strict, types: [], lib: ['es2020', 'dom'], module: 'esnext', moduleResolution: 'node' } };
@@ -46,14 +46,24 @@ function run(schema: unknown, source: string, { version = '3.0.3', schemas = {},
     const reader = new TypeReader(ts, root, [file], new Map());
     const result = compare(api, api.getSchema('T'), reader, reader.findType(file, 'T').type);
     const toText = (finding: IFinding): string => `T${finding.path}: ${finding.text}`;
-    return {
+    const outcome = {
       errors: result.errors.map(toText),
       warnings: result.warnings.map(toText),
       notes: result.notes.map(({ note, path: where }) => `${note} T${where}`)
     };
+    return { outcome, whole: result.warnings.some(({ whole }) => whole) };
   } finally {
     rmSync(root, { recursive: true });
   }
+}
+
+function run(...args: Parameters<typeof runAll>): IOutcome {
+  return runAll(...args).outcome;
+}
+
+/** Whether the finding is about everything that the contract compares. */
+function wholeOf(schema: unknown, type: string): boolean {
+  return runAll(schema, `export type T = ${type}`).whole;
 }
 
 const CLEAN: IOutcome = { errors: [], warnings: [], notes: [] };
@@ -122,6 +132,14 @@ describe('fields', () => {
     const schema = object({ id: { type: 'string', readOnly: true }, password: { type: 'string', writeOnly: true } });
     expect(run(schema, 'export interface T {}')).toEqual({ ...CLEAN, notes: ['oneDirection T.id', 'oneDirection T.password'] });
     expect(run(schema, 'export interface T { id: number }').errors).toEqual(['T.id: the API says string, and the type says number']);
+  });
+
+  it('lists a readOnly or writeOnly field that the type requires and the API does not always have', () => {
+    const fields = { id: { type: 'string', readOnly: true }, pin: { type: 'string', writeOnly: true } };
+    const source = 'export interface T { id: string; pin: string }';
+    expect(run(object(fields, []), source)).toEqual({ ...CLEAN, notes: ['optional T.id', 'writeOnly T.pin'] });
+    expect(run(object(fields), source)).toEqual({ ...CLEAN, notes: ['writeOnly T.pin'] });
+    expectClean(object(fields, []), 'export interface T { id?: string; pin?: string }');
   });
 
   it('finds readOnly through a $ref and allOf', () => {
@@ -213,6 +231,13 @@ describe('values', () => {
     expect(() => run({ type: 'string', enum: [1, 2] }, 'export type T = string')).toThrow('put quotes around text that looks like a number');
   });
 
+  it('compares listed values with a template', () => {
+    const values = object({ a: { type: 'string', enum: ['a', 'x-1'] } });
+    expectClean(values, 'export interface T { a: "a" | `x-${number}` }');
+    expect(run(values, 'export interface T { a: `x-${number}` }').errors).toEqual([expect.stringMatching(/^T\.a: .*, without "a"$/)]);
+    expectClean(object({ a: { type: 'string', enum: ['A'] } }), 'export interface T { a: Uppercase<string> }');
+  });
+
   it('accepts a brand', () => {
     expectClean(object({ id: STRING }), `export interface T { id: string & { __brand: 'Id' } }`);
   });
@@ -232,6 +257,9 @@ describe('values', () => {
   it('accepts a Blob for binary text only', () => {
     expectClean(object({ file: { type: 'string', format: 'binary' } }), 'export interface T { file: Blob }');
     expect(run(object({ file: STRING }), 'export interface T { file: Blob }').errors).toHaveLength(1);
+    const raw = { type: 'string', contentMediaType: 'application/octet-stream' };
+    expectClean(object({ file: raw }), 'export interface T { file: Blob }', { version: '3.1.0' });
+    expect(run(object({ file: { ...raw, contentEncoding: 'base64' } }), 'export interface T { file: Blob }', { version: '3.1.0' }).errors).toHaveLength(1);
   });
 
   it('accepts a wider type, and reports one that has only some of the types', () => {
@@ -251,6 +279,19 @@ describe('arrays and maps', () => {
     expect(run(schema, 'export type T = [number, string]').errors).toEqual(['T[]: the API says number, and the type says string']);
     expect(run(schema, 'export type T = number').errors).toEqual(['T: the API says number[], and the type says number']);
     expect(run(STRING, 'export type T = string[]').errors).toEqual(['T: the API says string, and the type says string[]']);
+  });
+
+  it('compares a tuple with a list of a fixed length', () => {
+    const list = (items: object, length: number): object => ({ type: 'array', items, minItems: length, maxItems: length });
+    const either = { anyOf: [STRING, NUMBER] };
+    expect(run(list(either, 2), 'export type T = [string, number]')).toEqual({ ...CLEAN, notes: ['order T'] });
+    expectClean(list(NUMBER, 2), 'export type T = [number, number]');
+    expect(run(list(NUMBER, 2), 'export type T = [number, string]').errors).toHaveLength(1);
+    expect(run(list(either, 2), 'export type T = [string, boolean]').errors.length).toBeGreaterThan(0);
+    expect(run(list(either, 3), 'export type T = [string, number, boolean]').errors.length).toBeGreaterThan(0);
+    expect(run(list(NUMBER, 3), 'export type T = [number, number]').errors).toEqual([
+      'T: the API says number[] with 3 items, and the type says [number, number]'
+    ]);
   });
 
   it('compares a map with an index signature', () => {
@@ -383,10 +424,10 @@ describe('$ref, allOf, oneOf and anyOf', () => {
     expectClean(ref('S0'), `${source.join('\n')}\nexport type T = S0`, { schemas });
   });
 
-  it('stops at a generic type that grows forever', () => {
+  it('refuses a generic type that grows forever', () => {
     const schema = object({ v: {}, next: ref('T') }, []);
     const source = 'interface N<V> { v?: unknown; next?: N<V[]> } export type T = N<string>';
-    expect(run(schema, source).warnings).toEqual([expect.stringContaining('more than 100 levels deep')]);
+    expect(() => run(schema, source)).toThrow('more than 100 levels deep');
   });
 
   it('warns about a schema that is made of itself', () => {
@@ -411,7 +452,135 @@ describe('$ref, allOf, oneOf and anyOf', () => {
   });
 });
 
+describe('a schema that contradicts itself', () => {
+  const conflict = (nodes: object[]): object => ({ allOf: nodes.map((id) => object({ id })) });
+  const text = 'the plugin cannot compare a schema that no value fits in the OpenAPI file';
+
+  it('warns about a field that allOf describes twice without a common value', () => {
+    expect(run(conflict([{ type: 'integer' }, STRING]), 'export interface T { id: boolean }')).toEqual({ ...CLEAN, warnings: [`T.id: ${text}`] });
+    const kinds = conflict([{ type: 'string', enum: ['base'] }, { type: 'string', enum: ['cat'] }]);
+    expect(run(kinds, 'export interface T { id: number }').warnings).toEqual([`T.id: ${text}`]);
+  });
+
+  it('still reports that the type does not have the field', () => {
+    expect(run(conflict([NUMBER, STRING]), 'export interface T {}').errors).toEqual([expect.stringMatching(/^T\.id: the API has this field/)]);
+  });
+
+  it('warns about the items of an array', () => {
+    const schema = { allOf: [{ type: 'array', items: STRING }, { type: 'array', items: NUMBER }] };
+    expect(run(object({ a: schema }), 'export interface T { a: boolean[] }').warnings).toEqual([`T.a[]: ${text}`]);
+  });
+
+  it('skips a field only for the schema false', () => {
+    const schema = { allOf: [object({ a: STRING, b: STRING }), { properties: { b: false } }] };
+    expectClean(schema, 'export interface T { a: string }', { version: '3.1.0' });
+  });
+});
+
+describe('a discriminator', () => {
+  const schemas = { Cat: object({ kind: STRING, meow: STRING }), Dog: object({ kind: STRING, bark: STRING }) };
+  const pet = (mapping?: object): object => ({ oneOf: [ref('Cat'), ref('Dog')], discriminator: { propertyName: 'kind', ...(mapping ? { mapping } : {}) } });
+  const source = (cat: string, dog: string): string => `export type T = { kind: ${cat}; meow: string } | { kind: ${dog}; bark: string }`;
+
+  it.each([
+    ['paths', { c: '#/components/schemas/Cat', d: '#/components/schemas/Dog' }],
+    ['names', { c: 'Cat', d: 'Dog' }]
+  ])('uses a mapping with %s as the values of the field', (_name, mapping) => {
+    expectClean(pet(mapping), source("'c'", "'d'"), { schemas });
+    expectClean(pet(mapping), source('string', 'string'), { schemas });
+    expect(run(pet(mapping), source("'d'", "'c'"), { schemas }).errors.length).toBeGreaterThan(0);
+  });
+
+  it('accepts only a type with every key of a schema', () => {
+    const mapping = { c: 'Cat', lion: 'Cat', d: 'Dog' };
+    expect(run(pet(mapping), source("'c'", "'d'"), { schemas }).errors).toEqual(['T.kind: the API says "c" | "lion", and the type says "c", without "lion"']);
+    expectClean(pet(mapping), source("'c' | 'lion'", "'d'"), { schemas });
+  });
+
+  it('uses the names of the schemas without a mapping', () => {
+    expectClean(pet(), source("'Cat'", "'Dog'"), { schemas });
+    expect(run(pet(), source("'Dog'", "'Cat'"), { schemas }).errors.length).toBeGreaterThan(0);
+  });
+
+  it('expects the field that only the discriminator names', () => {
+    const own = { Cat: object({ meow: STRING }), Dog: object({ bark: STRING }) };
+    expectClean(pet(), source("'Cat'", "'Dog'"), { schemas: own });
+    expect(run(pet(), 'export type T = { meow: string } | { bark: string }', { schemas: own }).errors.length).toBeGreaterThan(0);
+  });
+
+  it('says when two discriminators of one field have no common value', () => {
+    const one = { oneOf: [ref('Cat')], discriminator: { propertyName: 'kind', mapping: { a: 'Cat' } } };
+    const two = { oneOf: [ref('Cat')], discriminator: { propertyName: 'kind', mapping: { b: 'Cat' } } };
+    const outcome = run({ allOf: [one, two] }, "export interface T { kind: 'a'; meow: string }", { schemas });
+    expect(outcome.warnings).toEqual(['T.kind: the plugin cannot compare a schema that no value fits in the OpenAPI file']);
+  });
+
+  it('prefers the values that the field has in the schema', () => {
+    const own = {
+      Cat: object({ kind: { type: 'string', enum: ['cat'] }, meow: STRING }),
+      Dog: object({ kind: { type: 'string', enum: ['dog'] }, bark: STRING })
+    };
+    expectClean(pet(), source("'cat'", "'dog'"), { schemas: own });
+  });
+
+  it('follows a field that leads back to the union', () => {
+    const own = { ...schemas, Pet: pet(), Cat: object({ kind: STRING, friend: ref('Pet') }) };
+    const types = `export type T = { kind: 'Cat'; friend: T } | { kind: 'Dog'; bark: string }`;
+    expectClean(ref('Pet'), types, { schemas: own });
+  });
+});
+
+describe('limits', () => {
+  it('compares tuples and arrays that contain themselves', () => {
+    const list = (items: object): object => ({ type: 'array', items });
+    expect(run({ oneOf: [NUMBER, STRING, list(ref('T'))] }, 'export type T = number | string | [T, T]')).toEqual({ ...CLEAN, notes: ['length T', 'length T[]'] });
+    expectClean({ oneOf: [STRING, list(ref('T')), list(list(ref('T')))] }, 'export type T = string | T[] | T[][]');
+    expect(run({ oneOf: [NUMBER, STRING, list(ref('T'))] }, 'export type T = number | [T, T]').errors).toEqual([
+      expect.stringMatching(/^T: .*, without string$/),
+      expect.stringMatching(/^T\[\]: .*, without string$/)
+    ]);
+  });
+
+  it('refuses a schema with too many combinations', () => {
+    const choice = (index: number): object => ({ oneOf: ['a', 'b', 'c'].map((name) => object({ [`${name}${index}`]: STRING })) });
+    const many = Array.from({ length: 9 }, (_, index) => choice(index));
+    expect(() => run({ allOf: many }, 'export interface T { a: string }')).toThrow('too many combinations');
+
+    const names = Array.from({ length: 12 }, (_, index) => `S${index}`);
+    const schemas = Object.fromEntries(
+      names.map((name) => [name, { oneOf: [object({ [name]: STRING }), ...names.filter((other) => other !== name).map(ref)] }])
+    );
+    expect(() => run(ref('S0'), 'export interface T { a: string }', { schemas })).toThrow('too many combinations');
+  });
+});
+
 describe('what it cannot compare', () => {
+  it.each([
+    ['unknown', object({ a: STRING })],
+    ['any', {}],
+    ['unknown', {}],
+    ['unknown[]', { type: 'array', items: STRING }],
+    ['any[]', { type: 'array', items: {} }],
+    ['any[][]', { type: 'array', items: { type: 'array', items: STRING } }],
+    ['Record<string, unknown>', object({ a: STRING })],
+    ['Record<string, unknown>', { type: 'object', additionalProperties: STRING }]
+  ])('says that nothing is compared when the whole type is %s', (type, schema) => {
+    const { errors, warnings } = run(schema, `export type T = ${type}`);
+    expect([...errors, ...warnings].length).toBeGreaterThan(0);
+    expect(wholeOf(schema, type)).toBe(true);
+  });
+
+  it('compares an object without fields, because it is not a string', () => {
+    expectClean({ type: 'object' }, 'export type T = object');
+    expect(run({ type: 'string' }, 'export type T = object').errors).toHaveLength(1);
+  });
+
+  it('warns about unevaluatedProperties with a schema', () => {
+    const schema = { ...object({ a: STRING }), unevaluatedProperties: NUMBER };
+    expect(run(schema, 'export interface T { a: string }', { version: '3.1.0' }).warnings).toHaveLength(1);
+    expectClean({ ...schema, unevaluatedProperties: false }, 'export interface T { a: string }', { version: '3.1.0' });
+  });
+
   it.each(['patternProperties', 'if', 'not', 'dependentSchemas', 'prefixItems'])('warns about %s', (keyword) => {
     const schema = object({ a: { ...object({ b: STRING }), [keyword]: {} } });
     expect(run(schema, 'export interface T { a: { b: string } }', { version: '3.1.0' })).toEqual({

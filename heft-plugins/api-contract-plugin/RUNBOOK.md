@@ -20,7 +20,7 @@ It ends with a working build and an open pull request. It does not merge, deploy
 
 ## Ask the person first
 
-- Which pairs of schema and type must match? Show the pairs that you found. Suggest the types of data that the API sends or receives, and not the ones that the code builds itself
+- Which pairs of schema and type must match? Show the pairs that you found. If nobody can confirm them, stop here: change nothing, and hand back the list of pairs. Suggest the types of data that the API sends or receives, and not the ones that the code builds itself
 - Only if step 4 finds differences: fix the types, or leave a field out as `unknown`? The OpenAPI file can be old too, so ask which side is right. Suggest fixing the types
 
 ## Steps
@@ -34,7 +34,7 @@ It ends with a working build and an open pull request. It does not merge, deploy
 
    Check: `package.json` lists it in `devDependencies`. npm may also sort the other packages in the file, which is harmless.
 
-1. Add the task to `config/heft.json`, with one item in `contracts` for each pair. All paths start at the project folder. If the file exists, add only the `api-contract` entry and keep everything else. If it does not, create it:
+1. Add the task to `config/heft.json`, with one item in `contracts` for each pair that the person confirmed. All paths start at the project folder. If the file exists, add only the `api-contract` entry and keep everything else. If it does not, create it:
 
    ```json
    {
@@ -96,6 +96,6 @@ If the change is a commit of its own, revert it and install again. Otherwise:
 - The pull request link
 - The pairs that are compared, and types of the API that are not, with the reason
 - The differences on the first build, and what was done about each one
-- Lines below a contract, such as `Optional in the API, and always there in the type`, and warnings with `not compared`
+- Lines below a contract, such as `Optional in the API and required in the type, so the code can read undefined there`, and warnings with `not compared`
 - That the OpenAPI file must be updated when the API changes, because the plugin does not call the API
 - Anything you skipped, and why

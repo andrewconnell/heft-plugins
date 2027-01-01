@@ -12,6 +12,8 @@ export interface ILiterals<T> {
   /** Every value, such as `string`. */
   all: boolean;
   values: Set<T>;
+  /** Tests for the values of a type such as `order-${number}`. */
+  tests: ((value: T) => boolean)[];
 }
 
 export interface IFieldType {
@@ -29,6 +31,13 @@ export interface IObjectType {
   declaration?: ts.Node;
 }
 
+export interface IArrayType {
+  elements: ts.Type[];
+  tuple: boolean;
+  /** The number of items, for a tuple such as [string, number]. */
+  length?: number;
+}
+
 /** What a type accepts. A union has more than one part. */
 export interface ITypeParts {
   /** `any`, or a type that TypeScript could not find. */
@@ -39,7 +48,7 @@ export interface ITypeParts {
   strings?: ILiterals<string>;
   numbers?: ILiterals<number>;
   booleans?: ILiterals<boolean>;
-  arrays: { elements: ts.Type[]; tuple: boolean }[];
+  arrays: IArrayType[];
   objects: IObjectType[];
   /** Types that JSON does not have, such as Date. */
   other: string[];
@@ -64,8 +73,12 @@ export function addInput(inputs: Inputs, file: string): void {
 }
 
 function add<T>(literals: ILiterals<T> | undefined, value: T | undefined): ILiterals<T> {
-  const { all, values } = literals ?? { all: false, values: new Set<T>() };
-  return value === undefined ? { all: true, values } : { all, values: new Set([...values, value]) };
+  const { all, values, tests } = literals ?? { all: false, values: new Set<T>(), tests: [] };
+  return value === undefined ? { all: true, values, tests } : { all, values: new Set([...values, value]), tests };
+}
+
+export function accepts<T>(literals: ILiterals<T> | undefined, value: T): boolean {
+  return literals !== undefined && (literals.all || literals.values.has(value) || literals.tests.some((test) => test(value)));
 }
 
 export class TypeReader {
@@ -184,7 +197,7 @@ export class TypeReader {
     return types
       .map((type) => {
         // For a list of values, show the values and not the name of the list
-        const expand = type.isUnion() || this._checker.isArrayType(type) ? InTypeAlias : 0;
+        const expand = type.isUnion() || this._checker.isArrayType(type) || this._checker.isTupleType(type) ? InTypeAlias : 0;
         return this._checker.typeToString(type, undefined, UseAliasDefinedOutsideCurrentScope | expand);
       })
       .join(' | ');
@@ -222,7 +235,8 @@ export class TypeReader {
       parts.strings = add(parts.strings, literal);
     } else if (flags & (TypeFlags.TemplateLiteral | TypeFlags.StringMapping)) {
       // Some texts, and not a list of them
-      parts.strings ??= { all: false, values: new Set() };
+      parts.strings ??= { all: false, values: new Set(), tests: [] };
+      parts.strings.tests.push((value) => this._checker.isTypeAssignableTo(this._checker.getStringLiteralType(value), type));
     } else if (flags & TypeFlags.StringLike) {
       parts.strings = add(parts.strings, undefined);
     } else if (flags & TypeFlags.NumberLiteral && typeof literal === 'number') {
@@ -253,7 +267,10 @@ export class TypeReader {
   private _addObject(parts: ITypeParts, type: ts.Type): void {
     if (this._checker.isArrayType(type) || this._checker.isTupleType(type)) {
       const elements = this._checker.getTypeArguments(type as ts.TypeReference);
-      parts.arrays.push({ elements: [...elements], tuple: this._checker.isTupleType(type) });
+      const tuple = this._checker.isTupleType(type);
+      const { minLength, combinedFlags } = (type as ts.TupleTypeReference).target;
+      const fixed = tuple && minLength === elements.length && !(combinedFlags & this._ts.ElementFlags.Variable);
+      parts.arrays.push({ elements: [...elements], tuple, ...(fixed ? { length: minLength } : {}) });
     } else if (type.isIntersection() && type.types.every((part) => this._checker.isArrayType(part))) {
       // A value must fit all of them.
       const elements = type.types.flatMap((part) => this._checker.getTypeArguments(part as ts.TypeReference));
