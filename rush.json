@@ -82,6 +82,11 @@
       "packageName": "@andrewconnell/heft-env-validator-plugin",
       "projectFolder": "heft-plugins/env-validator-plugin",
       "reviewCategory": "plugins"
+    },
+    {
+      "packageName": "@andrewconnell/heft-license-checker-plugin",
+      "projectFolder": "heft-plugins/license-checker-plugin",
+      "reviewCategory": "plugins"
     }
   ]
 }

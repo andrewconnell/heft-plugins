@@ -12,5 +12,6 @@
   "heft-plugins/bundle-size-plugin": "0.1.0",
   "heft-plugins/source-maps-plugin": "0.1.0",
   "heft-plugins/eslint-plugin": "0.1.0",
-  "heft-plugins/env-validator-plugin": "0.1.0"
+  "heft-plugins/env-validator-plugin": "0.1.0",
+  "heft-plugins/license-checker-plugin": "0.0.0"
 }
