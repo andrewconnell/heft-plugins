@@ -155,11 +155,23 @@ npm can take some minutes to show a new version. After a release, `scripts/wait-
 
 The domain is a setting of the repository, under **Pages**, and a DNS record: a `CNAME` from `heftplugins.andrewconnell.com` to `andrewconnell.github.io`, which goes through Cloudflare ([How the site is served](#how-the-site-is-served)). To set up a new domain, leave the record DNS only until GitHub has issued its certificate and **Enforce HTTPS** is on.
 
-## Scan of the live site
+## Scans of the live site
 
-`.github/workflows/site-checks.yml` runs every Monday, and by hand. [afdocs](https://afdocs.dev/) and [isitagentready.com](https://isitagentready.com/) report how well agents can read the site, in the job summary. Findings do not fail the run.
+[Agentic Rollcall](https://github.com/andrewconnell/agentic-rollcall) reports how well AI agents can read the site. Two workflows run it, and each writes a scorecard to the job summary. Both run on the 1st of each month, from `site-scan-monthly.yml`, and by hand. Rollcall's own scanner also runs after a push to `main` deploys the site, but not after the daily build:
 
-GitHub turns off scheduled workflows in a public repository after 60 days without activity in it. Turn this one on again from the Actions tab.
+| Workflow | Scanners | Sends the URL to | Artifacts |
+| --- | --- | --- | --- |
+| `site-scan-scanners.yml` | [isitagentready.com](https://isitagentready.com/), [isagentready.com](https://isagentready.com/) and [afdocs](https://afdocs.dev/) | the two hosted scanners | `agentic-rollcall-three-scanners`, `report-three-scanners.html` |
+| `site-scan-rollcall.yml` | Rollcall's own scanner, with the `content` profile unless `profile` names others | no scanning service | `agentic-rollcall-own-scanner`, `report-own-scanner.html` |
+
+- **Findings never fail a run or a deploy.** To leave out a rule that cannot apply to this site, add an [accept file](https://github.com/andrewconnell/agentic-rollcall#accept-a-failure-you-chose) and give it to both workflows as `accept-file`.
+- **afdocs reads every page in the sitemap.** The workflow lists the pages just before the scan, and the job fails when it cannot. Otherwise afdocs would pick a random sample, which could pass for a full audit. A run by hand for another URL uses the sample.
+- **A site that does not answer is not scanned.** The run shows a warning instead.
+- **The action is pinned** to a commit of a release. Update the commit and the version comment by hand, in both workflows.
+
+`scripts/site-scans.test.mts` checks these workflows.
+
+GitHub turns off scheduled workflows in a public repository after 60 days without activity in it. Turn `site-scan-monthly.yml` on again from the Actions tab.
 
 GitHub Pages cannot send its own headers, or answer with Markdown when a client asks for it with an `Accept` header. The shared Worker does both, so a finding about either one is for the Worker, not for this repo.
 
