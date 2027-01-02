@@ -128,7 +128,7 @@
       "projectFolder": "packages/spfx-rig",
       "reviewCategory": "plugins",
       // The rig depends on released plugins, as its users get them from
-      // npm. See ADR 0028.
+      // npm. See ADR 0029.
       "decoupledLocalDependencies": [
         "@andrewconnell/heft-build-metrics-plugin",
         "@andrewconnell/heft-spfx-doctor-plugin",

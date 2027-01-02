@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Notes for work on `@andrewconnell/spfx-rig`. The rules for every package are in [`PLUGIN.md`](../../.claude/rules/PLUGIN.md). This one is not a Heft plugin, so it has no `heft-plugin.json` and no options schema. It is a rig: see ADR [0028](../../docs/adrs/0028-the-rig-extends-microsofts-and-depends-on-released-plugins.md).
+Notes for work on `@andrewconnell/spfx-rig`. The rules for every package are in [`PLUGIN.md`](../../.claude/rules/PLUGIN.md). This one is not a Heft plugin, so it has no `heft-plugin.json` and no options schema. It is a rig: see ADR [0029](../../docs/adrs/0029-the-rig-extends-microsofts-and-depends-on-released-plugins.md).
 
 ## Files
 
