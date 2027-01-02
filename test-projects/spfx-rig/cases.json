@@ -1,0 +1,51 @@
+{
+  "cases": [
+    {
+      "name": "a new project builds and tests after changing only rig.json",
+      "command": ["test", "--clean", "--production"],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "\\[check-version:version-sync\\] Warning: The versions are those of a new SPFx project",
+          "---- check-version finished[^]*---- build started",
+          "\\[build:stylelint\\] Stylelint 18\\.\\d+\\.\\d+: checked 1 file with the bundled config",
+          "\\[build:spfx-doctor\\] Checked the packages and 1 Sass file: no findings",
+          "\\[build:spfx-doctor\\] Checked 1 bundle: no findings",
+          "\\[build:lint\\] Using ESLint version",
+          "\\[build:webpack\\] Using Webpack version",
+          "\\[test:jest\\] Using Jest version",
+          "\\[lifecycle:build-metrics-plugin\\] Recorded this build in temp/build-metrics\\.json: success"
+        ],
+        "noOutput": ["\\.scss:\\d+:\\d+ - "],
+        "files": ["dist", "jest-output"],
+        "contents": {
+          "temp/build-metrics.json": ["\"command\": \"test\"", "\"production\": true"]
+        }
+      }
+    },
+    {
+      "name": "a Stylelint error fails the build",
+      "files": "invalid-hex",
+      "command": ["build", "--clean"],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "\\[build:stylelint\\] .*src/_invalid-hex\\.scss:2:\\d+ - .*color-no-invalid-hex"
+        ]
+      }
+    },
+    {
+      "name": "a heft.json in the project that extends the rig's sets an option of a plugin",
+      "files": "own-heft",
+      "command": ["build", "--clean"],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "src/_invalid-hex\\.scss:2:\\d+ - .*color-no-invalid-hex",
+          "\\[build:spfx-doctor\\] Checked 1 bundle",
+          "\\[lifecycle:build-metrics-plugin\\] Recorded this build"
+        ]
+      }
+    }
+  ]
+}

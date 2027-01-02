@@ -889,7 +889,73 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
+  ../../packages/spfx-rig:
+    dependencies:
+      '@andrewconnell/heft-build-metrics-plugin':
+        specifier: ^0.1.0
+        version: 0.1.0(@rushstack/heft@1.4.3(@types/node@22.20.8))
+      '@andrewconnell/heft-spfx-doctor-plugin':
+        specifier: ^0.1.0
+        version: 0.1.0(@rushstack/heft@1.4.3(@types/node@22.20.8))
+      '@andrewconnell/heft-stylelint-plugin':
+        specifier: ^0.1.1
+        version: 0.1.1(@rushstack/heft@1.4.3(@types/node@22.20.8))(postcss@8.5.35)
+      '@andrewconnell/heft-version-sync-plugin':
+        specifier: ^0.1.0
+        version: 0.1.0(@rushstack/heft@1.4.3(@types/node@22.20.8))
+    devDependencies:
+      '@rushstack/heft':
+        specifier: 1.4.3
+        version: 1.4.3(@types/node@22.20.8)
+      '@rushstack/heft-config-file':
+        specifier: 0.20.22
+        version: 0.20.22(@types/node@22.20.8)
+      '@rushstack/heft-jest-plugin':
+        specifier: 2.0.26
+        version: 2.0.26(@rushstack/heft@1.4.3(@types/node@22.20.8))(@types/jest@30.0.0)(@types/node@22.20.8)(jest-environment-node@30.3.0)
+      '@rushstack/heft-typescript-plugin':
+        specifier: 1.3.31
+        version: 1.3.31(@rushstack/heft@1.4.3(@types/node@22.20.8))(@types/node@22.20.8)
+      '@rushstack/rig-package':
+        specifier: 0.7.4
+        version: 0.7.4
+      '@rushstack/terminal':
+        specifier: 0.24.12
+        version: 0.24.12(@types/node@22.20.8)
+      '@types/jest':
+        specifier: 30.0.0
+        version: 30.0.0
+      '@types/node':
+        specifier: 22.20.8
+        version: 22.20.8
+      jest-environment-node:
+        specifier: ~30.3.0
+        version: 30.3.0
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+
 packages:
+
+  '@andrewconnell/heft-build-metrics-plugin@0.1.0':
+    resolution: {integrity: sha512-WUxptv7mNWrxmystCqbjnzT2O0ky7USH+//X6BuifHAyHrSmpAt32OcrZBI6n2itt971eqrpwWvM+6oN7AFMIQ==}
+    peerDependencies:
+      '@rushstack/heft': '>=1.0.0 <2.0.0'
+
+  '@andrewconnell/heft-spfx-doctor-plugin@0.1.0':
+    resolution: {integrity: sha512-+ZU8KTAYaOX8/lX7691vRdGeONfuqRnVifuW0PRa9+04JakafVyAqyCU0IQ+JfB5yghCqTttiiH4vEpRnJgm7A==}
+    peerDependencies:
+      '@rushstack/heft': '>=1.0.0 <2.0.0'
+
+  '@andrewconnell/heft-stylelint-plugin@0.1.1':
+    resolution: {integrity: sha512-PK0A65TP1uvRrSuU1YfW1eEBR+rFM1EcoUFplSm7WHdPHNpjEddQFHph3823sKANPZ6M47jb0hIZIzpTyHYdqA==}
+    peerDependencies:
+      '@rushstack/heft': '>=1.0.0 <2.0.0'
+
+  '@andrewconnell/heft-version-sync-plugin@0.1.0':
+    resolution: {integrity: sha512-tpM5nFJmYdwivyIUj7lImwXtT8tFMR70FzddFWF2PN7CL1a+gbqKA+yYbhynSOUohTsff9ofR9O76p84TS7aZg==}
+    peerDependencies:
+      '@rushstack/heft': '>=1.0.0 <2.0.0'
 
   '@azure/abort-controller@2.2.0':
     resolution: {integrity: sha512-fNAjWnA/nZ2jz31kxR/AqRaUT8ewHBw/WuBIosK0moMy1C9e5ValbDfFdIxJzVOOYaYkV/b2F1S4H/aHiqfVQg==}
@@ -4553,6 +4619,28 @@ packages:
     engines: {node: '>=10'}
 
 snapshots:
+
+  '@andrewconnell/heft-build-metrics-plugin@0.1.0(@rushstack/heft@1.4.3(@types/node@22.20.8))':
+    dependencies:
+      '@rushstack/heft': 1.4.3(@types/node@22.20.8)
+
+  '@andrewconnell/heft-spfx-doctor-plugin@0.1.0(@rushstack/heft@1.4.3(@types/node@22.20.8))':
+    dependencies:
+      '@rushstack/heft': 1.4.3(@types/node@22.20.8)
+      semver: 7.8.6
+
+  '@andrewconnell/heft-stylelint-plugin@0.1.1(@rushstack/heft@1.4.3(@types/node@22.20.8))(postcss@8.5.35)':
+    dependencies:
+      '@rushstack/heft': 1.4.3(@types/node@22.20.8)
+      stylelint: 18.3.0
+      stylelint-config-standard-scss: 18.0.0(postcss@8.5.35)(stylelint@18.3.0)
+    transitivePeerDependencies:
+      - postcss
+
+  '@andrewconnell/heft-version-sync-plugin@0.1.0(@rushstack/heft@1.4.3(@types/node@22.20.8))':
+    dependencies:
+      '@rushstack/heft': 1.4.3(@types/node@22.20.8)
+      jsonc-parser: 3.3.1
 
   '@azure/abort-controller@2.2.0':
     dependencies:

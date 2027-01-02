@@ -1,0 +1,39 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+  "heftPlugins": [
+    {
+      "pluginPackage": "@andrewconnell/heft-build-metrics-plugin"
+    }
+  ],
+  "phasesByName": {
+    "check-version": {
+      "phaseDescription": "Check that package.json and package-solution.json have the same version.",
+      "tasksByName": {
+        "version-sync": {
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-version-sync-plugin"
+          }
+        }
+      }
+    },
+    "build": {
+      "phaseDependencies": ["check-version"],
+      "tasksByName": {
+        "stylelint": {
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-stylelint-plugin"
+          }
+        },
+        "spfx-doctor": {
+          "taskPlugin": {
+            "pluginPackage": "@andrewconnell/heft-spfx-doctor-plugin"
+          }
+        }
+      }
+    },
+    "package-solution": {
+      "phaseDependencies": ["check-version"]
+    }
+  }
+}
