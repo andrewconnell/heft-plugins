@@ -172,6 +172,32 @@ Use other files, and keep `.env.example` up to date. In `config/heft.json`:
 - **An old `dist` is still there after the check failed.** The `build` phase did not start, so `--clean` did not delete it. Do not package the solution after a build that failed.
 - **`heft start` does not notice a variable that changed in the environment.** Start it again.
 
+## FAQ
+
+### Does the env-validator plugin load the .env file into the build?
+
+No. `@andrewconnell/heft-env-validator-plugin` only checks. It reads `.env` to check it, and does not put those variables in the environment of the build, so load them with the tool that you already use.
+
+### When does the env-validator plugin check the environment variables?
+
+`@andrewconnell/heft-env-validator-plugin` checks before anything is compiled, in `heft build`, `heft test` and `heft start`, for development and production. While `heft start` runs, it checks again when the schema or `.env` changes.
+
+`npx heft check-env` runs only the check, and `heft package-solution` does not run it.
+
+### Why does the env-validator plugin have a phase of its own in config/heft.json?
+
+Heft runs the tasks of one phase side by side. In the `build` phase, other tasks would start before the check of `@andrewconnell/heft-env-validator-plugin` is done, so the check is in a `check-env` phase that `build` depends on.
+
+### Does the env-validator plugin show the values of variables in the build output?
+
+No. The messages of `@andrewconnell/heft-env-validator-plugin` show the name of a variable and never its value. For a variable from the env file whose name is not in the schema, the plugin does not show the name either, because in a broken line that can be a part of a secret.
+
+### Which JSON Schema versions does the env-validator plugin read?
+
+`@andrewconnell/heft-env-validator-plugin` reads schemas of draft-07, which is also used without a `$schema`, and of 2020-12. They must be plain JSON, without comments.
+
+A variable is always text, so the plugin converts it to the `type` that the schema gives it in `properties`: `string`, `integer`, `number` or `boolean`.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24

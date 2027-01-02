@@ -151,6 +151,32 @@ Add-SPOContentSecurityPolicy -Source "https://cdn.jsdelivr.net/npm/"
 - **SharePoint blocks a script from an origin that SharePoint adds by itself.** Check that it is in "Trusted script sources". Microsoft's documentation says when SharePoint adds sources, and how to add them again.
 - **The list does not change after you edit a file in `config`, while `heft start` runs.** Start it again.
 
+## FAQ
+
+### Does the CSP plugin change the Content Security Policy of my SharePoint tenant?
+
+No. `@andrewconnell/heft-csp-plugin` only reads the result of the build, and lists the origins that the bundles of a SharePoint Framework (SPFx) solution load scripts from. Its `declared` option does not change the tenant, and only tells the plugin what you expect.
+
+A SharePoint administrator adds an origin to "Trusted script sources" in the SharePoint admin center, or with the SharePoint Online Management Shell.
+
+### Does the CSP plugin fail the build, or does it only report?
+
+Without options, `@andrewconnell/heft-csp-plugin` only reports the script origins that it finds. With the `declared` option, a script origin that is not in the list fails the build, in every kind of build.
+
+### Does the CSP plugin find every script that an SPFx solution loads?
+
+No. `@andrewconnell/heft-csp-plugin` reads the result of the build, so it cannot see an address that is put together at run time, and can miss one that goes through a function, an object or a package's own loader. An empty list is no proof that the solution loads no scripts.
+
+Test the installed solution on a modern page too. The browser's console names each script that the policy blocks.
+
+### Does the CSP plugin connect to the origins that it lists?
+
+No. `@andrewconnell/heft-csp-plugin` contacts none of the origins and collects no data. Its output shows only origins, and never the rest of an address, which can have a key in it.
+
+### Does the CSP plugin run in watch mode and in production builds?
+
+Yes. `@andrewconnell/heft-csp-plugin` lists the script origins in development and production builds. In `heft start` and `heft build-watch`, it writes the list again only when it changes.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24

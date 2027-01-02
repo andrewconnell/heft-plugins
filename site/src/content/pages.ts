@@ -2,6 +2,7 @@
 // content/pages/, one Markdown file each, and the rest is in TEXT_PAGES.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { FAQ_TITLE, faqOf } from "./faq.ts";
 import { absoluteLinks, parseMarkdown, plainText } from "./markdown.ts";
 import { agentUrls, ANALYTICS_NOTE, SITE, TEXT_PAGES } from "./site.ts";
 import type { Block, Section, TextPage } from "./types.ts";
@@ -47,4 +48,33 @@ export function loadTextPage(siteRoot: string, { slug, type, description }: (typ
 
 export function loadTextPages(siteRoot: string, analytics: boolean): LoadedTextPage[] {
   return TEXT_PAGES.map((entry) => loadTextPage(siteRoot, entry, analytics));
+}
+
+/** The home page's questions: the section that the page shows, and the same as Markdown. */
+export interface HomeFaq {
+  section: Section;
+  markdown: string;
+}
+
+/**
+ * The questions under the plugins on the home page, from content/home.md.
+ * The file has one section, "FAQ", written as a README's.
+ */
+export function loadHomeFaq(siteRoot: string): HomeFaq {
+  const file = "content/home.md";
+  const text = readFileSync(join(siteRoot, file), "utf8");
+  const sections: Section[] = [];
+  for (const block of parseMarkdown(text, SITE.url)) {
+    if (block.type === "heading" && block.depth === 2) sections.push({ id: block.id, title: plainText(block.content), blocks: [] });
+    else if (sections.length === 0) throw new Error(`${file} must start with ## ${FAQ_TITLE}`);
+    else sections.at(-1)?.blocks.push(block);
+  }
+  const [section, ...more] = sections;
+  if (section?.title !== FAQ_TITLE || more.length > 0) throw new Error(`${file} must have one section, ## ${FAQ_TITLE}`);
+  try {
+    faqOf([section]);
+  } catch (error) {
+    throw new Error(`${file}: ${(error as Error).message}`);
+  }
+  return { section, markdown: absoluteLinks(text, SITE.url).trim() };
 }

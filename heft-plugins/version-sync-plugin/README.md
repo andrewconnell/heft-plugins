@@ -152,6 +152,36 @@ Take the version of a release from its Git tag:
 - **`heft package-solution` packs the old version.** The `package-solution` phase does not have `"phaseDependencies": ["check-version"]`.
 - **`heft start` does not notice a new tag.** Start it again. Start it again too when you change `package.json` and the web parts must show the new version: SPFx reads that file once.
 
+## FAQ
+
+### Why are the versions in package.json and package-solution.json different in an SPFx project?
+
+A SharePoint Framework (SPFx) project has its version in two files, and nothing in SPFx compares them. Web parts usually take theirs from `package.json`, and the app catalog shows the one in `config/package-solution.json`. The SPFx generator writes `0.0.1` in the first and `1.0.0.0` in the second, so a new project starts with two versions.
+
+`@andrewconnell/heft-version-sync-plugin` is a Heft plugin that stops the build when the two differ. With the default options, the pair of a new project gives only a warning.
+
+### Does the version sync plugin change package.json or package-solution.json?
+
+Not by default. `@andrewconnell/heft-version-sync-plugin` only compares the two versions, and fails the build when they differ.
+
+With the `fix` option set to `true`, the plugin writes the version in place of failing the build. It changes only the text of the version, and it does not change `package-lock.json`. The plugin never creates a Git tag or a commit.
+
+### How does a three-number version in package.json match the four-number version of an SPFx solution?
+
+`@andrewconnell/heft-version-sync-plugin` treats the versions as the same when the first three numbers are equal, so `1.2.3` in `package.json` matches `1.2.3.0` and `1.2.3.7` in `solution.version`. The fourth number is not checked. The versions in `solution.features` are not compared or changed.
+
+### Can an SPFx build take its version from a Git tag?
+
+Yes. With the `source` option set to `"git-tag"`, `@andrewconnell/heft-version-sync-plugin` compares `package.json` and `config/package-solution.json` with the highest version among the tags in the history of the current commit. With `fix` also set, the plugin writes that version to both files.
+
+Every place that builds the project then needs Git and the tags. A build server often clones only the last commit, so fetch the full history, such as with `fetch-depth: 0` for `actions/checkout` in GitHub Actions.
+
+### Does the version check run for heft package-solution and production builds?
+
+Yes. With the configuration in this README, the check of `@andrewconnell/heft-version-sync-plugin` runs in `heft build`, `heft test`, `heft start` and `heft package-solution`, for development and production. `heft package-solution` does not run the `build` phase, so the `package-solution` phase needs its own `"check-version"` entry in `phaseDependencies`.
+
+While `heft start` runs, the plugin checks again when one of the two files changes.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24

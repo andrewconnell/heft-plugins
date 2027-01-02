@@ -58,9 +58,10 @@ export function renderIndex(all: CatalogPlugin[], textPages: LoadedTextPage[] = 
 
 /**
  * The home page as Markdown: what its cards say about each plugin, under
- * the same headings. It leads to llms.txt, which has the links for agents.
+ * the same headings, then its questions. It leads to llms.txt, which has
+ * the links for agents.
  */
-export function renderHomeMarkdown(all: CatalogPlugin[]): string {
+export function renderHomeMarkdown(all: CatalogPlugin[], faq?: string): string {
   const line = (plugin: CatalogPlugin): string => {
     const { markdown, runbook } = agentUrls(plugin.slug);
     return `- [${displayName(plugin.slug)}](${markdown}) (\`${shortName(plugin.name)}\`): ${describe(plugin)} ${factsOf(plugin).join(", ")}. [Runbook](${runbook})`;
@@ -75,6 +76,7 @@ export function renderHomeMarkdown(all: CatalogPlugin[]): string {
     countOf(all),
     ...byCategory(plugins, line).flatMap(([label, lines]) => [`### ${label}`, lines]),
     ...byCategory(others, line).flatMap(([label, lines]) => [`## ${label}`, PACKAGE_GROUP_NOTE, lines]),
+    ...(faq ? [faq] : []),
   ].join("\n\n")}\n`;
 }
 

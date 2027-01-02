@@ -147,6 +147,34 @@ Keep more builds, in a file that `heft clean` does not delete. In `config/heft.j
 - **A build waits 5 seconds** once, when an earlier one was killed while it wrote the file and left an empty `.lock` folder next to it. The plugin then removes that folder.
 - **`… .lock is in the way`** The plugin uses a folder with this name while it writes, and found something that it cannot remove, such as a file. The build fails. Delete what the message names.
 
+## FAQ
+
+### Does the build metrics plugin send build data anywhere?
+
+No. `@andrewconnell/heft-build-metrics-plugin` records each build in a local JSON file, which is `temp/build-metrics.json` by default, and the file stays on your computer. The plugin has no network code, never sends anything anywhere, and collects no data for its author.
+
+The file has no user name, computer name, paths, environment variables, parameter values or error messages. It does have the names of your project's own phases and tasks.
+
+### Does the build metrics plugin record builds in `heft start`?
+
+No. `@andrewconnell/heft-build-metrics-plugin` records nothing for `heft start` and `heft build-watch`. One change in a file makes Heft run several short rounds, and cancel some, so an hour of work would push every real build out of the file.
+
+### Why does one `npm run build` add two builds to the build metrics file?
+
+`@andrewconnell/heft-build-metrics-plugin` records one build for each Heft command, and `npm run build` in a new SPFx project runs two commands. To get the time of one `npm run build`, add the `durationMs` of its `test` build to that of the `package-solution` build that follows it.
+
+### Does the build metrics plugin record a build that fails?
+
+Yes. `@andrewconnell/heft-build-metrics-plugin` records a failed build with the result `failure` and the task that failed, and a build cancelled with Ctrl+C with the result `aborted`. That is why the plugin goes in `heftPlugins` and is not a task: Heft skips the tasks after one that fails.
+
+A build that is killed is not recorded. Neither is a build that fails before its first phase starts, for example because of an error in `config/heft.json`.
+
+### Does a clean build delete the build metrics history?
+
+Not with `heft build --clean`, `npm run build` or `npm start`. SPFx's clean deletes every `.json` file directly in `temp`, so `@andrewconnell/heft-build-metrics-plugin` reads the file before the clean and puts it back as soon as the clean is done.
+
+`heft clean`, which is `npm run clean`, does not run plugins, so it deletes the default file and the history in it. To keep the history then too, set `outputFile` to a file in a subfolder of `temp`.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24

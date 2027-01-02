@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CATEGORIES, PACKAGE_GROUP, pageSlug, publishedPackages, readJson, siteLinks } from "../../../scripts/plugin-rules.mts";
+import { faqOf } from "./faq.ts";
 import { absoluteLinks, asSection, parseMarkdown, plainText } from "./markdown.ts";
 import type { NpmLookup } from "./npm.ts";
 import { agentUrls, SITE } from "./site.ts";
@@ -63,6 +64,8 @@ function readReadme(text: string, base: string, description: string, options: st
     return found;
   };
   REQUIRED_SECTIONS.forEach(section);
+  // fails here, with the file's name, and not when the page is written
+  faqOf(sections);
 
   if (options) {
     const table = section("Options").blocks.flatMap((block) => (block.type === "table" ? block.rows : []));

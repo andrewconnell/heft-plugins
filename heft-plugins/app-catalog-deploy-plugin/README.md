@@ -191,6 +191,32 @@ A message that ends with `Nothing was uploaded` changed nothing in the tenant.
 
 A code and a request id in a message are SharePoint's. Give them to Microsoft support, or search for them.
 
+## FAQ
+
+### Does the app catalog deploy plugin deploy on every SPFx build?
+
+No. `@andrewconnell/heft-app-catalog-deploy-plugin` deploys only when you run the build with `--deploy`, as in `npm run build -- --deploy`. Without the flag it does nothing: it asks for no sign-in and makes no network call. With the flag it changes a live tenant.
+
+### How does the app catalog deploy plugin sign in to Microsoft 365?
+
+`@andrewconnell/heft-app-catalog-deploy-plugin` has no sign-in of its own. It uses that of the [CLI for Microsoft 365](https://pnp.github.io/cli-microsoft365/): run `m365 login` first, and the plugin runs `m365 util accesstoken get` and uses the token for this one deploy.
+
+The plugin keeps the token in memory, does not write it to a file, and never prints it.
+
+### Can the app catalog deploy plugin deploy a development build or deploy from `heft start`?
+
+No. With `--deploy`, `@andrewconnell/heft-app-catalog-deploy-plugin` fails a development build before it signs in, because a development package loads its code from your computer and does not work for other people. Watch mode fails too, because it would deploy again after each change, and `heft start` does not know the flag.
+
+### Does the app catalog deploy plugin use the tenant app catalog or a site app catalog?
+
+Either one. The `scope` option of `@andrewconnell/heft-app-catalog-deploy-plugin` is `"tenant"` by default, and `"site"` deploys to the app catalog of one site collection. The `siteUrl` option is the address of the site that has that catalog.
+
+The plugin does not look for a catalog by itself. It checks that the site in `siteUrl` has the app catalog that `scope` names, and uploads nothing when it does not.
+
+### Does the app catalog deploy plugin approve API permissions or add the app to a site?
+
+No. `@andrewconnell/heft-app-catalog-deploy-plugin` uploads the `.sppkg` to the app catalog and deploys it there. Approve API permissions that the package asks for in the SharePoint admin center. Adding the app to a site, or updating it there, is also a separate step.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24

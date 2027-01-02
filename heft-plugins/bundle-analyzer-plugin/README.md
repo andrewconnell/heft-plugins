@@ -127,6 +127,28 @@ Then open `temp/before.html` and `temp/bundle-analyzer/report.html` next to each
 
 The plugin works next to SPFx's `--emit-stats` parameter, and next to an analyzer that you added in `config/spfx-customize-webpack.js`. Remove your own if you no longer need it, and give the two different files if you keep it.
 
+## FAQ
+
+### How is the bundle analyzer plugin different from adding webpack-bundle-analyzer myself?
+
+`@andrewconnell/heft-bundle-analyzer-plugin` uses [webpack-bundle-analyzer](https://github.com/webpack/webpack-bundle-analyzer), and adds it to the SPFx build as a task in `config/heft.json`, without any options. It only writes an HTML file. It never opens a browser or starts a server, also not in watch mode.
+
+The plugin works next to SPFx's `--emit-stats` parameter, and next to an analyzer that you added in `config/spfx-customize-webpack.js`.
+
+### Does the bundle analyzer plugin write a report in development builds and in `heft start`?
+
+Not by default. `@andrewconnell/heft-bundle-analyzer-plugin` writes a report only in a production build, which is one with `--production`. Set the `runIn` option to `"development"` or `"all"` to get a report from `heft build`, and from `heft build-watch` and `heft start` for each change that changes the bundles.
+
+### Does the bundle analyzer report contain my source code?
+
+No. The report of `@andrewconnell/heft-bundle-analyzer-plugin` does not contain your code. It shows the names and sizes of the bundles, the names, folders and sizes of the modules in them, the names of the libraries they load, and the time of the build.
+
+The report is one HTML file with everything in it, so it works offline, and you can send it to somebody.
+
+### Why does the bundle analyzer report show React as a block of 42 bytes?
+
+Libraries that SPFx loads separately, such as React, are not in your bundle. The report of `@andrewconnell/heft-bundle-analyzer-plugin` shows each one as a block of 42 bytes, which is only the reference to it.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24

@@ -30,6 +30,7 @@ The home page lists the packages of `packages/` apart from the plugins: under th
 | Category, or the group "Presets and tools" | `category` in `package.json` |
 | Text, `heft.json` snippet, options, examples | `README.md`, one section per `##` heading |
 | Supported SPFx versions | The `SPFx … to …` item under "Supported versions" in `README.md` |
+| Questions and answers, on the page and in its structured data | The `## FAQ` section of `README.md` |
 | Version and downloads | npm, when the site builds |
 | Agent runbook, the last section, with buttons to copy the agent prompt and the runbook | `RUNBOOK.md`, without its title |
 | `llms.txt`, which the agent prompt points to | `RUNBOOK.md` |
@@ -43,6 +44,7 @@ The build fails, and names the file, when:
 - an option in the JSON schema has no row in the options table
 - the README does not start with a `# ` title
 - "Supported versions" has no item such as "SPFx 1.22 to 1.24"
+- the "FAQ" section has anything but `### ` questions that end with `?`, each with an answer of paragraphs only
 - a code block has a language that Chroma does not know. Use one that it knows, or `text`
 - the README or the runbook has Markdown that the site cannot show: HTML other than comments, images, footnotes, task lists, strikethrough, `---`, an entity such as `&mdash;`, or a relative link that is not written as `[text](address)`
 
@@ -90,6 +92,28 @@ Link previews of every page show `site/public/social.png`. Its source is `site/s
 ## Structured data
 
 The home page has JSON-LD, from `site/src/generate/jsonld.ts`. It names the site as a `WebSite` and Andrew Connell as its publisher, and lists the plugins as the cards do: the plugins, then the presets and tools. The pages about the site have an `AboutPage`, a `ContactPage` or a `WebPage` in place of the list. The `@id` of the person is the one that `www.andrewconnell.com` uses, so the two sites name the same person. Add only values that the page shows.
+
+A plugin's page has three more entities:
+
+| Entity | What it says |
+| --- | --- |
+| `WebPage` | The page, as a part of the site |
+| `BreadcrumbList` | The links above the page's title: all plugins, then the category, then the page |
+| `SoftwareSourceCode` | The package: its name, description, version, source and npm address |
+
+The package is a `SoftwareSourceCode` and not a `SoftwareApplication`. Google accepts a `SoftwareApplication` only with a rating or a review, and the plugins have none, so every page would be reported as an invalid item.
+
+### Questions and answers
+
+A page with an "FAQ" section also has a `FAQPage`, with each question and the text of its answer.
+
+- **On a plugin's page,** the section is `## FAQ` in the package's `README.md`, after "Troubleshooting". Each `### ` heading is a question, and the paragraphs under it are its answer. An answer has no list, code block or table, because the structured data has it as text.
+- **On the home page,** the section is `site/content/home.md`, in the same form. The page shows it under the plugins, and `index.md` has it too. It speaks for Andrew, as the pages about the site do, so he reads a change to it before it is merged.
+- **An answer says only what the page says elsewhere.** Structured data describes the page, and does not add to it.
+- **The questions are not in the page's contents list.** They are sentences, and too long for it.
+- **Google shows no FAQ result for this site.** Since 2023 it shows them only for well-known government and health sites. The `FAQPage` is for other search engines and for answer engines.
+
+`site/src/content/faq.ts` reads the section for the structured data, and the build fails when the section has another form.
 
 ## Files for agents
 

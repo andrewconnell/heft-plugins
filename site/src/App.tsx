@@ -24,7 +24,7 @@ export function App({ page }: { page: Page }) {
     <>
       <Header />
       <main id="page:main">
-        {page.kind === "home" && <Home plugins={page.plugins} />}
+        {page.kind === "home" && <Home plugins={page.plugins} faq={page.faq} />}
         {page.kind === "plugin" && <PluginPage plugin={page.plugin} />}
         {page.kind === "text" && <TextPage page={page.page} />}
         {page.kind === "not-found" && <NotFound />}

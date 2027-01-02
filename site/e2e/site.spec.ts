@@ -73,7 +73,7 @@ test("lists the packages that are not Heft plugins apart, with a filter of their
   // the files for agents say the same: the group after the categories of the plugins
   const headings = async (path: string, depth: string): Promise<string[]> => [...(await (await request.get(path)).text()).matchAll(new RegExp(`^${depth} (.*)$`, "gm"))].map((match) => match[1] ?? "");
   expect((await headings("/llms.txt", "##")).slice(-3)).toEqual(["Presets and tools", "More", "About this site"]);
-  expect(await headings("/index.md", "##")).toEqual(["Plugins", "Presets and tools"]);
+  expect(await headings("/index.md", "##")).toEqual(["Plugins", "Presets and tools", "FAQ"]);
   const catalog = (await (await request.get("/catalog.json")).json()) as { plugins: { slug: string; category: string }[] };
   const inGroup = catalog.plugins.map(({ category }) => category === "presets-and-tools");
   expect(inGroup).toEqual([...inGroup].sort());

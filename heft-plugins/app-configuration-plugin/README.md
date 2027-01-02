@@ -249,6 +249,34 @@ Do not run this for pull requests from people you do not trust. Their code runs 
 > [!WARNING]
 > Azure Identity, the sign-in library, has its own log, which the variable `AZURE_LOG_LEVEL` turns on. With `info` or `verbose`, **that log can contain an access token**, for example when Azure PowerShell or the Azure CLI answers in an unexpected form. Never turn it on in CI, and never share its output. The plugin cannot filter it. The settings from the store do not pass through that library.
 
+## FAQ
+
+### Does the App Configuration plugin write the settings to a `.env` file?
+
+No. `@andrewconnell/heft-app-configuration-plugin` reads the settings that you list from Azure App Configuration when the build starts, and sets them as environment variables for that build only. It writes nothing to a file, and it prints the names of variables, settings and the label, never a value.
+
+The plugin does not read `.env` either. A variable that is only in that file counts as not set.
+
+### Does the App Configuration plugin need a connection string or an access key?
+
+No. `@andrewconnell/heft-app-configuration-plugin` has no option for a key or a connection string. It signs in with [`DefaultAzureCredential`](https://learn.microsoft.com/azure/developer/javascript/sdk/authentication/credential-chains#defaultazurecredential-overview) of Azure Identity, which uses the Azure sign-in that you already have, such as `az login`.
+
+The account needs the role **App Configuration Data Reader** on the store. The plugin never lists or changes settings.
+
+### Can the App Configuration plugin load secrets or Key Vault references?
+
+No. In `@andrewconnell/heft-app-configuration-plugin`, a setting that is a reference to Key Vault fails the build, and so do a feature flag and a reference to a snapshot. Load the secret of a Key Vault reference with the [Key Vault plugin](https://heftplugins.andrewconnell.com/plugins/key-vault/).
+
+What you put in the code of the solution is public, so put only settings that everyone may know in the bundle.
+
+### Does `heft start` pick up a setting that changes in Azure App Configuration?
+
+No. `@andrewconnell/heft-app-configuration-plugin` runs in `heft build`, `heft test` and `heft start`, for development and production, and loads the settings once. While `heft start` runs, it does not notice a setting that changed in the store, so start it again.
+
+### Can someone without access to the Azure App Configuration store still build the project?
+
+Yes, with the default `"overwrite": false`. A variable that already has a value keeps it, and `@andrewconnell/heft-app-configuration-plugin` does not ask the store for that setting. When every variable has a value, nobody has to sign in and the plugin makes no connection, so someone without access to the store can set the variables by hand.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24

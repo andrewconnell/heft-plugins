@@ -151,6 +151,30 @@ Errors are about the result of webpack, so they start with `[build:webpack]`.
 - **`Did not check the bundle sizes …: webpack did not write the files, and gives no error`** A webpack plugin of the project stopped webpack from writing files. Remove it from this build. With `limits`, the build fails here too.
 - **No report, and other errors:** the plugin does not check a build that webpack could not finish. Fix those errors first.
 
+## FAQ
+
+### Does the bundle size plugin fail the SPFx build, or only report?
+
+Without options, `@andrewconnell/heft-bundle-size-plugin` only reports the size of each bundle, and never fails the build. With the `limits` option, the build fails when a bundle is larger than its limit. A bundle that is exactly at its limit passes, and bundles without a limit are only reported.
+
+### Does the bundle size plugin measure compressed or uncompressed sizes?
+
+Uncompressed. The sizes in `@andrewconnell/heft-bundle-size-plugin` are the bytes of the file, before the server compresses it, so a browser downloads less than that. Compressed sizes are not used, because they differ between Node.js versions.
+
+### Does the build fail when a bundle grows past the baseline?
+
+No. With the `baselineFile` option, `@andrewconnell/heft-bundle-size-plugin` shows the change of each bundle from the sizes that the first build saved, such as `+1,200 (+4.5%)`. The change from the baseline never fails the build. Only `limits` does.
+
+### Does the bundle size plugin run in development builds and in `heft start`?
+
+By default, `@andrewconnell/heft-bundle-size-plugin` runs in production builds only, and other builds print one line that says they are skipped. The `runIn` option changes that to `"development"`, `"all"` or `"none"`.
+
+`heft build-watch` checks again after each change that webpack compiles. `heft start` is never checked, whatever `runIn` says.
+
+### Do React and other libraries that SharePoint provides count toward a bundle size limit?
+
+No. Libraries that SharePoint provides, such as React, are not in your bundles, so `@andrewconnell/heft-bundle-size-plugin` does not count them. Each `.js`, `.mjs` and `.css` file that webpack writes to `dist` is a bundle with its own line and its own limit.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24
