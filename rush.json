@@ -122,6 +122,19 @@
       "packageName": "@andrewconnell/heft-version-sync-plugin",
       "projectFolder": "heft-plugins/version-sync-plugin",
       "reviewCategory": "plugins"
+    },
+    {
+      "packageName": "@andrewconnell/spfx-rig",
+      "projectFolder": "packages/spfx-rig",
+      "reviewCategory": "plugins",
+      // The rig depends on released plugins, as its users get them from
+      // npm. See ADR 0028.
+      "decoupledLocalDependencies": [
+        "@andrewconnell/heft-build-metrics-plugin",
+        "@andrewconnell/heft-spfx-doctor-plugin",
+        "@andrewconnell/heft-stylelint-plugin",
+        "@andrewconnell/heft-version-sync-plugin"
+      ]
     }
   ]
 }
