@@ -1,4 +1,4 @@
-import { SITE } from "../content/site";
+import { ANALYTICS_NOTE, SITE, TEXT_PAGES, textPagePath } from "../content/site";
 import { Container, textLink } from "./primitives";
 
 export function Footer({ analytics }: { analytics: boolean }) {
@@ -17,13 +17,11 @@ export function Footer({ analytics }: { analytics: boolean }) {
           {/* only when something runs, so the note never claims what a build does not do */}
           {analytics && (
             <>
-              <p className="max-w-md">
-                Analytics on this site are only for seeing how it's used and what's broken: visits, clicks, errors and session recordings. No ads,
-                and your data is never sold. You can change your choice at any time.
-              </p>
+              <p className="max-w-md">{ANALYTICS_NOTE}</p>
               <p className="flex gap-4">
+                {/* not "Privacy": that is this site's own page, in the list beside this */}
                 <a href="https://www.andrewconnell.com/pages/privacy-policy/" className={textLink}>
-                  Privacy
+                  Privacy Policy
                 </a>
                 {/* the consent script opens its preferences in place for exactly this address */}
                 <a href="https://www.andrewconnell.com/#cookie-preferences" className={textLink}>
@@ -35,6 +33,13 @@ export function Footer({ analytics }: { analytics: boolean }) {
         </div>
         <nav aria-label="Project links">
           <ul className="space-y-2">
+            {TEXT_PAGES.map(({ slug, label }) => (
+              <li key={slug}>
+                <a href={textPagePath(slug)} className={textLink}>
+                  {label}
+                </a>
+              </li>
+            ))}
             <li>
               <a href={SITE.repoUrl} className={textLink}>
                 Source on GitHub

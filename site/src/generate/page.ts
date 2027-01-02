@@ -1,7 +1,8 @@
 // Fills the built index.html for one page: head tags, prerendered app and
 // the data that the browser hydrates it with.
-import { agentUrls, pageUrl, shortName, SITE } from "../content/site.ts";
+import { agentUrls, pageUrl, shortName, SITE, textPageUrls } from "../content/site.ts";
 import type { Analytics, Page } from "../content/types.ts";
+import { renderJsonLd } from "./jsonld.ts";
 
 function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -14,6 +15,12 @@ function describe(page: Page): { title: string; description: string; url?: strin
     case "plugin": {
       const { name, description, slug } = page.plugin;
       return { title: `${shortName(name)} | ${SITE.name}`, description, url: pageUrl(slug), agents: agentUrls(slug) };
+    }
+    case "text": {
+      const { title, description, slug } = page.page;
+      const { page: url, markdown } = textPageUrls(slug);
+      // such a page has no runbook, so it leads to the one list of them all
+      return { title: `${title} | ${SITE.name}`, description, url, agents: { markdown, runbook: agentUrls().runbook } };
     }
     case "not-found":
       return { title: `Page not found | ${SITE.name}`, description: SITE.description };
@@ -78,6 +85,7 @@ function renderHead(page: Page): string {
           `<meta name="twitter:card" content="summary_large_image" />`,
         ]
       : [`<meta name="robots" content="noindex" />`]),
+    ...renderJsonLd(page),
     ...(page.analytics ? renderAnalytics(page.analytics) : []),
   ].join("\n    ");
 }
@@ -109,7 +117,9 @@ export function renderPage(template: string, appHtml: string, page: Page): strin
   return replaceOnce(html, "<!--app-html-->", appHtml);
 }
 
-export function renderSitemap(slugs: string[]): string {
-  const urls = [undefined, ...slugs].map((slug) => `  <url><loc>${pageUrl(slug)}</loc></url>`);
+/** The home page, every plugin's page, then the pages about the site. */
+export function renderSitemap(slugs: string[], textSlugs: string[] = []): string {
+  const pages = [pageUrl(), ...slugs.map((slug) => pageUrl(slug)), ...textSlugs.map((slug) => textPageUrls(slug).page)];
+  const urls = pages.map((url) => `  <url><loc>${url}</loc></url>`);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
 }

@@ -299,6 +299,17 @@ test("every file that llms.txt and the catalog name exists", async ({ request })
   for (const url of urls) expect((await request.get(new URL(url).pathname)).status(), url).toBe(200);
 });
 
+test("the footer of every page leads to the pages about the site", async ({ page, request }) => {
+  for (const [name, path] of [["About", "/about/"], ["Contact", "/contact/"], ["Privacy", "/privacy/"]] as const) {
+    await page.goto(PLUGIN);
+    await page.getByRole("contentinfo").getByRole("link", { name, exact: true }).click();
+    await expect(page).toHaveURL(path);
+    await expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
+    // the shared Worker answers a request for Markdown with this file
+    expect(await (await request.get(`${path}index.md`)).text()).toMatch(new RegExp(`^# ${name}\n`));
+  }
+});
+
 test("remembers a theme that someone picks", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");

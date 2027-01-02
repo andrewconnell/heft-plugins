@@ -28,6 +28,7 @@ Architecture decisions for this repo. Use the [template](0000-adr-template.md) f
 | [0025](0025-source-maps-leave-the-output-in-the-build-phase.md) | Source maps leave the output in the build phase, and uploads never replace one | Accepted |
 | [0026](0026-plugins-share-code-as-checked-copies.md) | Plugins share code as copies that a check keeps the same | Accepted |
 | [0027](0027-response-headers-come-from-a-shared-worker.md) | The site's response headers come from a shared Worker | Accepted |
+| [0028](0028-the-agent-skill-is-a-folder-that-reads-the-site.md) | The agent skill is a folder in this repo that reads the site | Accepted |
 | [0029](0029-the-rig-extends-microsofts-and-depends-on-released-plugins.md) | The rig extends Microsoft's, and depends on released plugins | Accepted |
 
 - Design: [`issue-006-20261228-plugin-rollout-design.md`](../superpowers/specs/issue-006-20261228-plugin-rollout-design.md)

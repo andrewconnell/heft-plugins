@@ -94,9 +94,19 @@ describe("the footer", () => {
     expect(footer().text).not.toContain("Analytics on this site");
     const { text, links } = footer(ALL);
     expect(text).toContain("Analytics on this site are only for seeing how it's used and what's broken: visits, clicks, errors and session recordings.");
-    expect(links).toContainEqual(["Privacy", "https://www.andrewconnell.com/pages/privacy-policy/"]);
+    // "Privacy" is this site's own page, so the policy of all the sites has another name
+    expect(links).toContainEqual(["Privacy Policy", "https://www.andrewconnell.com/pages/privacy-policy/"]);
     // the consent script opens its preferences in place for exactly this address
     expect(links).toContainEqual(["Cookie Preferences", "https://www.andrewconnell.com/#cookie-preferences"]);
+  });
+
+  it("leads to the pages about the site, with or without analytics", () => {
+    for (const { links } of [footer(), footer(ALL)]) {
+      expect(links).toEqual(expect.arrayContaining([["About", "/about/"], ["Contact", "/contact/"], ["Privacy", "/privacy/"]]));
+      // one link per name, so that a name says where it goes
+      const names = links.map(([name]) => name);
+      expect(names).toEqual([...new Set(names)]);
+    }
   });
 });
 

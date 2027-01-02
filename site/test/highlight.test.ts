@@ -29,6 +29,7 @@ const plugin = (readme: string, runbook = ""): CatalogPlugin => ({
   sections: [{ id: "a", title: "A", blocks: parse(readme) }],
   runbook: { blocks: parse(runbook), markdown: runbook },
   readme,
+  runbookSection: runbook,
 });
 
 it("reads Chroma's HTML as pieces", () => {
