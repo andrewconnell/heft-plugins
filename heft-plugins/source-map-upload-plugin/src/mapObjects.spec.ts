@@ -7,14 +7,24 @@ const quote = (text: string): string => `'${text.replaceAll('\\', '\\\\').replac
 // How many times larger the large text of a speed test is than the small one.
 const GROWTH = 8;
 
-/** The time in milliseconds of the fastest of three searches of `text`. */
-function fastest(text: string): number {
-  const times = [1, 2, 3].map(() => {
+/**
+ * How many times longer the search of `large` takes than that of `small`.
+ * It takes the fastest of seven searches of each, in turns. One after the
+ * other, the first text pays for code that is not compiled yet, and a busy
+ * machine can slow every search of one text.
+ */
+function growthOf(small: string, large: string): number {
+  const fastest = { small: Infinity, large: Infinity };
+  const time = (text: string): number => {
     const start = performance.now();
     findMapObjects(text);
     return performance.now() - start;
-  });
-  return Math.min(...times);
+  };
+  for (let round = 0; round < 7; round++) {
+    fastest.small = Math.min(fastest.small, time(small));
+    fastest.large = Math.min(fastest.large, time(large));
+  }
+  return fastest.large / fastest.small;
 }
 
 describe('findMapObjects', () => {
@@ -69,7 +79,7 @@ describe('findMapObjects', () => {
     it(`is quick for ${name}`, () => {
       const large = build(small * GROWTH);
       expect(findMapObjects(large)).toHaveLength(1);
-      expect(fastest(large) / fastest(build(small))).toBeLessThan(GROWTH * 3);
+      expect(growthOf(build(small), large)).toBeLessThan(GROWTH * 3);
     });
   }
 });
