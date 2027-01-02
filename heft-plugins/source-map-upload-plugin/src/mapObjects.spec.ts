@@ -4,6 +4,19 @@ const MAP = { version: 3, sources: ['webpack://./src/a.css'], names: [], mapping
 const JSON_MAP = JSON.stringify(MAP);
 const quote = (text: string): string => `'${text.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
 
+// How many times larger the large text of a speed test is than the small one.
+const GROWTH = 8;
+
+/** The time in milliseconds of the fastest of three searches of `text`. */
+function fastest(text: string): number {
+  const times = [1, 2, 3].map(() => {
+    const start = performance.now();
+    findMapObjects(text);
+    return performance.now() - start;
+  });
+  return Math.min(...times);
+}
+
 describe('findMapObjects', () => {
   for (const [name, text] of [
     ['JSON', `e.push([t.id,"a",${JSON_MAP}]);`],
@@ -39,17 +52,24 @@ describe('findMapObjects', () => {
     }
   });
 
-  it('is quick for a long string that has many objects', () => {
-    const many = JSON.stringify(JSON.stringify(Array.from({ length: 20_000 }, () => ({ names: ['a'] }))));
-    const start = performance.now();
-    expect(findMapObjects(`f(${many});g(${many.slice(0, -1)}\n${JSON.stringify(JSON_MAP)})`)).toHaveLength(1);
-    expect(performance.now() - start).toBeLessThan(5_000);
-  });
-
-  it('is quick for a large file', () => {
-    const text = `${'x={version:"1",names:[a]};f("{names:");'.repeat(50_000)}${JSON_MAP}`;
-    const start = performance.now();
-    expect(findMapObjects(text)).toHaveLength(1);
-    expect(performance.now() - start).toBeLessThan(5_000);
-  });
+  // A search that reads the rest of the text again for each object takes
+  // time that grows with the square of the size. These tests compare two
+  // sizes, because a limit in seconds measures how busy the machine is.
+  for (const [name, small, build] of [
+    [
+      'a long string that has many objects',
+      500,
+      (size: number): string => {
+        const many = JSON.stringify(JSON.stringify(Array.from({ length: size }, () => ({ names: ['a'] }))));
+        return `f(${many});g(${many.slice(0, -1)}\n${JSON.stringify(JSON_MAP)})`;
+      }
+    ],
+    ['a large file', 2_500, (size: number): string => `${'x={version:"1",names:[a]};f("{names:");'.repeat(size)}${JSON_MAP}`]
+  ] as const) {
+    it(`is quick for ${name}`, () => {
+      const large = build(small * GROWTH);
+      expect(findMapObjects(large)).toHaveLength(1);
+      expect(fastest(large) / fastest(build(small))).toBeLessThan(GROWTH * 3);
+    });
+  }
 });
