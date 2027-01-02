@@ -1,7 +1,8 @@
 ---
 number: "0029"
 title: The rig extends Microsoft's, and depends on released plugins
-status: Proposed
+status: Accepted
+approval_date: 2027-01-02
 ---
 
 # The rig extends Microsoft's, and depends on released plugins
