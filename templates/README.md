@@ -15,8 +15,8 @@ It is a working sample: it fails the build when a file holds a forbidden text. R
 1. The code and its tests. `fakeHeft.spec.util.ts` runs a plugin on real files, in a normal build and in watch mode, and can give it access to another plugin such as webpack's
 1. The pass and fail cases in the test project
 1. `README.md` and `RUNBOOK.md`. A check fails while either still says TODO
-1. `category` in `package.json`, which decides where the site lists the plugin. `CATEGORIES` in `scripts/plugin-rules.mts` has the choices
+1. `category` in `package.json`, which decides where the site lists the plugin. `CATEGORIES` in `scripts/plugin-rules.mts` has the choices. `presets-and-tools` is not one of them: it is for the packages in `packages/`
 
 A correction that every new plugin needs belongs here, in the same pull request.
 
-There is no template for a package that is not a Heft plugin. Create it in `packages/<name>`, with its test project in `test-projects/<name>`, and add it to `rush.json`, `release-please-config.json` (component `<name>`) and `.release-please-manifest.json` (`0.0.0`). `node scripts/plugin-rules.mts` says what is missing.
+There is no template for a package that is not a Heft plugin. Create it in `packages/<name>`, with its test project in `test-projects/<name>`, set `category` to `presets-and-tools` in its `package.json`, and add it to `rush.json`, `release-please-config.json` (component `<name>`) and `.release-please-manifest.json` (`0.0.0`). Its row in the root `README.md` goes under "Presets and tools". `node scripts/plugin-rules.mts` says what is missing.

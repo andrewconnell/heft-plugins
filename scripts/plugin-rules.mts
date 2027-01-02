@@ -14,7 +14,18 @@ const REQUIRED_FILES = ['LICENSE', 'README.md'];
 const PACKAGE_ROOTS = ['heft-plugins', 'packages'];
 const DEPENDENCY_FIELDS = ['dependencies', 'optionalDependencies', 'peerDependencies'] as const;
 
-/** The site's categories. A plugin names one in its package.json. */
+/**
+ * The category of every package that is not a Heft plugin, and of nothing
+ * else. The root README and the site list it as a group of its own, after
+ * the categories of the plugins. See ADR 0031.
+ */
+export const PACKAGE_GROUP = 'presets-and-tools';
+
+/**
+ * The site's categories, with the heading of each. A package names one in
+ * its package.json: a plugin one of the first, a package that is not a
+ * Heft plugin the last.
+ */
 export const CATEGORIES = {
   quality: 'Code quality',
   webpack: 'Webpack',
@@ -23,7 +34,11 @@ export const CATEGORIES = {
   delivery: 'Packaging and deployment',
   testing: 'Testing',
   reporting: 'Reporting',
+  [PACKAGE_GROUP]: 'Presets and tools',
 } as const;
+
+/** The categories that a Heft plugin can name. */
+const PLUGIN_CATEGORIES = Object.keys(CATEGORIES).filter((category) => category !== PACKAGE_GROUP);
 
 interface PackageJson {
   name?: string;
@@ -230,8 +245,12 @@ export function checkPackage(root: string, folder: string): string[] {
       report(`README.md must have this line once, as a paragraph above its first section: ${links}`);
     }
   }
-  if (!Object.hasOwn(CATEGORIES, pkg.category ?? '')) {
-    report(`package.json category must be one of ${Object.keys(CATEGORIES).join(', ')}, not ${pkg.category}`);
+  if (isPlugin && !PLUGIN_CATEGORIES.includes(pkg.category ?? '')) {
+    const reason = pkg.category === PACKAGE_GROUP ? `${PACKAGE_GROUP}, which is for the packages in packages/` : pkg.category;
+    report(`package.json category must be one of ${PLUGIN_CATEGORIES.join(', ')}, not ${reason}`);
+  }
+  if (!isPlugin && pkg.category !== PACKAGE_GROUP) {
+    report(`package.json category must be ${PACKAGE_GROUP}, not ${pkg.category}. The other categories are for Heft plugins`);
   }
 
   if (isPlugin) {

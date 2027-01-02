@@ -4,7 +4,7 @@ Every plugin in this repo meets these rules. They apply when you create a plugin
 
 `scripts/plugin-rules.mts` checks the rules marked **(checked)** on every pull request. Run it with `node scripts/plugin-rules.mts`. Review covers the rest. A rule that does not fit is changed here, in the pull request that needs it, with the reason. It is never quietly skipped.
 
-Packages that are not Heft plugins, in `packages/`, meet every rule except those about `heft-plugin.json`, the options schema, `heft.json` and Heft as a peer dependency. Such a package is `@andrewconnell/<name>`, in `packages/<name>`, and has a test project and a page on the site like a plugin.
+Packages that are not Heft plugins, in `packages/`, meet every rule except those about `heft-plugin.json`, the options schema, `heft.json` and Heft as a peer dependency. Such a package is `@andrewconnell/<name>`, in `packages/<name>`, and has a test project and a page on the site like a plugin. Its `category` is `presets-and-tools`, which no plugin has **(checked)**. The root `README.md` and the site list that group as "Presets and tools", apart from the categories of the plugins. See ADR [0031](../../docs/adrs/0031-packages-that-are-not-plugins-share-one-category.md).
 
 ## Before code
 
@@ -54,7 +54,7 @@ Packages that are not Heft plugins, in `packages/`, meet every rule except those
 - Above its first section, `README.md` has the line that links to the plugin's page, its runbook and the catalog **(checked)**. The site leaves this line out of the page
 - Links in `README.md` are full addresses, so that they work on npm
 - The options table matches the JSON schema
-- Before its first release, the plugin gets a row in the root `README.md`, under its category, with links to its page, its npm package and its runbook **(checked by `scripts/root-readme.mts`, once it is released)**
+- Before its first release, the plugin gets a row in the root `README.md`, under its category, with links to its page, its npm package and its runbook **(checked by `scripts/root-readme.mts`, once it is released)**. A package that is not a Heft plugin gets its row under "Presets and tools", the section after the plugins
 - `RUNBOOK.md` for agents, in this order: what it does and where it ends, what to check first, what needs the person's approval, steps with a check after each, how to undo it, what to hand back. It adds to an existing `heft.json` and never replaces it, is safe to run again, and never merges
 - An agent has followed the runbook on a clean SPFx project, and the pull request says how that went
-- Metadata for the site: `category` in `package.json`, one of the categories in `scripts/plugin-rules.mts` **(checked)**. The site takes the summary from `description`, and the supported versions from the README
+- Metadata for the site: `category` in `package.json`, one of the categories in `scripts/plugin-rules.mts` **(checked)**. A plugin names any of them except `presets-and-tools`, and a package that is not a Heft plugin names only that one **(checked)**. The site takes the summary from `description`, and the supported versions from the README
