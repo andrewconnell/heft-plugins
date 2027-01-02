@@ -143,6 +143,30 @@ Then run `npm update <package>`. `npm install` can say `up to date` and change n
 - **`Could not check …`** The check itself failed, and the message has the reason. With `strict` this fails the build, because nothing was checked.
 - **Webpack warns `export 'default' … was not found in './Box.scss'`:** the same problem as `sass-not-module`.
 
+## FAQ
+
+### Does the SPFx doctor plugin fail the build when it finds a problem?
+
+Not by default. Without options, `@andrewconnell/heft-spfx-doctor-plugin` only reports its findings, and the build passes. With the `strict` option, a finding that is not in `ignore` fails the build.
+
+### What does the SPFx doctor plugin check in a SharePoint Framework project?
+
+`@andrewconnell/heft-spfx-doctor-plugin` looks for a small set of package, bundle and Sass problems that do not fail a build. It finds SPFx packages that are not all installed in the same version, versions of packages and of Node.js that the installed SPFx does not support, and `.scss` files that use `@import` or are imported as a module without being a `.module.scss`.
+
+In the bundle, it finds a copy of a library that SharePoint loads separately, two copies of one package, and all of `lodash` when your code imports from `lodash`. A new project from the SPFx generator has no findings.
+
+### Does the SPFx doctor plugin change the bundle or use the network?
+
+No. `@andrewconnell/heft-spfx-doctor-plugin` does not change the bundle, uses no network and collects no data. It works without any options.
+
+### Does the SPFx doctor plugin need an update for each new SPFx version?
+
+`@andrewconnell/heft-spfx-doctor-plugin` has no list of versions. It compares what is installed with what the installed SPFx packages ask for, so it does not get old when a new SPFx version comes out.
+
+### Does the SPFx doctor plugin run in heft start and in watch mode?
+
+Yes. `@andrewconnell/heft-spfx-doctor-plugin` runs in development and production builds. In `heft start` and `heft build-watch`, it checks the packages and Sass files again when a `.scss` file in `src` or `package.json` changes, and the bundle when webpack makes a new one. Start them again after you install packages.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24

@@ -50,7 +50,8 @@ Packages that are not Heft plugins, in `packages/`, meet every rule except those
 
 ## Docs
 
-- `README.md`, in this order: what it does, install, `heft.json` snippet, options, examples, troubleshooting
+- `README.md`, in this order: what it does, install, `heft.json` snippet, options, examples, troubleshooting, FAQ
+- The `## FAQ` section has three to five questions that people ask about the plugin. Each `### ` heading is a question that ends with `?`, and its answer is one or two paragraphs that say only what the rest of the README says. The site writes the section into the page's structured data, and its build fails on any other form. See [`docs/site.md`](../../docs/site.md#structured-data)
 - Above its first section, `README.md` has the line that links to the plugin's page, its runbook and the catalog **(checked)**. The site leaves this line out of the page
 - Links in `README.md` are full addresses, so that they work on npm
 - The options table matches the JSON schema

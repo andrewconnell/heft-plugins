@@ -60,6 +60,12 @@ TODO: one or two setups that people will copy.
 
 TODO: each message that the plugin can print, what it means, and what to do.
 
+## FAQ
+
+### TODO: a question that people ask about the plugin, which ends with a question mark?
+
+TODO: the answer, in one or two paragraphs that say only what this README says elsewhere. Write three to five questions.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24

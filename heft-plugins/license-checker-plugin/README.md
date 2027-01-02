@@ -183,6 +183,30 @@ Keep the report in Git, so that a pull request shows each package that comes in:
 - **`Could not write …`** The build has no access, or a folder has that name.
 - **`Could not read node_modules/…/package.json: …`** The build passes without `allowed`, and fails with it. The install is not complete. Delete `node_modules`, and install again.
 
+## FAQ
+
+### Does the license checker plugin fail the SPFx build, or does it only report?
+
+Without options, `@andrewconnell/heft-license-checker-plugin` only writes the license of every production package to `temp/licenses.json`, and the build passes. With the `allowed` option, a production package with another license, or with none, fails the build.
+
+### Which packages does the license checker plugin check?
+
+`@andrewconnell/heft-license-checker-plugin` checks the packages that `npm install --omit=dev` installs: the `dependencies`, `optionalDependencies` and `peerDependencies` of the project's `package.json`, and everything that those packages need in turn. `devDependencies` do not count, unless a production package needs them too.
+
+The plugin reads what is installed in `node_modules`, and not the lockfile. Yarn Plug'n'Play is not supported.
+
+### Does the license checker plugin use the network or collect data?
+
+No. `@andrewconnell/heft-license-checker-plugin` uses no network and collects no data. It reads `license`, or the old `licenses`, in the `package.json` of each installed package, and it does not read license files.
+
+### Does the license checker plugin run in heft start and in watch mode?
+
+Yes. The check of `@andrewconnell/heft-license-checker-plugin` runs in `heft build`, `heft test` and `heft start`, for development and production. While `heft start` or `heft build-watch` runs, it checks again when `package.json` changes, and when npm, pnpm or Yarn finishes an install in the project folder.
+
+### Does the license checker plugin say whether a license is safe to use?
+
+No. `@andrewconnell/heft-license-checker-plugin` compares the texts in `package.json` files with the list in `allowed`. It does not know what a license asks of you, or whether a package names the right one, and it is not legal advice.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24
