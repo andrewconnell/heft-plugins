@@ -15,6 +15,26 @@ export const SITE = {
   author: { name: "Andrew Connell", url: "https://www.andrewconnell.com/" },
 } as const;
 
+/**
+ * The runbook's section of a plugin's page. The page and its Markdown copy
+ * both write it from here, so the two say the same.
+ */
+export const RUNBOOK_SECTION = {
+  id: "page:runbook",
+  title: "Agent runbook",
+  /** The words around the link to the runbook as plain text. */
+  note: [
+    "The steps that an AI agent follows to add this package to your project, with what it checks, what it asks you and how to undo it. Give your agent the prompt, which points to ",
+    "the runbook as plain text",
+    ", or paste the runbook itself.",
+  ],
+} as const;
+
+/** A plugin's facts, in the words of the cards and the pages. */
+export function factsOf({ version, spfx, downloads }: { version: string; spfx: string; downloads?: number }): string[] {
+  return [`v${version}`, `SPFx ${spfx}`, ...(downloads ? [`${downloads.toLocaleString("en-US")} downloads last month`] : [])];
+}
+
 export function pluginPath(slug: string): string {
   return `/plugins/${slug}/`;
 }

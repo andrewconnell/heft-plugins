@@ -31,7 +31,7 @@ A new plugin needs no change in `site/`. A package in `packages/` gets a page in
 | Version and downloads | npm, when the site builds |
 | Agent runbook, the last section, with buttons to copy the agent prompt and the runbook | `RUNBOOK.md`, without its title |
 | `llms.txt`, which the agent prompt points to | `RUNBOOK.md` |
-| `index.md` | `README.md`, with the version and the links that the page adds |
+| `index.md` | `README.md`, with the facts, the install command and the agent prompt that the page adds, then `RUNBOOK.md` as the last section |
 
 The README's line of links to the site is for people who come from npm. The page and its `index.md` have those links already, so the build leaves the line out.
 
@@ -76,13 +76,16 @@ The build writes these from the same data as the pages, so a new plugin needs no
 
 | File | What it is |
 | --- | --- |
-| `/llms.txt` and `/index.md` | Every plugin by category: what it does, its page and its runbook |
+| `/llms.txt` | Every plugin by category: what it does, its page and its runbook |
+| `/index.md` | The home page as Markdown: what each card says, by category |
 | `/catalog.json` | The same plugins as data |
-| `/plugins/<name>/index.md` | The plugin's page as Markdown |
+| `/plugins/<name>/index.md` | The plugin's page as Markdown, with the runbook as its last section |
 | `/plugins/<name>/llms.txt` | The runbook, with a link to the README at the end |
 | `/robots.txt` | Allows every crawler. `Content-Signal` allows search and answers, and not training |
 
 Every page points to its Markdown and its runbook, in the head and in links that only agents see. Relative links in a README or a runbook become links to GitHub.
+
+A page and its `index.md` say the same. When a page gets a new part, write that part in its Markdown too, from the same data. `renderHomeMarkdown` and `renderPluginMarkdown` in `site/src/generate/agents.ts` write the two files, and a test fails when a heading of a plugin's page is not in its Markdown.
 
 ## When a plugin appears
 

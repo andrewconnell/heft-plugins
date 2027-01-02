@@ -89,6 +89,22 @@ export function absoluteLinks(markdown: string, base: string): string {
   return text;
 }
 
+/**
+ * The same Markdown as a section of another document: without its title,
+ * and with every other heading one level down. Code stays as it is.
+ */
+export function asSection(markdown: string): string {
+  const tokens = new Lexer().lex(markdown) as Tokens.Generic[];
+  const title = tokens.findIndex((token) => token.type !== "space");
+  if (tokens[title]?.type === "heading" && tokens[title].depth === 1) tokens.splice(0, title + 1);
+  const lower = (token: Tokens.Generic): string => {
+    if (token.type !== "heading" || token.depth === 6) return token.raw;
+    // a heading that is underlined has no # to add to
+    return token.raw.startsWith("#") ? `#${token.raw}` : `${"#".repeat((token.depth as number) + 1)} ${token.text as string}\n\n`;
+  };
+  return tokens.map(lower).join("").trim();
+}
+
 const ALERT = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i;
 
 /**
