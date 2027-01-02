@@ -2,7 +2,7 @@
 // JSON catalog and robots.txt. The catalog has the runbooks.
 import type { CatalogPlugin } from "../content/catalog.ts";
 import type { LoadedTextPage } from "../content/pages.ts";
-import { agentUrls, displayName, factsOf, npmUrl, pageUrl, RUNBOOK_SECTION, shortName, SITE, textPageUrls } from "../content/site.ts";
+import { agentUrls, countOf, displayName, factsOf, npmUrl, pageUrl, PACKAGE_GROUP_NOTE, RUNBOOK_SECTION, shortName, SITE, textPageUrls } from "../content/site.ts";
 
 /** For every crawler. The same as on Andrew's other project sites. */
 const CONTENT_SIGNAL = "search=yes, ai-input=yes, ai-train=no";
@@ -22,23 +22,31 @@ function byCategory(plugins: CatalogPlugin[], line: (plugin: CatalogPlugin) => s
   return [...categories].sort(([a], [b]) => a.localeCompare(b)).map(([label, lines]) => [label, lines.join("\n")]);
 }
 
+/** The plugins, and the packages that are not Heft plugins, which every list names after them. */
+function apart(all: CatalogPlugin[]): { plugins: CatalogPlugin[]; others: CatalogPlugin[] } {
+  return { plugins: all.filter(({ category }) => !category.notPlugins), others: all.filter(({ category }) => category.notPlugins) };
+}
+
 /**
  * llms.txt. Its form is the one of https://llmstxt.org: a title, a
  * summary, and lists of links.
  */
-export function renderIndex(plugins: CatalogPlugin[], textPages: LoadedTextPage[] = []): string {
+export function renderIndex(all: CatalogPlugin[], textPages: LoadedTextPage[] = []): string {
   const line = (plugin: CatalogPlugin): string => {
     const { markdown, runbook } = agentUrls(plugin.slug);
     return `- [${shortName(plugin.name)}](${markdown}): ${describe(plugin)} SPFx ${plugin.spfx}. To add it, follow the [runbook](${runbook})`;
   };
+  const { plugins, others } = apart(all);
   return `${[
     `# ${SITE.name}`,
     `> ${SITE.description}`,
     FOR_AGENTS,
     ...byCategory(plugins, line).flatMap(([label, lines]) => [`## ${label}`, lines]),
+    // their one category, so one heading, after the plugins
+    ...byCategory(others, line).flatMap(([label, lines]) => [`## ${label}`, lines]),
     "## More",
     [
-      `- [catalog.json](${new URL("catalog.json", SITE.url).href}): the same plugins as data, with versions, keywords and install commands`,
+      `- [catalog.json](${new URL("catalog.json", SITE.url).href}): the same list as data, with versions, keywords and install commands`,
       `- [Source](${SITE.repoUrl}): the code of every plugin`,
       `- [Issues](${SITE.repoUrl}/issues): report a problem`,
     ].join("\n"),
@@ -53,19 +61,21 @@ export function renderIndex(plugins: CatalogPlugin[], textPages: LoadedTextPage[
  * the same headings, then its questions. It leads to llms.txt, which has
  * the links for agents.
  */
-export function renderHomeMarkdown(plugins: CatalogPlugin[], faq?: string): string {
+export function renderHomeMarkdown(all: CatalogPlugin[], faq?: string): string {
   const line = (plugin: CatalogPlugin): string => {
     const { markdown, runbook } = agentUrls(plugin.slug);
     return `- [${displayName(plugin.slug)}](${markdown}) (\`${shortName(plugin.name)}\`): ${describe(plugin)} ${factsOf(plugin).join(", ")}. [Runbook](${runbook})`;
   };
+  const { plugins, others } = apart(all);
   return `${[
     `# ${SITE.name}`,
     `> ${SITE.description}`,
     SITE.tagline,
     `${FOR_AGENTS} The same plugins for AI agents: [llms.txt](${agentUrls().runbook})`,
     "## Plugins",
-    plugins.length === 1 ? "1 plugin" : `${plugins.length} plugins`,
+    countOf(all),
     ...byCategory(plugins, line).flatMap(([label, lines]) => [`### ${label}`, lines]),
+    ...byCategory(others, line).flatMap(([label, lines]) => [`## ${label}`, PACKAGE_GROUP_NOTE, lines]),
     ...(faq ? [faq] : []),
   ].join("\n\n")}\n`;
 }

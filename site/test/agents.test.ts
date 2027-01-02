@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogPlugin } from "../src/content/catalog.ts";
 import { renderCatalog, renderHomeMarkdown, renderIndex, renderPluginMarkdown, renderRobots } from "../src/generate/agents.ts";
-import { summary } from "./plugins.ts";
+import { PRESETS, summary } from "./plugins.ts";
 
 const SITE = "https://heftplugins.andrewconnell.com";
 const plugin = (values: Partial<CatalogPlugin> & { slug: string }): CatalogPlugin => ({
@@ -17,6 +17,8 @@ const plugin = (values: Partial<CatalogPlugin> & { slug: string }): CatalogPlugi
   ...values,
 });
 const webpack = { id: "webpack", label: "Webpack" };
+/** A package that is not a Heft plugin. Its group is before "Webpack" in the alphabet. */
+const jest = plugin({ slug: "jest-config-spfx", name: "@andrewconnell/jest-config-spfx", category: PRESETS });
 
 describe("renderIndex", () => {
   const text = renderIndex([plugin({ slug: "b" }), plugin({ slug: "a", category: webpack }), plugin({ slug: "c" })]);
@@ -37,6 +39,14 @@ describe("renderIndex", () => {
     expect(quality).toContain("heft-b-plugin");
     expect(quality).toContain("heft-c-plugin");
     expect(quality).not.toContain("heft-a-plugin");
+  });
+
+  it("lists the packages that are not Heft plugins after every category of the plugins", () => {
+    const withJest = renderIndex([plugin({ slug: "b" }), jest, plugin({ slug: "a", category: webpack })]);
+    expect(withJest.match(/^## .*$/gm)).toEqual(["## Code quality", "## Webpack", "## Presets and tools", "## More"]);
+    const [, group] = withJest.split("## Presets and tools");
+    expect(group).toContain(`- [jest-config-spfx](${SITE}/plugins/jest-config-spfx/index.md): Does one thing.`);
+    expect(group).not.toContain("heft-a-plugin");
   });
 
   it("keeps a description from reading as Markdown, and ends it with a period", () => {
@@ -72,6 +82,15 @@ describe("renderHomeMarkdown", () => {
 
   it("leaves the downloads out when npm did not answer", () => {
     expect(text).toContain("Does one thing. v1.0.0, SPFx 1.22 to 1.24. [Runbook]");
+  });
+
+  it("lists the packages that are not Heft plugins under a heading of their own, as the page does", () => {
+    const withJest = renderHomeMarkdown([plugin({ slug: "b" }), plugin({ slug: "a", category: webpack }), jest]);
+    expect(withJest.match(/^#{2,3} .*$/gm)).toEqual(["## Plugins", "### Code quality", "### Webpack", "## Presets and tools"]);
+    expect(withJest).toContain("## Plugins\n\n2 plugins and 1 preset or tool\n\n");
+    expect(withJest).toContain(
+      `## Presets and tools\n\nPackages for an SPFx project that are not Heft plugins. Each one's page says how to set it up.\n\n- [Jest Config SPFx](${SITE}/plugins/jest-config-spfx/index.md) (\`jest-config-spfx\`)`,
+    );
   });
 
   it("counts one plugin as one", () => {
@@ -136,6 +155,14 @@ describe("renderCatalog", () => {
       source: "https://github.com/x/x",
     });
     expect(catalog.plugins[1]).not.toHaveProperty("downloads");
+  });
+
+  it("gives a package that is not a Heft plugin the category of its group", () => {
+    const catalog = JSON.parse(renderCatalog([plugin({ slug: "x" }), jest])) as { plugins: { name: string; category: string }[] };
+    expect(catalog.plugins.map(({ name, category }) => [name, category])).toEqual([
+      ["@andrewconnell/heft-x-plugin", "quality"],
+      ["@andrewconnell/jest-config-spfx", "presets-and-tools"],
+    ]);
   });
 });
 

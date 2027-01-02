@@ -90,6 +90,7 @@ const broken: [name: string, change: (dir: string) => void, expected: RegExp][] 
   ['source packed through bin', editJson('package.json', (p) => { p.bin = { x: './src/cli.ts' }; }), /bin/],
   ['no category', editJson('package.json', (p) => { delete p.category; }), /category must be one of quality, /],
   ['an unknown category', editJson('package.json', (p) => { p.category = 'toString'; }), /category must be one of quality, /],
+  ['the category of the packages that are not plugins', editJson('package.json', (p) => { p.category = 'presets-and-tools'; }), /category must be one of quality, .*reporting, not presets-and-tools, which is for the packages in packages\/$/],
   ['no test script', editJson('package.json', (p) => { delete p.scripts.test; }), /test script/],
   ['a native build', (dir) => writeFileSync(join(dir, 'binding.gyp'), '{}'), /binding\.gyp/],
   ['telemetry behind an alias', editJson('package.json', (p) => { p.dependencies.usage = 'npm:applicationinsights@3.0.0'; }), /usage/],
@@ -131,7 +132,7 @@ function asPackage(dir: string): void {
     p.name = '@andrewconnell/jest-config-spfx';
     p.homepage = 'https://heftplugins.andrewconnell.com/plugins/jest-config-spfx/';
     p.repository.directory = 'packages/jest-config-spfx';
-    p.category = 'testing';
+    p.category = 'presets-and-tools';
     p.files = ['lib/'];
     delete p.peerDependencies;
   })(dir);
@@ -145,7 +146,8 @@ test('a package that is not a Heft plugin needs a page, and nothing about Heft',
   const example = '\n```json\n{ "extends": "@andrewconnell/jest-config-spfx/react" }\n```\n';
   assert.deepEqual(problems(editReadme((text) => text.replace('\n## ', `${example}\n## `))), []);
   assert.match(problems(editJson('package.json', (p) => { delete p.homepage; })).join(), /homepage must be/);
-  assert.match(problems(editJson('package.json', (p) => { delete p.category; })).join(), /category must be one of/);
+  assert.match(problems(editJson('package.json', (p) => { delete p.category; })).join(), /category must be presets-and-tools, not undefined/);
+  assert.match(problems(editJson('package.json', (p) => { p.category = 'testing'; })).join(), /category must be presets-and-tools, not testing\. The other categories are for Heft plugins/);
   assert.match(problems(editReadme((text) => text.replace(siteLinks('jest-config-spfx'), ''))).join(), /README\.md must have this line once/);
 });
 

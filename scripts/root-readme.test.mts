@@ -41,19 +41,38 @@ test('accepts a listed plugin that is not released, so that its row can come fir
   assert.deepEqual(problemsWith(`### Webpack\n\n${ROW}\n`, '0.0.0'), []);
 });
 
-test('covers a package that is not a Heft plugin', () => {
+/** Checks a repo with one package that is not a Heft plugin, and this README. */
+function packageProblemsWith(readme: string): string[] {
   const root = mkdtempSync(join(tmpdir(), 'root-readme-'));
   try {
     const folder = 'packages/jest-config-spfx';
     mkdirSync(join(root, folder), { recursive: true });
-    writeFileSync(join(root, folder, 'package.json'), JSON.stringify({ name: '@andrewconnell/jest-config-spfx', category: 'testing' }));
+    writeFileSync(join(root, folder, 'package.json'), JSON.stringify({ name: '@andrewconnell/jest-config-spfx', category: 'presets-and-tools' }));
     writeFileSync(join(root, '.release-please-manifest.json'), JSON.stringify({ [folder]: '0.1.0' }));
-    writeFileSync(join(root, 'README.md'), '### Testing\n');
-    const problems = checkRootReadme(root);
-    assert.equal(problems.length, 1);
-    assert.match(problems[0]!, /"### Testing".*\/plugins\/jest-config-spfx\/,/);
+    writeFileSync(join(root, 'README.md'), readme);
+    return checkRootReadme(root);
   } finally {
     rmSync(root, { recursive: true });
+  }
+}
+
+const PACKAGE_ROW = ROW.replaceAll('/plugins/one/', '/plugins/jest-config-spfx/').replace('heft-one-plugin', 'jest-config-spfx');
+
+test('accepts a package that is not a Heft plugin in its own section', () => {
+  assert.deepEqual(packageProblemsWith(`## Plugins\n\n### Webpack\n\n## Presets and tools\n\n${PACKAGE_ROW}\n`), []);
+});
+
+test('reports a package that is not a Heft plugin without a row in its section', () => {
+  const problems = packageProblemsWith('## Presets and tools\n');
+  assert.equal(problems.length, 1);
+  assert.match(problems[0]!, /"## Presets and tools".*\/plugins\/jest-config-spfx\/,/);
+});
+
+test('reports a package that is not a Heft plugin among the categories of the plugins', () => {
+  for (const readme of [`### Testing\n\n${PACKAGE_ROW}\n`, `### Presets and tools\n\n${PACKAGE_ROW}\n`]) {
+    const problems = packageProblemsWith(readme);
+    assert.equal(problems.length, 1);
+    assert.match(problems[0]!, /"## Presets and tools"/);
   }
 });
 
@@ -62,6 +81,7 @@ const broken: [name: string, readme: string | undefined, expected: RegExp][] = [
   ['a released plugin that is not listed', '### Webpack\n', /heft-one-plugin.*"### Webpack"/],
   ['a plugin that only the text mentions', `### Webpack\n\n${PAGE} ${NPM} ${RUNBOOK}\n`, /heft-one-plugin/],
   ['a plugin in the wrong category', `### Webpack\n\n### Code quality\n\n${ROW}\n`, /"### Webpack"/],
+  ['a plugin in the section of the other packages', `### Webpack\n\n## Presets and tools\n\n${ROW}\n`, /"### Webpack"/],
   ['a plugin after the categories', `### Webpack\n\n## More\n\n${ROW}\n`, /"### Webpack"/],
   ['a row without the page', `### Webpack\n\n${ROW.replace(PAGE, 'one')}\n`, /plugins\/one\//],
   ['a row without the npm package', `### Webpack\n\n${ROW.replace(NPM, '')}\n`, /npmjs\.com/],

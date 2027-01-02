@@ -52,18 +52,20 @@ SPFx moved its build from gulp to [Heft](https://heft.rushstack.io/), and develo
 | --- | --- | --- | --- |
 | [app-catalog-deploy](https://heftplugins.andrewconnell.com/plugins/app-catalog-deploy/) | Uploads the `.sppkg` to a tenant or site app catalog and deploys it, only with `--deploy` | [![@andrewconnell/heft-app-catalog-deploy-plugin on npm](https://img.shields.io/npm/v/@andrewconnell/heft-app-catalog-deploy-plugin?logo=npm&label=npm&color=0E1F43)](https://www.npmjs.com/package/@andrewconnell/heft-app-catalog-deploy-plugin) | [Runbook](https://heftplugins.andrewconnell.com/plugins/app-catalog-deploy/llms.txt) |
 
-### Testing
-
-| Plugin | What it does | npm | For agents |
-| --- | --- | --- | --- |
-| [jest-config-spfx](https://heftplugins.andrewconnell.com/plugins/jest-config-spfx/) | Jest config with coverage, React support and mocks for what does not load in Jest. A package for Jest, not a Heft plugin | [![@andrewconnell/jest-config-spfx on npm](https://img.shields.io/npm/v/@andrewconnell/jest-config-spfx?logo=npm&label=npm&color=0E1F43)](https://www.npmjs.com/package/@andrewconnell/jest-config-spfx) | [Runbook](https://heftplugins.andrewconnell.com/plugins/jest-config-spfx/llms.txt) |
-
 ### Reporting
 
 | Plugin | What it does | npm | For agents |
 | --- | --- | --- | --- |
 | [build-metrics](https://heftplugins.andrewconnell.com/plugins/build-metrics/) | Records the duration and result of each build in a local JSON file | [![@andrewconnell/heft-build-metrics-plugin on npm](https://img.shields.io/npm/v/@andrewconnell/heft-build-metrics-plugin?logo=npm&label=npm&color=0E1F43)](https://www.npmjs.com/package/@andrewconnell/heft-build-metrics-plugin) | [Runbook](https://heftplugins.andrewconnell.com/plugins/build-metrics/llms.txt) |
 | [version-sync](https://heftplugins.andrewconnell.com/plugins/version-sync/) | Checks that `package.json` and `package-solution.json` have the same version | [![@andrewconnell/heft-version-sync-plugin on npm](https://img.shields.io/npm/v/@andrewconnell/heft-version-sync-plugin?logo=npm&label=npm&color=0E1F43)](https://www.npmjs.com/package/@andrewconnell/heft-version-sync-plugin) | [Runbook](https://heftplugins.andrewconnell.com/plugins/version-sync/llms.txt) |
+
+## Presets and tools
+
+Packages for an SPFx project that are not Heft plugins. Each one's page says how to set it up.
+
+| Package | What it does | npm | For agents |
+| --- | --- | --- | --- |
+| [jest-config-spfx](https://heftplugins.andrewconnell.com/plugins/jest-config-spfx/) | Jest config with coverage, React support and mocks for what does not load in Jest | [![@andrewconnell/jest-config-spfx on npm](https://img.shields.io/npm/v/@andrewconnell/jest-config-spfx?logo=npm&label=npm&color=0E1F43)](https://www.npmjs.com/package/@andrewconnell/jest-config-spfx) | [Runbook](https://heftplugins.andrewconnell.com/plugins/jest-config-spfx/llms.txt) |
 
 ## Quick start
 
@@ -107,7 +109,7 @@ This adds the stylelint plugin to an SPFx project. The page of each plugin has i
 
 ## For AI agents
 
-Every plugin has a runbook that an agent can follow. It says what to check first, what needs your approval, how to test each step and how to undo it. The tables above link to each one. To use one, give your agent a prompt such as this:
+Every plugin and package has a runbook that an agent can follow. It says what to check first, what needs your approval, how to test each step and how to undo it. The tables above link to each one. To use one, give your agent a prompt such as this:
 
 ```text
 Read https://heftplugins.andrewconnell.com/plugins/stylelint/llms.txt and follow it to add @andrewconnell/heft-stylelint-plugin to this SPFx project.
@@ -115,8 +117,8 @@ Read https://heftplugins.andrewconnell.com/plugins/stylelint/llms.txt and follow
 
 To let an agent find the right plugin, point it at one of these:
 
-- [`llms.txt`](https://heftplugins.andrewconnell.com/llms.txt): every plugin, with what it does and its runbook
-- [`catalog.json`](https://heftplugins.andrewconnell.com/catalog.json): the same plugins as data
+- [`llms.txt`](https://heftplugins.andrewconnell.com/llms.txt): every plugin and package, with what it does and its runbook
+- [`catalog.json`](https://heftplugins.andrewconnell.com/catalog.json): the same list as data
 
 Or install the [agent skill](skills/README.md), and ask for what you want in your own words, such as "lint the SCSS in every build". The skill picks the plugin from the catalog and follows its runbook:
 
