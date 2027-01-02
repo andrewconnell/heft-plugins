@@ -22,5 +22,5 @@
   "heft-plugins/api-contract-plugin": "0.1.0",
   "heft-plugins/version-sync-plugin": "0.1.0",
   "packages/spfx-rig": "0.1.0",
-  "packages/heft-plugins": "0.0.0"
+  "packages/heft-plugins": "0.1.0"
 }
