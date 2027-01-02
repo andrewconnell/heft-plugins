@@ -1,6 +1,7 @@
 // A page's JSON-LD: one @graph whose entities point to each other by
 // @id. Every value comes from the data that the page shows.
 import { type Faq, faqOf } from "../content/faq.ts";
+import { howToOf } from "../content/howto.ts";
 import { displayName, npmUrl, pageUrl, shortName, SITE, textPageUrls } from "../content/site.ts";
 import type { Page, PluginPage } from "../content/types.ts";
 
@@ -39,7 +40,25 @@ function faqNodes(url: string, faqs: Faq[]): Node[] {
   ];
 }
 
-/** A plugin's page: the page, the line of links above its title, the package, and its questions. */
+/** The steps of the page's runbook, as a part of the page at `url`. Nothing without steps. */
+function howToNodes(url: string, plugin: PluginPage, about: string): Node[] {
+  const howTo = howToOf(plugin.runbook);
+  if (!howTo) return [];
+  return [
+    {
+      "@type": "HowTo",
+      "@id": `${url}#howto`,
+      url: `${url}#${howTo.id}`,
+      name: howTo.name,
+      inLanguage: SITE.language,
+      isPartOf: { "@id": `${url}#webpage` },
+      about: { "@id": about },
+      step: howTo.steps.map((text, index) => ({ "@type": "HowToStep", position: index + 1, text })),
+    },
+  ];
+}
+
+/** A plugin's page: the page, the line of links above its title, the package, the steps to add it, and its questions. */
 function pluginNodes(plugin: PluginPage): Node[] {
   const url = pageUrl(plugin.slug);
   const name = shortName(plugin.name);
@@ -80,6 +99,7 @@ function pluginNodes(plugin: PluginPage): Node[] {
       author: { "@id": SITE.author.id },
       mainEntityOfPage: { "@id": ids.webpage },
     },
+    ...howToNodes(url, plugin, ids.software),
     ...faqNodes(url, faqOf(plugin.sections)),
   ];
 }

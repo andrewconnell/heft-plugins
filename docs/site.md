@@ -30,6 +30,7 @@ The home page lists the packages of `packages/` apart from the plugins: under th
 | Category, or the group "Presets and tools" | `category` in `package.json` |
 | Text, `heft.json` snippet, options, examples | `README.md`, one section per `##` heading |
 | Supported SPFx versions | The `SPFx … to …` item under "Supported versions" in `README.md` |
+| Steps, on the page and in its structured data | The `## Steps` section of `RUNBOOK.md` |
 | Questions and answers, on the page and in its structured data | The `## FAQ` section of `README.md` |
 | Version and downloads | npm, when the site builds |
 | Agent runbook, the last section, with buttons to copy the agent prompt and the runbook | `RUNBOOK.md`, without its title |
@@ -44,6 +45,7 @@ The build fails, and names the file, when:
 - an option in the JSON schema has no row in the options table
 - the README does not start with a `# ` title
 - "Supported versions" has no item such as "SPFx 1.22 to 1.24"
+- `RUNBOOK.md` has no "Steps" section with a numbered list, or its title does not start with `# Runbook: `
 - the "FAQ" section has anything but `### ` questions that end with `?`, each with an answer of paragraphs only
 - a code block has a language that Chroma does not know. Use one that it knows, or `text`
 - the README or the runbook has Markdown that the site cannot show: HTML other than comments, images, footnotes, task lists, strikethrough, `---`, an entity such as `&mdash;`, or a relative link that is not written as `[text](address)`
@@ -102,6 +104,16 @@ A plugin's page has three more entities:
 | `SoftwareSourceCode` | The package: its name, description, version, source and npm address |
 
 The package is a `SoftwareSourceCode` and not a `SoftwareApplication`. Google accepts a `SoftwareApplication` only with a rating or a review, and the plugins have none, so every page would be reported as an invalid item.
+
+### Steps
+
+A plugin's page also has a `HowTo`, from the "Steps" section of the package's `RUNBOOK.md`, which the page shows under "Agent runbook". Its name is the title of the runbook, without "Runbook:".
+
+- **Each item of the numbered list is a step,** with its text, code and checks. A new package needs no change here.
+- **The list ends at the next heading.** A part such as "Deploy, only with approval" is not a step of adding the package.
+- **Google shows no result for it.** It stopped showing how-to results in 2023. The `HowTo` is for other search engines and for answer engines.
+
+`site/src/content/howto.ts` reads the steps, and the build fails when a runbook has none.
 
 ### Questions and answers
 
