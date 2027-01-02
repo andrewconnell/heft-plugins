@@ -118,6 +118,12 @@ To let an agent find the right plugin, point it at one of these:
 - [`llms.txt`](https://heftplugins.andrewconnell.com/llms.txt): every plugin, with what it does and its runbook
 - [`catalog.json`](https://heftplugins.andrewconnell.com/catalog.json): the same plugins as data
 
+Or install the [agent skill](skills/README.md), and ask for what you want in your own words, such as "lint the SCSS in every build". The skill picks the plugin from the catalog and follows its runbook:
+
+```bash
+npx skills add andrewconnell/heft-plugins
+```
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24
