@@ -65,7 +65,9 @@ Packages for an SPFx project that are not Heft plugins. Each one's page says how
 
 | Package | What it does | npm | For agents |
 | --- | --- | --- | --- |
+| [heft-plugins](https://heftplugins.andrewconnell.com/plugins/heft-plugins/) | Installs a plugin in an SPFx project and adds it to `config/heft.json`, with one command | [![@andrewconnell/heft-plugins on npm](https://img.shields.io/npm/v/@andrewconnell/heft-plugins?logo=npm&label=npm&color=0E1F43)](https://www.npmjs.com/package/@andrewconnell/heft-plugins) | [Runbook](https://heftplugins.andrewconnell.com/plugins/heft-plugins/llms.txt) |
 | [jest-config-spfx](https://heftplugins.andrewconnell.com/plugins/jest-config-spfx/) | Jest config with coverage, React support and mocks for what does not load in Jest | [![@andrewconnell/jest-config-spfx on npm](https://img.shields.io/npm/v/@andrewconnell/jest-config-spfx?logo=npm&label=npm&color=0E1F43)](https://www.npmjs.com/package/@andrewconnell/jest-config-spfx) | [Runbook](https://heftplugins.andrewconnell.com/plugins/jest-config-spfx/llms.txt) |
+| [spfx-rig](https://heftplugins.andrewconnell.com/plugins/spfx-rig/) | Microsoft's SPFx rig, with Stylelint, the SPFx doctor, version sync and build metrics already in the build | [![@andrewconnell/spfx-rig on npm](https://img.shields.io/npm/v/@andrewconnell/spfx-rig?logo=npm&label=npm&color=0E1F43)](https://www.npmjs.com/package/@andrewconnell/spfx-rig) | [Runbook](https://heftplugins.andrewconnell.com/plugins/spfx-rig/llms.txt) |
 
 ## Quick start
 
