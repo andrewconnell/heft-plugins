@@ -25,8 +25,8 @@ Architecture decisions for this repo. Use the [template](0000-adr-template.md) f
 | [0021](0021-plugins-that-load-from-azure-sign-in-with-azure-identity.md) | Plugins that load values from Azure sign in with Azure Identity | Accepted |
 | [0022](0022-the-site-colors-code-with-chroma.md) | The site colors code with Chroma's own release | Accepted |
 | [0024](0024-api-contracts-compare-in-one-direction.md) | API contracts compare in one direction | Proposed |
-| [0025](0025-source-maps-leave-the-output-in-the-build-phase.md) | Source maps leave the output in the build phase, and uploads never replace one | Proposed |
-| [0026](0026-plugins-share-code-as-checked-copies.md) | Plugins share code as copies that a check keeps the same | Proposed |
+| [0025](0025-source-maps-leave-the-output-in-the-build-phase.md) | Source maps leave the output in the build phase, and uploads never replace one | Accepted |
+| [0026](0026-plugins-share-code-as-checked-copies.md) | Plugins share code as copies that a check keeps the same | Accepted |
 | [0027](0027-response-headers-come-from-a-shared-worker.md) | The site's response headers come from a shared Worker | Accepted |
 
 - Design: [`issue-006-20261228-plugin-rollout-design.md`](../superpowers/specs/issue-006-20261228-plugin-rollout-design.md)
