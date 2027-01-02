@@ -1,0 +1,21 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+  // The setup command must keep this comment, and the phase below.
+  "phasesByName": {
+    "setup": {
+      "tasksByName": {
+        "run-setup": {
+          "taskPlugin": {
+            "pluginPackage": "@rushstack/heft",
+            "pluginName": "run-script-plugin",
+            "options": {
+              "scriptPath": "./run-setup.mts",
+              "scriptOptions": { "plugins": ["stylelint", "build-metrics"], "build": true } /* and this one */
+            }
+          }
+        }
+      }
+    }
+  }
+}

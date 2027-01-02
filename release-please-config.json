@@ -74,6 +74,9 @@
     },
     "heft-plugins/version-sync-plugin": {
       "component": "heft-version-sync-plugin"
+    },
+    "packages/heft-plugins": {
+      "component": "heft-plugins"
     }
   }
 }

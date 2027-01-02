@@ -23,6 +23,7 @@ export const CATEGORIES = {
   delivery: 'Packaging and deployment',
   testing: 'Testing',
   reporting: 'Reporting',
+  setup: 'Setup',
 } as const;
 
 interface PackageJson {

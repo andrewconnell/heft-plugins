@@ -1,0 +1,56 @@
+{
+  "cases": [
+    {
+      "name": "adds two plugins to a file with comments, and the project builds with them",
+      "files": "adds",
+      "command": ["run", "--only", "setup"],
+      "expect": {
+        "build": "passes",
+        "output": [
+          "Added @andrewconnell/heft-stylelint-plugin to config/heft\\.json\\.",
+          "Added @andrewconnell/heft-build-metrics-plugin to config/heft\\.json\\.",
+          "@andrewconnell/heft-stylelint-plugin is already in package\\.json and in config/heft\\.json\\. Nothing to do\\.",
+          "@andrewconnell/heft-build-metrics-plugin is already in package\\.json and in config/heft\\.json\\. Nothing to do\\.",
+          "\\[build:stylelint\\] Stylelint \\d+\\.\\d+\\.\\d+: checked 1 file",
+          "\\[lifecycle:build-metrics-plugin\\] Recorded this build in temp/build-metrics\\.json: success"
+        ],
+        "contents": {
+          "config/heft.json": [
+            "^  // The setup command must keep this comment, and the phase below\\.$",
+            "\"build\": true \\} /\\* and this one \\*/$",
+            "\"run-setup\": \\{",
+            "^    \"build\": \\{\\n      \"tasksByName\": \\{\\n        \"stylelint\": \\{\\n          \"taskPlugin\": \\{\\n            \"pluginPackage\": \"@andrewconnell/heft-stylelint-plugin\"",
+            "^  \"heftPlugins\": \\[\\n    \\{\\n      \"pluginPackage\": \"@andrewconnell/heft-build-metrics-plugin\""
+          ],
+          "package.json": [
+            "\"@andrewconnell/heft-stylelint-plugin\": \"",
+            "\"@andrewconnell/heft-build-metrics-plugin\": \""
+          ]
+        },
+        "noContents": {
+          "config/heft.json": ["heft-stylelint-plugin[\\s\\S]*heft-stylelint-plugin", "heft-build-metrics-plugin[\\s\\S]*heft-build-metrics-plugin"]
+        }
+      }
+    },
+    {
+      "name": "a config/heft.json that cannot be read fails, and nothing changes",
+      "files": "unreadable",
+      "command": ["run", "--only", "setup"],
+      "expect": {
+        "build": "fails",
+        "output": [
+          "config/heft\\.json cannot be read: \\w+ at line 8, column 1\\. Fix the JSON there, or delete the file so that the command creates it\\. Then run the command again\\."
+        ],
+        "noOutput": ["Added @andrewconnell", "npm install"],
+        "contents": {
+          "broken-project/config/heft.json": ["\"mine\": \\{ \"taskPlugin\": \\{ \"pluginPackage\": \"mine\" \\} \\}\\n      \\}\\n    \\}\\n$"]
+        },
+        "noContents": {
+          "broken-project/package.json": ["heft-stylelint-plugin"],
+          "broken-project/config/heft.json": ["heft-stylelint-plugin"]
+        },
+        "noFiles": ["broken-project/node_modules"]
+      }
+    }
+  ]
+}

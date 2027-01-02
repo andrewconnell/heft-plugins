@@ -122,6 +122,11 @@
       "packageName": "@andrewconnell/heft-version-sync-plugin",
       "projectFolder": "heft-plugins/version-sync-plugin",
       "reviewCategory": "plugins"
+    },
+    {
+      "packageName": "@andrewconnell/heft-plugins",
+      "projectFolder": "packages/heft-plugins",
+      "reviewCategory": "plugins"
     }
   ]
 }

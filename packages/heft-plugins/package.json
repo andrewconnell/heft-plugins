@@ -1,0 +1,67 @@
+{
+  "name": "@andrewconnell/heft-plugins",
+  "description": "Installs a Heft plugin in a SharePoint Framework project and adds it to config/heft.json, with one command.",
+  "category": "setup",
+  "version": "0.0.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andrewconnell/heft-plugins.git",
+    "directory": "packages/heft-plugins"
+  },
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
+  "type": "module",
+  "main": "lib/index.js",
+  "typings": "lib/index.d.ts",
+  "bin": {
+    "heft-plugins": "lib/cli.js"
+  },
+  "files": [
+    "lib/",
+    "!lib/**/*.spec.*",
+    "RUNBOOK.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "heft build --clean",
+    "test": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/@rushstack/heft/bin/heft test --clean",
+    "start": "heft build-watch"
+  },
+  "dependencies": {
+    "jsonc-parser": "3.3.1"
+  },
+  "devDependencies": {
+    "@rushstack/heft": "1.4.3",
+    "@rushstack/heft-jest-plugin": "2.0.26",
+    "@rushstack/heft-typescript-plugin": "1.3.31",
+    "@types/jest": "30.0.0",
+    "@types/node": "22.20.8",
+    "jest": "~30.3.0",
+    "jest-environment-node": "~30.3.0",
+    "ts-jest": "29.4.16",
+    "typescript": "5.9.3"
+  },
+  "keywords": [
+    "heft",
+    "heft-plugin",
+    "rushstack",
+    "sharepoint-framework",
+    "spfx",
+    "cli",
+    "setup"
+  ],
+  "homepage": "https://heftplugins.andrewconnell.com/plugins/heft-plugins/",
+  "bugs": {
+    "url": "https://github.com/andrewconnell/heft-plugins/issues"
+  },
+  "author": "Andrew Connell"
+}
