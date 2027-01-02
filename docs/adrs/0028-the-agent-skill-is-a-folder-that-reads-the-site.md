@@ -1,8 +1,8 @@
 ---
 number: "0028"
 title: The agent skill is a folder in this repo that reads the site
-status: Proposed
-approval_date:
+status: Accepted
+approval_date: 2027-01-02
 ---
 
 # The agent skill is a folder in this repo that reads the site
