@@ -2,7 +2,7 @@
   "name": "@andrewconnell/heft-plugins",
   "description": "Installs a Heft plugin in a SharePoint Framework project and adds it to config/heft.json, with one command.",
   "category": "presets-and-tools",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/andrewconnell/heft-plugins.git",
