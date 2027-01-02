@@ -55,6 +55,7 @@ Packages that are not Heft plugins, in `packages/`, meet every rule except those
 - Above its first section, `README.md` has the line that links to the plugin's page, its runbook and the catalog **(checked)**. The site leaves this line out of the page
 - Links in `README.md` are full addresses, so that they work on npm
 - The options table matches the JSON schema
+- The first JSON block under "Configure" in a plugin's `README.md` is its whole `config/heft.json` for a new project. The setup command adds it, without `options`, so `packages/heft-plugins/src/catalog.json` has a copy **(checked by `scripts/setup-catalog.mts`)**. See ADR [0030](../../docs/adrs/0030-the-setup-command-takes-each-plugins-config-from-its-readme.md)
 - Before its first release, the plugin gets a row in the root `README.md`, under its category, with links to its page, its npm package and its runbook **(checked by `scripts/root-readme.mts`, once it is released)**. A package that is not a Heft plugin gets its row under "Presets and tools", the section after the plugins
 - `RUNBOOK.md` for agents, in this order: what it does and where it ends, what to check first, what needs the person's approval, steps with a check after each, how to undo it, what to hand back. It adds to an existing `heft.json` and never replaces it, is safe to run again, and never merges
 - An agent has followed the runbook on a clean SPFx project, and the pull request says how that went

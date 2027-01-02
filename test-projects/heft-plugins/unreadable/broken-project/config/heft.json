@@ -1,0 +1,7 @@
+{
+  "phasesByName": {
+    "build": {
+      "tasksByName": {
+        "mine": { "taskPlugin": { "pluginPackage": "mine" } }
+      }
+    }

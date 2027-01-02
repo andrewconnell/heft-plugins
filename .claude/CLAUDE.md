@@ -77,6 +77,8 @@ The site's response headers, its content policy and its markdown answers come fr
 - The entry point exports a class that implements `IHeftTaskPlugin<TOptions>`. Its `apply()` method registers hooks, usually `taskSession.hooks.run`
 - Output goes through `taskSession.logger.terminal`, and the project's folder is `heftConfiguration.buildFolderPath`
 
+The setup command, `packages/heft-plugins`, adds a plugin to a project with the first JSON block under "Configure" in the plugin's README. After a change to that block, or with a new plugin, run `node scripts/setup-catalog.mts`. See ADR [0030](../docs/adrs/0030-the-setup-command-takes-each-plugins-config-from-its-readme.md).
+
 Some plugins have the same source files, which `scripts/shared-code.mts` lists. After a change to one, run `node scripts/shared-code.mts <plugin folder>` to copy it to the others. See ADR [0026](../docs/adrs/0026-plugins-share-code-as-checked-copies.md).
 
 To add a plugin, run `node scripts/new-plugin.mts <name> "<description>"`, then `rush update`. It creates a working sample, its test project, and the entries in `rush.json`, `release-please-config.json` and `.release-please-manifest.json`. See [`templates/README.md`](../templates/README.md).

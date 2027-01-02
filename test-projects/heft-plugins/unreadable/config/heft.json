@@ -1,0 +1,22 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+  // Heft must read this file to run the case, so the file that the setup
+  // command cannot read is in broken-project.
+  "phasesByName": {
+    "setup": {
+      "tasksByName": {
+        "run-setup": {
+          "taskPlugin": {
+            "pluginPackage": "@rushstack/heft",
+            "pluginName": "run-script-plugin",
+            "options": {
+              "scriptPath": "./run-setup.mts",
+              "scriptOptions": { "plugins": ["stylelint"], "folder": "broken-project" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

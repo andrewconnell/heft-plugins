@@ -16,6 +16,7 @@ It is a working sample: it fails the build when a file holds a forbidden text. R
 1. The pass and fail cases in the test project
 1. `README.md` and `RUNBOOK.md`. A check fails while either still says TODO
 1. `category` in `package.json`, which decides where the site lists the plugin. `CATEGORIES` in `scripts/plugin-rules.mts` has the choices. `presets-and-tools` is not one of them: it is for the packages in `packages/`
+1. The setup command's list: run `node scripts/setup-catalog.mts` when the `config/heft.json` under "Configure" in `README.md` is final. A check fails while the list does not have it
 
 A correction that every new plugin needs belongs here, in the same pull request.
 

@@ -1,0 +1,8 @@
+{
+  "name": "broken-project",
+  "version": "0.0.1",
+  "private": true,
+  "devDependencies": {
+    "@microsoft/spfx-web-build-rig": "1.24.0"
+  }
+}

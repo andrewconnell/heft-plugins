@@ -1,0 +1,432 @@
+{
+  "api-contract": {
+    "package": "@andrewconnell/heft-api-contract-plugin",
+    "homepage": "https://heftplugins.andrewconnell.com/plugins/api-contract/",
+    "heftJson": {
+      "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+      "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+      "phasesByName": {
+        "build": {
+          "tasksByName": {
+            "api-contract": {
+              "taskPlugin": {
+                "pluginPackage": "@andrewconnell/heft-api-contract-plugin"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "app-catalog-deploy": {
+    "package": "@andrewconnell/heft-app-catalog-deploy-plugin",
+    "homepage": "https://heftplugins.andrewconnell.com/plugins/app-catalog-deploy/",
+    "heftJson": {
+      "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+      "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+      "phasesByName": {
+        "package-solution": {
+          "tasksByName": {
+            "app-catalog-deploy": {
+              "taskDependencies": [
+                "package-solution"
+              ],
+              "taskPlugin": {
+                "pluginPackage": "@andrewconnell/heft-app-catalog-deploy-plugin"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "app-configuration": {
+    "package": "@andrewconnell/heft-app-configuration-plugin",
+    "homepage": "https://heftplugins.andrewconnell.com/plugins/app-configuration/",
+    "heftJson": {
+      "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+      "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+      "phasesByName": {
+        "check-env": {
+          "tasksByName": {
+            "app-configuration": {
+              "taskPlugin": {
+                "pluginPackage": "@andrewconnell/heft-app-configuration-plugin"
+              }
+            }
+          }
+        },
+        "build": {
+          "phaseDependencies": [
+            "check-env"
+          ]
+        }
+      }
+    }
+  },
+  "build-metrics": {
+    "package": "@andrewconnell/heft-build-metrics-plugin",
+    "homepage": "https://heftplugins.andrewconnell.com/plugins/build-metrics/",
+    "heftJson": {
+      "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+      "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+      "heftPlugins": [
+        {
+          "pluginPackage": "@andrewconnell/heft-build-metrics-plugin"
+        }
+      ]
+    }
+  },
+  "bundle-analyzer": {
+    "package": "@andrewconnell/heft-bundle-analyzer-plugin",
+    "homepage": "https://heftplugins.andrewconnell.com/plugins/bundle-analyzer/",
+    "heftJson": {
+      "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+      "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+      "phasesByName": {
+        "build": {
+          "tasksByName": {
+            "bundle-analyzer": {
+              "taskPlugin": {
+                "pluginPackage": "@andrewconnell/heft-bundle-analyzer-plugin"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "bundle-size": {
+    "package": "@andrewconnell/heft-bundle-size-plugin",
+    "homepage": "https://heftplugins.andrewconnell.com/plugins/bundle-size/",
+    "heftJson": {
+      "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+      "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+      "phasesByName": {
+        "build": {
+          "tasksByName": {
+            "bundle-size": {
+              "taskPlugin": {
+                "pluginPackage": "@andrewconnell/heft-bundle-size-plugin"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "csp": {
+    "package": "@andrewconnell/heft-csp-plugin",
+    "homepage": "https://heftplugins.andrewconnell.com/plugins/csp/",
+    "heftJson": {
+      "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+      "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+      "phasesByName": {
+        "build": {
+          "tasksByName": {
+            "csp": {
+              "taskPlugin": {
+                "pluginPackage": "@andrewconnell/heft-csp-plugin"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "define": {
+    "package": "@andrewconnell/heft-define-plugin",
+    "homepage": "https://heftplugins.andrewconnell.com/plugins/define/",
+    "heftJson": {
+      "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+      "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+      "phasesByName": {
+        "build": {
+          "tasksByName": {
+            "define": {
+              "taskPlugin": {
+                "pluginPackage": "@andrewconnell/heft-define-plugin"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "dev-server": {
+    "package": "@andrewconnell/heft-dev-server-plugin",
+    "homepage": "https://heftplugins.andrewconnell.com/plugins/dev-server/",
+    "heftJson": {
+      "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+      "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+      "phasesByName": {
+        "build": {
+          "tasksByName": {
+            "dev-server": {
+              "taskPlugin": {
+                "pluginPackage": "@andrewconnell/heft-dev-server-plugin"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "env-validator": {
+    "package": "@andrewconnell/heft-env-validator-plugin",
+    "homepage": "https://heftplugins.andrewconnell.com/plugins/env-validator/",
+    "heftJson": {
+      "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+      "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+      "phasesByName": {
+        "check-env": {
+          "tasksByName": {
+            "env-validator": {
+              "taskPlugin": {
+                "pluginPackage": "@andrewconnell/heft-env-validator-plugin"
+              }
+            }
+          }
+        },
+        "build": {
+          "phaseDependencies": [
+            "check-env"
+          ]
+        }
+      }
+    }
+  },
+  "eslint": {
+    "package": "@andrewconnell/heft-eslint-plugin",
+    "homepage": "https://heftplugins.andrewconnell.com/plugins/eslint/",
+    "heftJson": {
+      "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+      "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+      "phasesByName": {
+        "build": {
+          "tasksByName": {
+            "lint": {
+              "$taskPlugin.inheritanceType": "replace",
+              "taskPlugin": {
+                "pluginPackage": "@andrewconnell/heft-eslint-plugin"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "key-vault": {
+    "package": "@andrewconnell/heft-key-vault-plugin",
+    "homepage": "https://heftplugins.andrewconnell.com/plugins/key-vault/",
+    "heftJson": {
+      "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+      "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+      "phasesByName": {
+        "check-env": {
+          "tasksByName": {
+            "key-vault": {
+              "taskPlugin": {
+                "pluginPackage": "@andrewconnell/heft-key-vault-plugin"
+              }
+            }
+          }
+        },
+        "build": {
+          "phaseDependencies": [
+            "check-env"
+          ]
+        }
+      }
+    }
+  },
+  "license-checker": {
+    "package": "@andrewconnell/heft-license-checker-plugin",
+    "homepage": "https://heftplugins.andrewconnell.com/plugins/license-checker/",
+    "heftJson": {
+      "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+      "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+      "phasesByName": {
+        "build": {
+          "tasksByName": {
+            "license-checker": {
+              "taskPlugin": {
+                "pluginPackage": "@andrewconnell/heft-license-checker-plugin"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "path-aliases": {
+    "package": "@andrewconnell/heft-path-aliases-plugin",
+    "homepage": "https://heftplugins.andrewconnell.com/plugins/path-aliases/",
+    "heftJson": {
+      "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+      "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+      "phasesByName": {
+        "build": {
+          "tasksByName": {
+            "path-aliases": {
+              "taskPlugin": {
+                "pluginPackage": "@andrewconnell/heft-path-aliases-plugin"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "source-map-upload": {
+    "package": "@andrewconnell/heft-source-map-upload-plugin",
+    "homepage": "https://heftplugins.andrewconnell.com/plugins/source-map-upload/",
+    "heftJson": {
+      "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+      "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+      "phasesByName": {
+        "build": {
+          "tasksByName": {
+            "source-maps": {
+              "taskPlugin": {
+                "pluginPackage": "@andrewconnell/heft-source-maps-plugin"
+              }
+            },
+            "source-map-upload": {
+              "taskDependencies": [
+                "webpack"
+              ],
+              "taskPlugin": {
+                "pluginPackage": "@andrewconnell/heft-source-map-upload-plugin"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "source-maps": {
+    "package": "@andrewconnell/heft-source-maps-plugin",
+    "homepage": "https://heftplugins.andrewconnell.com/plugins/source-maps/",
+    "heftJson": {
+      "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+      "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+      "phasesByName": {
+        "build": {
+          "tasksByName": {
+            "source-maps": {
+              "taskPlugin": {
+                "pluginPackage": "@andrewconnell/heft-source-maps-plugin"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "spfx-doctor": {
+    "package": "@andrewconnell/heft-spfx-doctor-plugin",
+    "homepage": "https://heftplugins.andrewconnell.com/plugins/spfx-doctor/",
+    "heftJson": {
+      "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+      "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+      "phasesByName": {
+        "build": {
+          "tasksByName": {
+            "spfx-doctor": {
+              "taskPlugin": {
+                "pluginPackage": "@andrewconnell/heft-spfx-doctor-plugin"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "stylelint": {
+    "package": "@andrewconnell/heft-stylelint-plugin",
+    "homepage": "https://heftplugins.andrewconnell.com/plugins/stylelint/",
+    "heftJson": {
+      "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+      "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+      "phasesByName": {
+        "build": {
+          "tasksByName": {
+            "stylelint": {
+              "taskPlugin": {
+                "pluginPackage": "@andrewconnell/heft-stylelint-plugin"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "version-sync": {
+    "package": "@andrewconnell/heft-version-sync-plugin",
+    "homepage": "https://heftplugins.andrewconnell.com/plugins/version-sync/",
+    "heftJson": {
+      "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+      "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+      "phasesByName": {
+        "check-version": {
+          "tasksByName": {
+            "version-sync": {
+              "taskPlugin": {
+                "pluginPackage": "@andrewconnell/heft-version-sync-plugin"
+              }
+            }
+          }
+        },
+        "build": {
+          "phaseDependencies": [
+            "check-version"
+          ]
+        },
+        "package-solution": {
+          "phaseDependencies": [
+            "check-version"
+          ]
+        }
+      }
+    }
+  },
+  "webpack-config-dump": {
+    "package": "@andrewconnell/heft-webpack-config-dump-plugin",
+    "homepage": "https://heftplugins.andrewconnell.com/plugins/webpack-config-dump/",
+    "heftJson": {
+      "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+      "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+      "phasesByName": {
+        "build": {
+          "tasksByName": {
+            "webpack-config-dump": {
+              "taskPlugin": {
+                "pluginPackage": "@andrewconnell/heft-webpack-config-dump-plugin"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webpack-plugins": {
+    "package": "@andrewconnell/heft-webpack-plugins-plugin",
+    "homepage": "https://heftplugins.andrewconnell.com/plugins/webpack-plugins/",
+    "heftJson": {
+      "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+      "extends": "@microsoft/spfx-web-build-rig/profiles/default/config/heft.json",
+      "phasesByName": {
+        "build": {
+          "tasksByName": {
+            "webpack-plugins": {
+              "taskPlugin": {
+                "pluginPackage": "@andrewconnell/heft-webpack-plugins-plugin"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

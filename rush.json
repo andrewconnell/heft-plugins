@@ -135,6 +135,11 @@
         "@andrewconnell/heft-stylelint-plugin",
         "@andrewconnell/heft-version-sync-plugin"
       ]
+    },
+    {
+      "packageName": "@andrewconnell/heft-plugins",
+      "projectFolder": "packages/heft-plugins",
+      "reviewCategory": "plugins"
     }
   ]
 }
