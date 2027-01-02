@@ -29,6 +29,7 @@ Architecture decisions for this repo. Use the [template](0000-adr-template.md) f
 | [0026](0026-plugins-share-code-as-checked-copies.md) | Plugins share code as copies that a check keeps the same | Accepted |
 | [0027](0027-response-headers-come-from-a-shared-worker.md) | The site's response headers come from a shared Worker | Accepted |
 | [0028](0028-the-agent-skill-is-a-folder-that-reads-the-site.md) | The agent skill is a folder in this repo that reads the site | Accepted |
+| [0031](0031-packages-that-are-not-plugins-share-one-category.md) | Packages that are not plugins share one category | Proposed |
 
 - Design: [`issue-006-20261228-plugin-rollout-design.md`](../superpowers/specs/issue-006-20261228-plugin-rollout-design.md)
 - ADR rules: [`.claude/rules/ADR.md`](../../.claude/rules/ADR.md)
