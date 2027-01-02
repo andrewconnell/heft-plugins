@@ -3,6 +3,7 @@ import { Header } from "./components/Header";
 import { Home } from "./components/Home";
 import { PluginPage } from "./components/PluginPage";
 import { Container, textLink } from "./components/primitives";
+import { TextPage } from "./components/TextPage";
 import type { Page } from "./content/types";
 
 function NotFound() {
@@ -25,6 +26,7 @@ export function App({ page }: { page: Page }) {
       <main id="page:main">
         {page.kind === "home" && <Home plugins={page.plugins} />}
         {page.kind === "plugin" && <PluginPage plugin={page.plugin} />}
+        {page.kind === "text" && <TextPage page={page.page} />}
         {page.kind === "not-found" && <NotFound />}
       </main>
       <Footer analytics={page.analytics !== undefined} />

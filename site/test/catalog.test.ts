@@ -4,9 +4,11 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { pluginPage, siteLinks } from "../../scripts/plugin-rules.mts";
 import { loadCatalog } from "../src/content/catalog.ts";
-import { plainText } from "../src/content/markdown.ts";
+import { parseMarkdown, plainText } from "../src/content/markdown.ts";
 import type { NpmResult } from "../src/content/npm.ts";
-import { agentUrls, pageUrl } from "../src/content/site.ts";
+import type { Block } from "../src/content/types.ts";
+import { agentUrls, pageUrl, RUNBOOK_SECTION } from "../src/content/site.ts";
+import { renderPluginMarkdown } from "../src/generate/agents.ts";
 
 const REPO = join(import.meta.dirname, "../..");
 const FOLDER = "heft-plugins/stylelint-plugin";
@@ -41,6 +43,18 @@ describe("loadCatalog", () => {
     expect(plugins.map((plugin) => plugin.name).sort()).toEqual(
       released.map(([folder]) => (JSON.parse(readFileSync(join(REPO, folder, "package.json"), "utf8")) as { name: string }).name).sort(),
     );
+  });
+
+  it("writes every heading of a plugin's page in the page's Markdown", async () => {
+    const plugins = await loadCatalog(REPO, unknown, { unreleased: true });
+    expect(plugins.length).toBeGreaterThan(0);
+    for (const plugin of plugins) {
+      // as plain text, which is how the page's data has them
+      const written = new Set([...renderPluginMarkdown(plugin).matchAll(/^#{2,6} (.*)$/gm)].map((match) => plainText(parseMarkdown(match[1] ?? "", pageUrl()).flatMap((block) => (block.type === "paragraph" ? block.content : [])))));
+      const headings = (blocks: Block[]): string[] => blocks.flatMap((block) => (block.type === "heading" ? [plainText(block.content)] : []));
+      const shown = [...plugin.sections.flatMap(({ title, blocks }) => [title, ...headings(blocks)]), RUNBOOK_SECTION.title, ...headings(plugin.runbook.blocks)];
+      for (const heading of shown) expect(written, `${plugin.slug}: ${heading}`).toContain(heading);
+    }
   });
 
   it("takes what a page shows from the package files", async () => {
@@ -87,6 +101,15 @@ describe("loadCatalog", () => {
     const source = readFileSync(join(REPO, FOLDER, "RUNBOOK.md"), "utf8");
     expect(headings).toEqual([...source.matchAll(/^## (.*)$/gm)].map((match) => match[1]));
     expect(blocks[0]).toMatchObject({ type: "paragraph" });
+  });
+
+  it("has the runbook as a section of the page's Markdown, with every heading of the page", async () => {
+    const [plugin] = await loadCatalog(repoWith(), unknown);
+    const section = plugin?.runbookSection ?? "";
+    expect(section).not.toMatch(/^#{1,2} /m);
+    const headings = (plugin?.runbook.blocks ?? []).flatMap((block) => (block.type === "heading" ? [plainText(block.content)] : []));
+    expect(headings.length).toBeGreaterThan(3);
+    expect([...section.matchAll(/^### (.*)$/gm)].map((match) => match[1])).toEqual(headings);
   });
 
   it("gives the runbook to agents as it is, and says where the README is", async () => {

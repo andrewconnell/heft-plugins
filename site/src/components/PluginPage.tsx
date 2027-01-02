@@ -1,5 +1,5 @@
 import { contentsOf } from "../content/contents";
-import { npmUrl, shortName } from "../content/site";
+import { npmUrl, RUNBOOK_SECTION as RUNBOOK, shortName } from "../content/site";
 import type { PluginPage as Plugin } from "../content/types";
 import { CommandChip } from "./CommandChip";
 import { Contents } from "./Contents";
@@ -9,8 +9,6 @@ import { Facts } from "./Facts";
 import { Markdown } from "./Markdown";
 import { PluginSlug } from "./PluginSlug";
 import { Container, textLink } from "./primitives";
-
-const RUNBOOK = { id: "page:runbook", title: "Agent runbook" };
 
 export function PluginPage({ plugin }: { plugin: Plugin }) {
   const contents = contentsOf(plugin, RUNBOOK);
@@ -81,11 +79,11 @@ export function PluginPage({ plugin }: { plugin: Plugin }) {
                 {RUNBOOK.title}
               </h2>
               <p>
-                The steps that an AI agent follows to add this package to your project, with what it checks, what it asks you and how to undo it. Give your agent the prompt, which points to{" "}
+                {RUNBOOK.note[0]}
                 <a href="llms.txt" className={textLink}>
-                  the runbook as plain text
+                  {RUNBOOK.note[1]}
                 </a>
-                , or paste the runbook itself.
+                {RUNBOOK.note[2]}
               </p>
               <div className="flex flex-wrap gap-3">
                 <CopyButton showLabel value={plugin.agentPrompt} label="Copy agent prompt" event={{ name: "site/copy_agent_prompt", plugin: plugin.slug }} />

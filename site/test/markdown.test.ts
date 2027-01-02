@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { absoluteLinks, parseMarkdown } from "../src/content/markdown.ts";
+import { absoluteLinks, asSection, parseMarkdown } from "../src/content/markdown.ts";
 
 const BASE = "https://github.com/o/r/blob/main/heft-plugins/x-plugin/";
 const parse = (text: string) => parseMarkdown(text, BASE);
@@ -147,5 +147,20 @@ describe("absoluteLinks", () => {
   // rather than an index.md with a link that goes nowhere
   it.each(["[a]()", "[a](<b c.md>)"])("fails on %j, which it cannot rewrite", (text) => {
     expect(() => absoluteLinks(text, base)).toThrow(/link/);
+  });
+});
+
+describe("asSection", () => {
+  it("drops the title, and moves every other heading one level down", () => {
+    expect(asSection("# Runbook\n\nFor agents.\n\n## Steps\n\n1. One\n\n### After\n\nDone.\n")).toBe("For agents.\n\n### Steps\n\n1. One\n\n#### After\n\nDone.");
+  });
+
+  it("keeps a line of code that starts with #", () => {
+    const code = "```bash\n# not a heading\nnpm test\n```";
+    expect(asSection(`# Runbook\n\n## Check\n\n${code}\n`)).toBe(`### Check\n\n${code}`);
+  });
+
+  it("keeps a document without a title whole", () => {
+    expect(asSection("Text.\n\n## More `code`\n")).toBe("Text.\n\n### More `code`");
   });
 });

@@ -53,6 +53,49 @@ describe("renderPage", () => {
     }
   });
 
+  describe("the home page's JSON-LD", () => {
+    const home: Page = { kind: "home", plugins: [summary({ slug: "spfx-doctor" }), summary({ slug: "b", description: "</script><script>alert(1)" })] };
+    const block = /<script type="application\/ld\+json">(.*?)<\/script>/.exec(renderPage(TEMPLATE, "", home))?.[1] ?? "";
+    const graph = (JSON.parse(block) as { "@graph": Record<string, unknown>[] })["@graph"];
+    const node = (type: string): Record<string, unknown> | undefined => graph.find((entry) => entry["@type"] === type);
+
+    it("names the site, and the person who publishes it", () => {
+      expect(node("WebSite")).toMatchObject({
+        "@id": "https://heftplugins.andrewconnell.com/#website",
+        name: "Heft Plugins for SPFx",
+        url: "https://heftplugins.andrewconnell.com/",
+        publisher: { "@id": "https://www.andrewconnell.com/#person" },
+      });
+      expect(node("Person")).toEqual({ "@type": "Person", "@id": "https://www.andrewconnell.com/#person", name: "Andrew Connell", url: "https://www.andrewconnell.com/" });
+    });
+
+    it("lists the plugins as the cards do, in their order", () => {
+      expect(node("CollectionPage")).toMatchObject({
+        isPartOf: { "@id": "https://heftplugins.andrewconnell.com/#website" },
+        mainEntity: {
+          "@type": "ItemList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, url: "https://heftplugins.andrewconnell.com/plugins/spfx-doctor/", name: "SPFx Doctor" },
+            { "@type": "ListItem", position: 2, url: "https://heftplugins.andrewconnell.com/plugins/b/", name: "B" },
+          ],
+        },
+      });
+    });
+
+    it("points only to entities that the block has", () => {
+      const ids = new Set(graph.map((entry) => entry["@id"]));
+      const refs = [...block.matchAll(/\{"@id":"([^"]+)"\}/g)].map((match) => match[1]);
+      expect(refs.length).toBeGreaterThan(2);
+      for (const ref of refs) expect(ids).toContain(ref);
+    });
+
+    it("has no list without plugins, and is only on a page that it describes", () => {
+      expect(renderPage(TEMPLATE, "", { kind: "home", plugins: [] })).not.toContain("ItemList");
+      expect(renderPage(TEMPLATE, "", { kind: "plugin", plugin })).not.toContain("ld+json");
+      expect(renderPage(TEMPLATE, "", { kind: "not-found" })).not.toContain("ld+json");
+    });
+  });
+
   it("keeps the 404 page out of search engines", () => {
     const html = renderPage(TEMPLATE, "", { kind: "not-found" });
     expect(html).toContain('<meta name="robots" content="noindex" />');
@@ -66,10 +109,43 @@ describe("renderPage", () => {
 });
 
 it("lists every page in the sitemap", () => {
-  const urls = [...renderSitemap(["x", "y"]).matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]);
+  const urls = [...renderSitemap(["x", "y"], ["about"]).matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]);
   expect(urls).toEqual([
     "https://heftplugins.andrewconnell.com/",
     "https://heftplugins.andrewconnell.com/plugins/x/",
     "https://heftplugins.andrewconnell.com/plugins/y/",
+    "https://heftplugins.andrewconnell.com/about/",
   ]);
+});
+
+describe("a page about the site", () => {
+  const page: Page = { kind: "text", page: { slug: "contact", title: "Contact", description: "Where to ask.", type: "ContactPage", intro: [], sections: [] } };
+  const [head = "", body = ""] = renderPage(TEMPLATE, "", page).split("</head>");
+
+  it("has its own title, description and address", () => {
+    expect(head).toContain("<title>Contact | Heft Plugins for SPFx</title>");
+    expect(head).toContain('<meta name="description" content="Where to ask." />');
+    expect(head).toContain('<link rel="canonical" href="https://heftplugins.andrewconnell.com/contact/" />');
+  });
+
+  it("points agents to its Markdown and to the one llms.txt, in the head and in the body", () => {
+    for (const part of [head, body]) {
+      expect(part).toContain('href="https://heftplugins.andrewconnell.com/contact/index.md"');
+      expect(part).toContain('href="https://heftplugins.andrewconnell.com/llms.txt"');
+      expect(part).not.toContain("contact/llms.txt");
+    }
+  });
+
+  it("says in JSON-LD what kind of page it is, as part of the site", () => {
+    const block = /<script type="application\/ld\+json">(.*?)<\/script>/.exec(head)?.[1] ?? "";
+    const graph = (JSON.parse(block) as { "@graph": Record<string, unknown>[] })["@graph"];
+    expect(graph.map((node) => node["@type"])).toEqual(["WebSite", "ContactPage", "Person"]);
+    expect(graph[1]).toMatchObject({
+      "@id": "https://heftplugins.andrewconnell.com/contact/#webpage",
+      url: "https://heftplugins.andrewconnell.com/contact/",
+      name: "Contact",
+      isPartOf: { "@id": "https://heftplugins.andrewconnell.com/#website" },
+      author: { "@id": "https://www.andrewconnell.com/#person" },
+    });
+  });
 });

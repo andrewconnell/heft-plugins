@@ -12,9 +12,10 @@ import { pathToFileURL } from "node:url";
 import { ANALYTICS_TEST_IDS, analyticsFrom } from "../src/content/analytics.ts";
 import { loadCatalog } from "../src/content/catalog.ts";
 import { lookUp, type NpmLookup } from "../src/content/npm.ts";
-import { pluginPath } from "../src/content/site.ts";
+import { loadTextPage, loadTextPages } from "../src/content/pages.ts";
+import { pluginPath, TEXT_PAGES, textPagePath } from "../src/content/site.ts";
 import type { Page, PluginSummary } from "../src/content/types.ts";
-import { renderCatalog, renderIndex, renderPluginMarkdown, renderRobots } from "../src/generate/agents.ts";
+import { renderCatalog, renderHomeMarkdown, renderIndex, renderPluginMarkdown, renderRobots } from "../src/generate/agents.ts";
 import { renderPage, renderSitemap } from "../src/generate/page.ts";
 import { ensureChroma } from "./chroma.mts";
 import { colorPlugin } from "./highlight.mts";
@@ -32,9 +33,12 @@ const entry = pathToFileURL(join(root, ".build/ssr/entry-server.js")).href;
 const { render } = (await import(entry)) as { render: (page: Page) => string };
 const template = readFileSync(join(dist, "index.html"), "utf8");
 const analytics = analyticsFrom(process.env);
-const rendered: [path: string, content: Page][] = [];
-const writePage = (path: string, content: Page): void => {
-  const page: Page = analytics ? { ...content, analytics } : content;
+/** A page, or one that says something else in a build with analytics. */
+type Content = Page | ((withAnalytics: boolean) => Page);
+const contentFor = (content: Content, withAnalytics: boolean): Page => (typeof content === "function" ? content(withAnalytics) : content);
+const rendered: [path: string, content: Content][] = [];
+const writePage = (path: string, content: Content): void => {
+  const page: Page = { ...contentFor(content, analytics !== undefined), ...(analytics && { analytics }) };
   write(path, renderPage(template, render(page), page));
   rendered.push([path, content]);
 };
@@ -68,16 +72,25 @@ const summaries = plugins.map(
 writePage("index.html", { kind: "home", plugins: summaries });
 writePage("404.html", { kind: "not-found" });
 for (const entry of plugins) {
-  const { readme: _, ...plugin } = entry;
+  const { readme: _, runbookSection: __, ...plugin } = entry;
   const folder = pluginPath(plugin.slug).slice(1);
   writePage(`${folder}index.html`, { kind: "plugin", plugin });
   write(`${folder}index.md`, renderPluginMarkdown(entry));
   write(`${folder}llms.txt`, entry.runbook.markdown);
 }
-write("index.md", renderIndex(plugins));
-write("llms.txt", renderIndex(plugins));
+// the privacy page says what a build does, so it is read again for the copy with analytics
+for (const entry of TEXT_PAGES) {
+  writePage(`${textPagePath(entry.slug).slice(1)}index.html`, (withAnalytics) => {
+    const { markdown: _, ...page } = loadTextPage(root, entry, withAnalytics);
+    return { kind: "text", page };
+  });
+}
+const textPages = loadTextPages(root, analytics !== undefined);
+for (const { slug, markdown } of textPages) write(`${textPagePath(slug).slice(1)}index.md`, markdown);
+write("index.md", renderHomeMarkdown(plugins));
+write("llms.txt", renderIndex(plugins, textPages));
 write("catalog.json", renderCatalog(plugins));
-write("sitemap.xml", renderSitemap(plugins.map((plugin) => plugin.slug)));
+write("sitemap.xml", renderSitemap(plugins.map((plugin) => plugin.slug), textPages.map((page) => page.slug)));
 write("robots.txt", renderRobots());
 if (forTests) {
   const copy = join(root, ".build/analytics-dist");
@@ -85,7 +98,7 @@ if (forTests) {
   cpSync(dist, copy, { recursive: true });
   const testAnalytics = analyticsFrom({ SITE_ANALYTICS: "on", ...ANALYTICS_TEST_IDS });
   for (const [path, content] of rendered) {
-    const page: Page = { ...content, ...(testAnalytics && { analytics: testAnalytics }) };
+    const page: Page = { ...contentFor(content, true), ...(testAnalytics && { analytics: testAnalytics }) };
     write(path, renderPage(template, render(page), page), copy);
   }
 }
