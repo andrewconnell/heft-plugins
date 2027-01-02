@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CATEGORIES, PACKAGE_GROUP, pageSlug, publishedPackages, readJson, siteLinks } from "../../../scripts/plugin-rules.mts";
 import { faqOf } from "./faq.ts";
+import { howToOf, STEPS_TITLE } from "./howto.ts";
 import { absoluteLinks, asSection, parseMarkdown, plainText } from "./markdown.ts";
 import type { NpmLookup } from "./npm.ts";
 import { agentUrls, SITE } from "./site.ts";
@@ -92,7 +93,10 @@ function readRunbook(text: string, base: string, slug: string): Pick<CatalogPlug
   if (first?.type === "heading" && first.depth === 2) blocks.shift();
   const more = `## More\n\n- \`README.md\` of this package: ${agentUrls(slug).markdown}\n- Every plugin: ${agentUrls().runbook}\n`;
   const absolute = absoluteLinks(text, base);
-  return { runbook: { blocks, markdown: `${absolute.trimEnd()}\n\n${more}` }, runbookSection: asSection(absolute) };
+  const runbook = { blocks, markdown: `${absolute.trimEnd()}\n\n${more}` };
+  // fails here, with the file's name, and not when the page is written
+  if (!howToOf(runbook)) throw new Error(`the section "${STEPS_TITLE}" is missing`);
+  return { runbook, runbookSection: asSection(absolute) };
 }
 
 /** Runs `read`, and names the file when it fails. */

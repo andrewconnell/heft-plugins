@@ -8,21 +8,26 @@ const quote = (text: string): string => `'${text.replaceAll('\\', '\\\\').replac
 const GROWTH = 8;
 
 /**
- * How many times longer the search of `large` takes than that of `small`.
- * It takes the fastest of seven searches of each, in turns. One after the
- * other, the first text pays for code that is not compiled yet, and a busy
- * machine can slow every search of one text.
+ * How many times longer one search of `large` takes than `GROWTH` searches
+ * of `small`, which read as much text: about 1 when the time grows with the
+ * size, and about `GROWTH` when it grows with its square.
+ *
+ * It counts the time that the processor works for this process, because a
+ * busy machine makes a search wait, and a long search waits more often than
+ * a short one. It takes the fastest of seven turns, because the first turns
+ * pay for code that is not compiled yet.
  */
-function growthOf(small: string, large: string): number {
-  const fastest = { small: Infinity, large: Infinity };
-  const time = (text: string): number => {
-    const start = performance.now();
-    findMapObjects(text);
-    return performance.now() - start;
+function slowdownOf(small: string, large: string): number {
+  const time = (text: string, searches: number): number => {
+    const start = process.cpuUsage();
+    for (let search = 0; search < searches; search++) findMapObjects(text);
+    const { user, system } = process.cpuUsage(start);
+    return user + system;
   };
-  for (let round = 0; round < 7; round++) {
-    fastest.small = Math.min(fastest.small, time(small));
-    fastest.large = Math.min(fastest.large, time(large));
+  const fastest = { small: Infinity, large: Infinity };
+  for (let turn = 0; turn < 7; turn++) {
+    fastest.small = Math.min(fastest.small, time(small, GROWTH));
+    fastest.large = Math.min(fastest.large, time(large, 1));
   }
   return fastest.large / fastest.small;
 }
@@ -79,7 +84,7 @@ describe('findMapObjects', () => {
     it(`is quick for ${name}`, () => {
       const large = build(small * GROWTH);
       expect(findMapObjects(large)).toHaveLength(1);
-      expect(growthOf(build(small), large)).toBeLessThan(GROWTH * 3);
+      expect(slowdownOf(build(small), large)).toBeLessThan(3);
     });
   }
 });
