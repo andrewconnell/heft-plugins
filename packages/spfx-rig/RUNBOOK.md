@@ -55,7 +55,7 @@ It ends with a working build and an open pull request. It does not merge, deploy
    npx heft build --clean
    ```
 
-   Check: the build passes, and the output has a line that starts with each of `[check-version:version-sync]`, `[build:stylelint] Stylelint`, `[build:spfx-doctor] Checked` and `[lifecycle:build-metrics-plugin] Recorded this build`. The tasks of SPFx are still there, such as `[build:webpack]`.
+   Check: the build passes, and the output has a line that starts with each of `[check-version:version-sync]`, `[build:stylelint] Stylelint`, `[build:spfx-doctor] Checked` and `[lifecycle:build-metrics-plugin] Recorded this build`. The tasks of SPFx are still there, such as `[build:webpack]`. In a new SPFx project the line of `version-sync` is a warning, and the build passes with `Encountered 1 warning`: leave the versions as they are, unless the person asks.
 
    If it fails on lines that start with `[build:stylelint]`, or with `[check-version:version-sync]`, the rig works and found a problem: ask the person, as above. Findings of `[build:spfx-doctor]` do not fail the build: list them when you hand back.
 
@@ -63,7 +63,7 @@ It ends with a working build and an open pull request. It does not merge, deploy
 
    Check: the build fails, and names `src/_rig-check.scss` and `color-no-invalid-hex`. If the project's own Stylelint config does not turn on that rule, the build passes: say so when you hand back.
 
-1. Delete `src/_rig-check.scss`, and run the build once more. Check: the result is the same as in step 4.
+1. Delete `src/_rig-check.scss`, and run the build once more. Check: the build passes, with the same lines of the four plugins as in step 4.
 1. Run the project's production build, which is usually `npm run build`. Check: it passes, and `sharepoint/solution` has the `.sppkg` file if the script packages the solution.
 1. `git status`. Check: it does not list `temp/build-metrics.json`. SPFx projects ignore `temp` in Git. If it is listed, add `temp` to `.gitignore`.
 1. Commit `package.json`, the lockfile and `config/rig.json`, and `config/heft.json` if you changed it. Push, and open a pull request.
