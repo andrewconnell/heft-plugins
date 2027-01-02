@@ -149,6 +149,12 @@ test('a package that is not a Heft plugin needs a page, and nothing about Heft',
   assert.match(problems(editReadme((text) => text.replace(siteLinks('jest-config-spfx'), ''))).join(), /README\.md must have this line once/);
 });
 
+test('only a package that is not a Heft plugin can pack profiles, as a rig does', () => {
+  const profiles = editJson('package.json', (p) => { p.files.push('profiles/'); });
+  assert.deepEqual(problemsAfter((dir) => { asPackage(dir); profiles(dir); }, 'packages/jest-config-spfx'), []);
+  assert.match(problemsAfter(profiles).join(), /"files" must not include profiles\//);
+});
+
 test('accepts other ways to write the files list', () => {
   const change = editJson('package.json', (p) => { p.files = ['./lib', '!lib/**/*.spec.*', 'heft-plugin.json']; });
   assert.deepEqual(problemsAfter(change), []);

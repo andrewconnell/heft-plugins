@@ -9,6 +9,8 @@ import { publishedPackages } from './plugin-rules.mts';
 //   node scripts/pack.mts <output folder> [package folder...]
 
 const ALLOWED = /^(lib\/.+|heft-plugin\.json|package\.json|README\.md|RUNBOOK\.md|LICENSE)$/;
+/** A rig's config files. Only a package in packages/ can be a rig. */
+const RIG_FILES = /^profiles\/.+\.json$/;
 const COMPILED_TEST = /\.(spec|test)\./;
 
 interface PackResult {
@@ -33,7 +35,9 @@ export function packPackage(root: string, folder: string, out: string): string {
   if (main && !files.includes(main)) {
     throw new Error(`${folder}: ${main} is not in the package. Did the build run?`);
   }
-  const extra = files.filter((file) => !ALLOWED.test(file) || COMPILED_TEST.test(file));
+  const isRig = folder.startsWith('packages/');
+  const allowed = (file: string): boolean => ALLOWED.test(file) || (isRig && RIG_FILES.test(file));
+  const extra = files.filter((file) => !allowed(file) || COMPILED_TEST.test(file));
   if (extra.length > 0) throw new Error(`${folder}: npm should not get ${extra.join(', ')}`);
 
   return join(resolve(out), packed.filename);

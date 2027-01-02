@@ -16,7 +16,7 @@ Packages that are not Heft plugins, in `packages/`, meet every rule except those
 - The folder is a project in `rush.json`, and has an entry in `release-please-config.json` and in `.release-please-manifest.json`, where a new package starts at `0.0.0` **(checked)**
 - The package is `@andrewconnell/heft-<name>-plugin`, in `heft-plugins/<name>-plugin` **(checked)**
 - `package.json` has the same fields, in the same order, as the stylelint plugin's. Repository **(checked)** and issue links point to this repo. `homepage` is the plugin's page on the site **(checked)**
-- npm gets `lib/`, `heft-plugin.json`, `package.json`, `README.md`, `RUNBOOK.md` and `LICENSE`, and nothing else. Compiled tests stay out **(checked)**
+- npm gets `lib/`, `heft-plugin.json`, `package.json`, `README.md`, `RUNBOOK.md` and `LICENSE`, and nothing else. Compiled tests stay out **(checked)**. A rig in `packages/` also gets `profiles/`, with JSON files only, because Heft reads a rig's config files from that folder of the package **(checked)**
 - `LICENSE` is MIT, and names Andrew Connell as the copyright holder **(checked: the holder)**
 - No telemetry, and no install scripts (`preinstall`, `install`, `postinstall`, `prepare`) **(checked)**. The check knows common telemetry packages by name, so review still looks for others
 - No network calls, unless that is the plugin's purpose and its README says so
