@@ -1,7 +1,8 @@
 // The files for agents: llms.txt, a Markdown copy of each page, the
 // JSON catalog and robots.txt. The catalog has the runbooks.
 import type { CatalogPlugin } from "../content/catalog.ts";
-import { agentUrls, displayName, factsOf, npmUrl, pageUrl, RUNBOOK_SECTION, shortName, SITE } from "../content/site.ts";
+import type { LoadedTextPage } from "../content/pages.ts";
+import { agentUrls, displayName, factsOf, npmUrl, pageUrl, RUNBOOK_SECTION, shortName, SITE, textPageUrls } from "../content/site.ts";
 
 /** For every crawler. The same as on Andrew's other project sites. */
 const CONTENT_SIGNAL = "search=yes, ai-input=yes, ai-train=no";
@@ -25,7 +26,7 @@ function byCategory(plugins: CatalogPlugin[], line: (plugin: CatalogPlugin) => s
  * llms.txt. Its form is the one of https://llmstxt.org: a title, a
  * summary, and lists of links.
  */
-export function renderIndex(plugins: CatalogPlugin[]): string {
+export function renderIndex(plugins: CatalogPlugin[], textPages: LoadedTextPage[] = []): string {
   const line = (plugin: CatalogPlugin): string => {
     const { markdown, runbook } = agentUrls(plugin.slug);
     return `- [${shortName(plugin.name)}](${markdown}): ${describe(plugin)} SPFx ${plugin.spfx}. To add it, follow the [runbook](${runbook})`;
@@ -41,6 +42,9 @@ export function renderIndex(plugins: CatalogPlugin[]): string {
       `- [Source](${SITE.repoUrl}): the code of every plugin`,
       `- [Issues](${SITE.repoUrl}/issues): report a problem`,
     ].join("\n"),
+    ...(textPages.length > 0
+      ? ["## About this site", textPages.map(({ slug, title, description }) => `- [${title}](${textPageUrls(slug).markdown}): ${description}`).join("\n")]
+      : []),
   ].join("\n\n")}\n`;
 }
 

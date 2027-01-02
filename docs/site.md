@@ -1,6 +1,6 @@
 # The catalog site
 
-`site/` builds the site for `heftplugins.andrewconnell.com`: a home page with search and categories, and one page per plugin. It is its own npm package, outside the Rush workspace.
+`site/` builds the site for `heftplugins.andrewconnell.com`: a home page with search and categories, one page per plugin, and three pages about the site. It is its own npm package, outside the Rush workspace.
 
 ## Commands
 
@@ -48,6 +48,21 @@ The runbook's headings get ids that start with `runbook:`, because a README can 
 
 This also covers a plugin that is not released yet, so a problem fails the pull request that brings it. Pull requests test the site only when a file in `site/` or a file that the site shows or imports changes, as `scripts/affected.mts` lists.
 
+## About, contact and privacy pages
+
+`/about/`, `/contact/` and `/privacy/` say who is behind the site, where to ask, and what the site and the plugins record. Every page's footer links to them, and each is in the sitemap and in `llms.txt`, with an `index.md` beside it.
+
+| Part | Where |
+| --- | --- |
+| Text | `site/content/pages/<name>.md`: a `# ` title, then sections with `## ` headings. It can use the Markdown that a README can |
+| Description, footer label and schema.org type | `TEXT_PAGES` in `site/src/content/site.ts` |
+| The sentence about analytics, on the privacy page and in the footer | `ANALYTICS_NOTE` in the same file. The privacy page has it where its text says `{{analytics}}` |
+
+- **These pages speak for Andrew.** He reads a change to their text before it is merged. Write only what the code or he confirms: what the site stores, which services see a request, and where to send a report.
+- **The privacy page follows the build.** A build without analytics, such as a fork's, says that it runs none.
+- **No email address.** The contact page leads to GitHub issues and to the contact page of `www.andrewconnell.com`.
+- **To add a page,** add it to `TEXT_PAGES` and write its file. The build fails when the file has no title, or has a `{{mark}}` that it does not know.
+
 ## Code blocks
 
 Code has the colors and the buttons of `www.andrewconnell.com`. That site is built with Hugo, which colors code with [Chroma](https://github.com/alecthomas/chroma), so this site uses Chroma too (ADR [0022](adrs/0022-the-site-colors-code-with-chroma.md)).
@@ -72,7 +87,7 @@ Link previews of every page show `site/public/social.png`. Its source is `site/s
 
 ## Structured data
 
-The home page has JSON-LD, from `site/src/generate/jsonld.ts`. It names the site as a `WebSite` and Andrew Connell as its publisher, and lists the plugins as the cards do. The `@id` of the person is the one that `www.andrewconnell.com` uses, so the two sites name the same person. Add only values that the page shows.
+The home page has JSON-LD, from `site/src/generate/jsonld.ts`. It names the site as a `WebSite` and Andrew Connell as its publisher, and lists the plugins as the cards do. The pages about the site have an `AboutPage`, a `ContactPage` or a `WebPage` in place of the list. The `@id` of the person is the one that `www.andrewconnell.com` uses, so the two sites name the same person. Add only values that the page shows.
 
 ## Files for agents
 
@@ -80,11 +95,12 @@ The build writes these from the same data as the pages, so a new plugin needs no
 
 | File | What it is |
 | --- | --- |
-| `/llms.txt` | Every plugin by category: what it does, its page and its runbook |
+| `/llms.txt` | Every plugin by category: what it does, its page and its runbook. Then the pages about the site |
 | `/index.md` | The home page as Markdown: what each card says, by category |
 | `/catalog.json` | The same plugins as data |
 | `/plugins/<name>/index.md` | The plugin's page as Markdown, with the runbook as its last section |
 | `/plugins/<name>/llms.txt` | The runbook, with a link to the README at the end |
+| `/about/index.md`, `/contact/index.md`, `/privacy/index.md` | The pages about the site as Markdown |
 | `/robots.txt` | Allows every crawler. `Content-Signal` allows search and answers, and not training |
 
 Every page points to its Markdown and its runbook, in the head and in links that only agents see. Relative links in a README or a runbook become links to GitHub.

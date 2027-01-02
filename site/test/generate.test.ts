@@ -109,10 +109,43 @@ describe("renderPage", () => {
 });
 
 it("lists every page in the sitemap", () => {
-  const urls = [...renderSitemap(["x", "y"]).matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]);
+  const urls = [...renderSitemap(["x", "y"], ["about"]).matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]);
   expect(urls).toEqual([
     "https://heftplugins.andrewconnell.com/",
     "https://heftplugins.andrewconnell.com/plugins/x/",
     "https://heftplugins.andrewconnell.com/plugins/y/",
+    "https://heftplugins.andrewconnell.com/about/",
   ]);
+});
+
+describe("a page about the site", () => {
+  const page: Page = { kind: "text", page: { slug: "contact", title: "Contact", description: "Where to ask.", type: "ContactPage", intro: [], sections: [] } };
+  const [head = "", body = ""] = renderPage(TEMPLATE, "", page).split("</head>");
+
+  it("has its own title, description and address", () => {
+    expect(head).toContain("<title>Contact | Heft Plugins for SPFx</title>");
+    expect(head).toContain('<meta name="description" content="Where to ask." />');
+    expect(head).toContain('<link rel="canonical" href="https://heftplugins.andrewconnell.com/contact/" />');
+  });
+
+  it("points agents to its Markdown and to the one llms.txt, in the head and in the body", () => {
+    for (const part of [head, body]) {
+      expect(part).toContain('href="https://heftplugins.andrewconnell.com/contact/index.md"');
+      expect(part).toContain('href="https://heftplugins.andrewconnell.com/llms.txt"');
+      expect(part).not.toContain("contact/llms.txt");
+    }
+  });
+
+  it("says in JSON-LD what kind of page it is, as part of the site", () => {
+    const block = /<script type="application\/ld\+json">(.*?)<\/script>/.exec(head)?.[1] ?? "";
+    const graph = (JSON.parse(block) as { "@graph": Record<string, unknown>[] })["@graph"];
+    expect(graph.map((node) => node["@type"])).toEqual(["WebSite", "ContactPage", "Person"]);
+    expect(graph[1]).toMatchObject({
+      "@id": "https://heftplugins.andrewconnell.com/contact/#webpage",
+      url: "https://heftplugins.andrewconnell.com/contact/",
+      name: "Contact",
+      isPartOf: { "@id": "https://heftplugins.andrewconnell.com/#website" },
+      author: { "@id": "https://www.andrewconnell.com/#person" },
+    });
+  });
 });

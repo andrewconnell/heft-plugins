@@ -46,6 +46,12 @@ describe("renderIndex", () => {
   it("names the catalog", () => {
     expect(text).toContain(`(${SITE}/catalog.json)`);
   });
+
+  it("lists the pages about the site last, as Markdown, when it gets them", () => {
+    expect(text).not.toContain("## About this site");
+    const about = { slug: "about", title: "About", description: "What it is.", type: "AboutPage" as const, intro: [], sections: [], markdown: "" };
+    expect(renderIndex([plugin({ slug: "b" })], [about]).endsWith(`\n\n## About this site\n\n- [About](${SITE}/about/index.md): What it is.\n`)).toBe(true);
+  });
 });
 
 describe("renderHomeMarkdown", () => {

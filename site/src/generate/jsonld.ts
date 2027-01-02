@@ -1,6 +1,6 @@
 // A page's JSON-LD: one @graph whose entities point to each other by
 // @id. Every value comes from the data that the page shows.
-import { displayName, pageUrl, SITE } from "../content/site.ts";
+import { displayName, pageUrl, SITE, textPageUrls } from "../content/site.ts";
 import type { Page } from "../content/types.ts";
 
 type Node = Record<string, unknown>;
@@ -25,8 +25,23 @@ function siteNodes(): { website: Node; person: Node } {
 
 /** Undefined for a page that has no JSON-LD. */
 export function buildJsonLd(page: Page): { "@context": string; "@graph": Node[] } | undefined {
-  if (page.kind !== "home") return undefined;
+  if (page.kind !== "home" && page.kind !== "text") return undefined;
   const { website, person } = siteNodes();
+  if (page.kind === "text") {
+    const { slug, type, title, description } = page.page;
+    const url = textPageUrls(slug).page;
+    const node: Node = {
+      "@type": type,
+      "@id": `${url}#webpage`,
+      url,
+      name: title,
+      description,
+      inLanguage: SITE.language,
+      isPartOf: { "@id": WEBSITE },
+      author: { "@id": SITE.author.id },
+    };
+    return { "@context": "https://schema.org", "@graph": [website, node, person] };
+  }
   // the cards, in the order that the page shows them
   const list: Node = {
     "@type": "ItemList",
