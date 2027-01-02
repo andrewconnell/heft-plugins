@@ -1,0 +1,61 @@
+{
+  "name": "@andrewconnell/spfx-rig",
+  "description": "Microsoft's SharePoint Framework rig, with Stylelint, the SPFx doctor, version sync and build metrics already in the build.",
+  "category": "presets-and-tools",
+  "version": "0.0.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andrewconnell/heft-plugins.git",
+    "directory": "packages/spfx-rig"
+  },
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
+  "files": [
+    "profiles/",
+    "RUNBOOK.md"
+  ],
+  "scripts": {
+    "build": "heft build --clean",
+    "test": "heft test --clean",
+    "start": "heft build-watch"
+  },
+  "dependencies": {
+    "@andrewconnell/heft-build-metrics-plugin": "^0.1.0",
+    "@andrewconnell/heft-spfx-doctor-plugin": "^0.1.0",
+    "@andrewconnell/heft-stylelint-plugin": "^0.1.1",
+    "@andrewconnell/heft-version-sync-plugin": "^0.1.0"
+  },
+  "devDependencies": {
+    "@rushstack/heft": "1.4.3",
+    "@rushstack/heft-config-file": "0.20.22",
+    "@rushstack/heft-jest-plugin": "2.0.26",
+    "@rushstack/heft-typescript-plugin": "1.3.31",
+    "@rushstack/rig-package": "0.7.4",
+    "@rushstack/terminal": "0.24.12",
+    "@types/jest": "30.0.0",
+    "@types/node": "22.20.8",
+    "jest-environment-node": "~30.3.0",
+    "typescript": "5.9.3"
+  },
+  "peerDependencies": {
+    "@microsoft/spfx-web-build-rig": ">=1.22.0 <2.0.0",
+    "@rushstack/heft": ">=1.0.0 <2.0.0"
+  },
+  "keywords": [
+    "heft",
+    "rig",
+    "rig-package",
+    "rushstack",
+    "sharepoint-framework",
+    "spfx",
+    "stylelint"
+  ],
+  "homepage": "https://heftplugins.andrewconnell.com/plugins/spfx-rig/",
+  "bugs": {
+    "url": "https://github.com/andrewconnell/heft-plugins/issues"
+  },
+  "author": "Andrew Connell"
+}

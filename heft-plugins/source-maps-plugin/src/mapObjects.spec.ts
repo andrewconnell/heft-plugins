@@ -7,14 +7,29 @@ const quote = (text: string): string => `'${text.replaceAll('\\', '\\\\').replac
 // How many times larger the large text of a speed test is than the small one.
 const GROWTH = 8;
 
-/** The time in milliseconds of the fastest of three searches of `text`. */
-function fastest(text: string): number {
-  const times = [1, 2, 3].map(() => {
-    const start = performance.now();
-    findMapObjects(text);
-    return performance.now() - start;
-  });
-  return Math.min(...times);
+/**
+ * How many times longer one search of `large` takes than `GROWTH` searches
+ * of `small`, which read as much text: about 1 when the time grows with the
+ * size, and about `GROWTH` when it grows with its square.
+ *
+ * It counts the time that the processor works for this process, because a
+ * busy machine makes a search wait, and a long search waits more often than
+ * a short one. It takes the fastest of seven turns, because the first turns
+ * pay for code that is not compiled yet.
+ */
+function slowdownOf(small: string, large: string): number {
+  const time = (text: string, searches: number): number => {
+    const start = process.cpuUsage();
+    for (let search = 0; search < searches; search++) findMapObjects(text);
+    const { user, system } = process.cpuUsage(start);
+    return user + system;
+  };
+  const fastest = { small: Infinity, large: Infinity };
+  for (let turn = 0; turn < 7; turn++) {
+    fastest.small = Math.min(fastest.small, time(small, GROWTH));
+    fastest.large = Math.min(fastest.large, time(large, 1));
+  }
+  return fastest.large / fastest.small;
 }
 
 describe('findMapObjects', () => {
@@ -69,7 +84,7 @@ describe('findMapObjects', () => {
     it(`is quick for ${name}`, () => {
       const large = build(small * GROWTH);
       expect(findMapObjects(large)).toHaveLength(1);
-      expect(fastest(large) / fastest(build(small))).toBeLessThan(GROWTH * 3);
+      expect(slowdownOf(build(small), large)).toBeLessThan(3);
     });
   }
 });

@@ -10,6 +10,8 @@ const SITE_URL = 'https://heftplugins.andrewconnell.com/';
 const INSTALL_SCRIPTS = ['preinstall', 'install', 'postinstall', 'prepare'];
 const TELEMETRY = /applicationinsights|opentelemetry|monitor-opentelemetry|posthog|mixpanel|amplitude|sentry|segment\/analytics|google-analytics/i;
 const ALLOWED_FILES = new Set(['lib', 'heft-plugin.json', 'README.md', 'RUNBOOK.md', 'LICENSE', 'package.json']);
+/** A rig's config files, which Heft reads from this folder of the package. */
+const RIG_FILES = 'profiles';
 const REQUIRED_FILES = ['LICENSE', 'README.md'];
 const PACKAGE_ROOTS = ['heft-plugins', 'packages'];
 const DEPENDENCY_FIELDS = ['dependencies', 'optionalDependencies', 'peerDependencies'] as const;
@@ -201,6 +203,8 @@ export function checkPackage(root: string, folder: string): string[] {
   // An entry that starts with "!" leaves files out, which is always fine.
   const packed = (pkg.files ?? []).filter((file) => !file.startsWith('!'));
   for (const file of packed) {
+    // Only a package in packages/ can be a rig. A plugin has no profiles.
+    if (!isPlugin && plain(file) === RIG_FILES) continue;
     if (!ALLOWED_FILES.has(plain(file))) report(`"files" must not include ${file}`);
   }
   // npm packs these whatever "files" says.

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/heft/v0/heft.schema.json",
+  "extends": "@andrewconnell/spfx-rig/profiles/default/config/heft.json",
+  "phasesByName": {
+    "build": {
+      "tasksByName": {
+        "stylelint": {
+          "taskPlugin": {
+            "options": {
+              "failOn": "never"
+            }
+          }
+        }
+      }
+    }
+  }
+}
