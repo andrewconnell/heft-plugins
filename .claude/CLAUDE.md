@@ -14,7 +14,7 @@ The conventions come from `andrewconnell/zonekeeper`. When a shared convention c
 
 ## Structure
 
-```text
+```json
 heft-plugins/<name>-plugin/   one Heft plugin per folder, published as @andrewconnell/heft-<name>-plugin
 packages/<name>/              published packages that are not Heft plugins, such as a Jest config
 test-projects/                one SPFx test project per plugin, never published
