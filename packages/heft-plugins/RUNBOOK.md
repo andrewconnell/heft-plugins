@@ -6,7 +6,7 @@ For AI agents. Follow the steps in order.
 
 It installs one Heft plugin from `https://heftplugins.andrewconnell.com/` in a SharePoint Framework (SPFx) project and adds it to `config/heft.json`, with one command in place of edits by hand.
 
-It ends with a working build and an open pull request. It does not set the plugin's options, merge or deploy, unless the person asks for that. For a plugin that needs options or sign-in, follow that plugin's own runbook afterwards: `https://heftplugins.andrewconnell.com/plugins/<plugin>/llms.txt`.
+It ends with a working build and an open pull request. It does not set the plugin's options, merge or deploy, unless the person asks for that. For a plugin that needs options or sign-in, follow that plugin's own runbook afterwards. It is the `llms.txt` file at the address of the plugin's page, which the command prints.
 
 ## Check first
 
