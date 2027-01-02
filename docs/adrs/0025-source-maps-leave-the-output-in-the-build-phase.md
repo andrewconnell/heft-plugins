@@ -1,7 +1,8 @@
 ---
 number: "0025"
 title: Source maps leave the output in the build phase, and uploads never replace one
-status: Proposed
+status: Accepted
+approval_date: 2027-01-01
 ---
 
 # Source maps leave the output in the build phase, and uploads never replace one

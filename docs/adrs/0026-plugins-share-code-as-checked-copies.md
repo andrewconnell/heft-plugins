@@ -1,7 +1,8 @@
 ---
 number: "0026"
 title: Plugins share code as copies that a check keeps the same
-status: Proposed
+status: Accepted
+approval_date: 2027-01-01
 ---
 
 # Plugins share code as copies that a check keeps the same
