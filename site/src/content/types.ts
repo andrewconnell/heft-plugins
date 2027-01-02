@@ -73,7 +73,7 @@ export interface TextPage {
 }
 
 export type Page = (
-  | { kind: "home"; plugins: PluginSummary[] }
+  | { kind: "home"; plugins: PluginSummary[]; /** The questions under the plugins. See content/home.md. */ faq?: Section }
   | { kind: "plugin"; plugin: PluginPage }
   | { kind: "text"; page: TextPage }
   | { kind: "not-found" }

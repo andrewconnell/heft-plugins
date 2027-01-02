@@ -134,6 +134,32 @@ Change a rule for the project, in the `eslint.config.js` of SPFx 1.24. Add this 
 - **`heft build: error: Unrecognized arguments: --fix.`** That option belongs to the SPFx lint task. Run `npx eslint src --fix`.
 - **`heft start` does not notice a change** to a file that your config loads, such as shared rules. Start it again.
 
+## FAQ
+
+### Does the ESLint plugin replace the lint task of SPFx?
+
+Yes. `@andrewconnell/heft-eslint-plugin` takes the place of the lint task of SharePoint Framework (SPFx). In `config/heft.json`, the task name `lint` and the line with `$taskPlugin.inheritanceType` together turn off the SPFx lint task, and every other task of the build stays as it is.
+
+### Which version of ESLint does the ESLint plugin use?
+
+`@andrewconnell/heft-eslint-plugin` uses the ESLint version and the config that the project already has, so the build and your editor report the same problems. The plugin does not bring ESLint.
+
+It supports ESLint 8 with either kind of config, and ESLint 9 and 10 with `eslint.config.js`.
+
+### Does the ESLint plugin lint in heft start?
+
+Yes. In `heft start` and `heft build-watch`, `@andrewconnell/heft-eslint-plugin` lints at the start, and again when a file that ESLint checks, the ESLint config, `tsconfig.json` or `package.json` changes. The lint task of SPFx does nothing in `heft start`.
+
+### Can I lint only production builds of an SPFx project?
+
+Yes. Set the `runIn` option of `@andrewconnell/heft-eslint-plugin` to `"production"`, and only a build with `--production` lints. Nothing lints the other builds, because the SPFx lint task is off too, and they say so in one line.
+
+### Do lint warnings fail the build with the ESLint plugin?
+
+Not by default. The `failOn` option of `@andrewconnell/heft-eslint-plugin` is `"error"` unless you set it, and `"warning"` fails the build on errors and warnings. With `"never"`, the plugin reports what ESLint finds as warnings.
+
+A missing ESLint, and a config that ESLint cannot use, always fail the build.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24

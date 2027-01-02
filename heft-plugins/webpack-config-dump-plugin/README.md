@@ -131,6 +131,36 @@ Write to another folder. In `config/heft.json`:
 - **An old file stays** when you change `outputFolder`, or no longer run that kind of build. `heft clean` does not remove it. Delete the folder.
 - **A setting that is not secret is `[hidden]`.** Its name looks like a secret, its text mentions one, or its text is also the value of an environment variable whose name looks like a secret.
 
+## FAQ
+
+### How do I see the webpack config of an SPFx project?
+
+SharePoint Framework (SPFx) projects have no `webpack.config.js`. The build creates the config, and patches and plugins change it. `@andrewconnell/heft-webpack-config-dump-plugin` is a Heft plugin that writes the final config to a JSON file in `temp/webpack/config` in every build.
+
+### Does the webpack config dump plugin change the SPFx build?
+
+No. `@andrewconnell/heft-webpack-config-dump-plugin` does not change the webpack config. It only writes the config to a file.
+
+The file is for people. It cannot be used as a webpack config, because JSON has no functions or regular expressions, so the plugin writes these as text.
+
+### Does the dumped webpack config show changes from spfx-customize-webpack.js and webpack-patch.json?
+
+Yes. The file that `@andrewconnell/heft-webpack-config-dump-plugin` writes has the config after SPFx, the project's `config/spfx-customize-webpack.js` and `config/webpack-patch.json`, and other Heft plugins changed it.
+
+Some changes come later and are not in the file, such as the defaults that webpack adds for settings that nobody set, and changes that a webpack plugin makes when webpack starts it.
+
+### Are secrets written to the dumped webpack config file?
+
+`@andrewconnell/heft-webpack-config-dump-plugin` replaces values that can be a secret with `[hidden]`, such as the values in `DefinePlugin` and values with a name that has `password`, `token` or `secret` in it. There is no option to show them.
+
+The plugin cannot find every secret, because it goes by names and by what is around a value. The file also has the paths of your computer, so read it before you share it.
+
+### Which file has the webpack config of a production build or of heft start?
+
+`@andrewconnell/heft-webpack-config-dump-plugin` writes one file for each kind of build, in `temp/webpack/config` by default. `heft build --production` writes `webpack.json`, `heft build` and `heft build-watch` write `webpack.dev.json`, `heft start` writes `webpack.dev.serve.json`, and `heft start --production` writes `webpack.serve.json`.
+
+Webpack gets its config once, so `heft start` and `heft build-watch` write the file once. Start them again after you change the config.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24

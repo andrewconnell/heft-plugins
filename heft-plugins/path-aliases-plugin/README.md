@@ -184,6 +184,28 @@ SPFx 1.22 does not create `temp/static-asset-ts`. Leave that path out there.
 - **`The "tsconfig" option … does not exist`:** the path starts at the project folder, not at `config`.
 - **`The bundle has no aliases: this phase has no webpack task …`** The build passes. Move the task to the phase that runs webpack, which is `build` in SPFx projects.
 
+## FAQ
+
+### Why do tsconfig.json path aliases not work in a SharePoint Framework bundle?
+
+TypeScript accepts an alias from `paths`, but writes the import to its output as it is. In an SPFx project that builds with Heft, webpack then stops with `Module not found: Error: Can't resolve`. `@andrewconnell/heft-path-aliases-plugin` reads `paths` in `tsconfig.json` and gives the same aliases to webpack, so that you write each one only once.
+
+### Do the path aliases also work in Jest tests of an SPFx project?
+
+Yes, with one more line. Jest does not use webpack, so add `"resolver": "@andrewconnell/heft-path-aliases-plugin/jest-resolver"` to `config/jest.config.json`. The task in `config/heft.json` is needed too, because it writes the aliases to the file that the resolver reads.
+
+### Does the path aliases plugin replace the aliases in my own webpack settings?
+
+No. `config/webpack-patch.json` and `config/spfx-customize-webpack.js` run after `@andrewconnell/heft-path-aliases-plugin`. An alias that they set in `resolve.alias` wins over the same one in `tsconfig.json`.
+
+### Do I have to start heft start again after I change a path alias?
+
+Yes. In watch mode, `@andrewconnell/heft-path-aliases-plugin` reads `tsconfig.json` once, and so does TypeScript. After you change `paths`, stop `heft start` or `heft build-watch` and start it again. New files in the folder of an alias are found without a restart.
+
+### Do the path aliases work in Sass files?
+
+No. `@andrewconnell/heft-path-aliases-plugin` gives the aliases to webpack, and Sass reads `@use '@Styles/colors'` in a `.scss` file before webpack. Use a relative path there.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24

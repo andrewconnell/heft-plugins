@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { filterPlugins } from "../browser/search";
 import { displayName, pluginPath, shortName, SITE } from "../content/site";
-import type { PluginSummary } from "../content/types";
+import type { PluginSummary, Section } from "../content/types";
 import { Facts } from "./Facts";
 import { Icon } from "./Icon";
+import { Markdown } from "./Markdown";
 import { Container, inlineCode, textLink } from "./primitives";
 
 function Card({ plugin }: { plugin: PluginSummary }) {
@@ -98,7 +99,7 @@ function Catalog({ plugins }: { plugins: PluginSummary[] }) {
   );
 }
 
-export function Home({ plugins }: { plugins: PluginSummary[] }) {
+export function Home({ plugins, faq }: { plugins: PluginSummary[]; faq?: Section | undefined }) {
   return (
     <Container>
       <section className="max-w-3xl pt-14 pb-12 sm:pt-20">
@@ -120,6 +121,14 @@ export function Home({ plugins }: { plugins: PluginSummary[] }) {
           </p>
         )}
       </section>
+      {faq && (
+        <section aria-labelledby={faq.id} className="mt-16 max-w-3xl space-y-4 leading-relaxed wrap-anywhere text-muted">
+          <h2 id={faq.id} className="text-2xl font-semibold tracking-tight text-content">
+            {faq.title}
+          </h2>
+          <Markdown blocks={faq.blocks} />
+        </section>
+      )}
     </Container>
   );
 }

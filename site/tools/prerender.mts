@@ -12,7 +12,7 @@ import { pathToFileURL } from "node:url";
 import { ANALYTICS_TEST_IDS, analyticsFrom } from "../src/content/analytics.ts";
 import { loadCatalog } from "../src/content/catalog.ts";
 import { lookUp, type NpmLookup } from "../src/content/npm.ts";
-import { loadTextPage, loadTextPages } from "../src/content/pages.ts";
+import { loadHomeFaq, loadTextPage, loadTextPages } from "../src/content/pages.ts";
 import { pluginPath, TEXT_PAGES, textPagePath } from "../src/content/site.ts";
 import type { Page, PluginSummary } from "../src/content/types.ts";
 import { renderCatalog, renderHomeMarkdown, renderIndex, renderPluginMarkdown, renderRobots } from "../src/generate/agents.ts";
@@ -69,7 +69,8 @@ const summaries = plugins.map(
     ...(downloads === undefined ? {} : { downloads }),
   }),
 );
-writePage("index.html", { kind: "home", plugins: summaries });
+const homeFaq = loadHomeFaq(root);
+writePage("index.html", { kind: "home", plugins: summaries, faq: homeFaq.section });
 writePage("404.html", { kind: "not-found" });
 for (const entry of plugins) {
   const { readme: _, runbookSection: __, ...plugin } = entry;
@@ -87,7 +88,7 @@ for (const entry of TEXT_PAGES) {
 }
 const textPages = loadTextPages(root, analytics !== undefined);
 for (const { slug, markdown } of textPages) write(`${textPagePath(slug).slice(1)}index.md`, markdown);
-write("index.md", renderHomeMarkdown(plugins));
+write("index.md", renderHomeMarkdown(plugins, homeFaq.markdown));
 write("llms.txt", renderIndex(plugins, textPages));
 write("catalog.json", renderCatalog(plugins));
 write("sitemap.xml", renderSitemap(plugins.map((plugin) => plugin.slug), textPages.map((page) => page.slug)));

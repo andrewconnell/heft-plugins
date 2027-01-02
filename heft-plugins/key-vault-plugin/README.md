@@ -221,6 +221,34 @@ To use two vaults, add a second task with another name in `check-env`. Let `env-
 > [!WARNING]
 > Azure Identity, the sign-in library, has its own log, which the variable `AZURE_LOG_LEVEL` turns on. With `info` or `verbose`, **that log can contain an access token**, for example when Azure PowerShell or the Azure CLI answers in an unexpected form. Never turn it on in CI, and never share its output. The plugin cannot filter it. The secrets from the vault do not pass through that library.
 
+## FAQ
+
+### How does the Key Vault plugin sign in to Azure?
+
+`@andrewconnell/heft-key-vault-plugin` uses `DefaultAzureCredential` of Azure Identity, Microsoft's library, so it signs in with the Azure sign-in that you already have, such as `az login`. There is no option for a key or a password.
+
+The account needs the role **Key Vault Secrets User** on the vault, or the secret permission **Get** if the vault uses access policies.
+
+### Does the Key Vault plugin write secrets to a file or to the build output?
+
+No. `@andrewconnell/heft-key-vault-plugin` prints the names of variables and secrets, never a value, and writes nothing to a file. It sets the secrets as environment variables for that build only.
+
+Every later task, script and package that runs in the same build can read the variables, as with any environment variable. Load only what the build needs.
+
+### Can I use a secret from Azure Key Vault in the code of an SPFx web part?
+
+No. Use the variables that `@andrewconnell/heft-key-vault-plugin` sets in the build only, never in the code of the solution. If they go to webpack's `DefinePlugin`, the values are plain text in the public bundle, and everyone who can open the page can read them.
+
+### Does everyone who builds the project need access to the vault?
+
+No. `@andrewconnell/heft-key-vault-plugin` does not ask the vault for a secret when its variable already has a value. When every variable has a value, nobody has to sign in, and the plugin makes no connection, so someone without access to the vault can set the variables by hand.
+
+### Which network connections does the Key Vault plugin make?
+
+`@andrewconnell/heft-key-vault-plugin` connects to your vault and, to sign in, to Microsoft Entra or the place where an Azure machine gives tokens. It collects no data.
+
+The plugin sends its token only to the address of a vault in Azure, Azure Government or Azure operated by 21Vianet, and never follows a redirect.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24
