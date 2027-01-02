@@ -174,6 +174,32 @@ export type OrderPage = IPage<IOrder>;
 - **`Can be null in the API. Not compared, because strictNullChecks is off in tsconfig.json`** New SPFx projects have `strict` on. Turn on `strictNullChecks` to compare `null`.
 - **The check passes, and the API returns something else.** The plugin compares the type with the file, and not with the API. Update the file when the API changes.
 
+## FAQ
+
+### Does the API contract plugin call my API or need network access?
+
+No. `@andrewconnell/heft-api-contract-plugin` makes no network calls. It reads the OpenAPI file that is in the project, and never opens a file or an address that the OpenAPI file names.
+
+The plugin compares the TypeScript type with the file, and not with the API. Update the file when the API changes.
+
+### Does the API contract plugin generate TypeScript types from the OpenAPI file?
+
+No. `@andrewconnell/heft-api-contract-plugin` generates no code. It compares the interfaces, type aliases, classes and enums that you wrote with the schemas in `components.schemas` of the OpenAPI file, and uses the project's own TypeScript and `tsconfig.json` to read them.
+
+### Does the API contract plugin fail the SPFx build, or only warn?
+
+`@andrewconnell/heft-api-contract-plugin` fails the build when a value that the API describes does not fit the type. Examples are a field of the API that the type does not have, a different type such as `number` and `string`, and a `null` that the type does not accept.
+
+Other differences pass and are listed in the output, such as a field that is optional in the API and required in the type. A field that the plugin cannot compare gives a warning with `not compared`, and the build passes.
+
+### Does the API contract check run in `heft start` and in production builds?
+
+Yes. The check of `@andrewconnell/heft-api-contract-plugin` runs in development and production builds. While `heft start` runs, it checks again only when a type file, a file that it imports, `tsconfig.json` or the OpenAPI file changes. Files in `node_modules` are not watched.
+
+### Which OpenAPI versions does the API contract plugin read?
+
+`@andrewconnell/heft-api-contract-plugin` reads OpenAPI 3.0 and 3.1 files in JSON or YAML, and 3.2, which has the schemas of 3.1. A Swagger 2.0 file fails the build, and so does a `$ref` to another file or an address.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24

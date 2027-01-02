@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { Page } from "../src/content/types.ts";
+import type { Block, Inline, Page, Section } from "../src/content/types.ts";
 import { renderPage, renderSitemap } from "../src/generate/page.ts";
 import { summary } from "./plugins.ts";
 
@@ -91,8 +91,98 @@ describe("renderPage", () => {
 
     it("has no list without plugins, and is only on a page that it describes", () => {
       expect(renderPage(TEMPLATE, "", { kind: "home", plugins: [] })).not.toContain("ItemList");
-      expect(renderPage(TEMPLATE, "", { kind: "plugin", plugin })).not.toContain("ld+json");
       expect(renderPage(TEMPLATE, "", { kind: "not-found" })).not.toContain("ld+json");
+    });
+  });
+
+  describe("a plugin page's JSON-LD", () => {
+    const question = (text: string): Block => ({ type: "heading", depth: 3, id: text, content: [{ type: "text", text }] });
+    const paragraph = (...content: Inline[]): Block => ({ type: "paragraph", content });
+    const faq: Section = {
+      id: "faq",
+      title: "FAQ",
+      blocks: [
+        question("Does it fail the build?"),
+        paragraph({ type: "text", text: "Yes, with " }, { type: "code", text: "failOnError" }, { type: "text", text: "." }),
+        paragraph({ type: "text", text: "A </script> stays text." }),
+        question("Is it free?"),
+        paragraph({ type: "link", href: "https://example.com/", content: [{ type: "text", text: "Yes" }] }),
+      ],
+    };
+    const page = (sections: Section[]): Page => ({
+      kind: "plugin",
+      plugin: { ...plugin, ...summary({ slug: "bundle-size", category: { id: "webpack", label: "Webpack" }, version: "1.2.3" }), sourceUrl: "https://github.com/andrewconnell/heft-plugins/tree/main/heft-plugins/bundle-size-plugin", sections },
+    });
+    const graphOf = (sections: Section[]): Record<string, unknown>[] => {
+      const block = /<script type="application\/ld\+json">(.*?)<\/script>/.exec(renderPage(TEMPLATE, "", page(sections)))?.[1] ?? "";
+      return (JSON.parse(block) as { "@graph": Record<string, unknown>[] })["@graph"];
+    };
+    const url = "https://heftplugins.andrewconnell.com/plugins/bundle-size/";
+
+    it("describes the page, the links above its title and the package", () => {
+      const graph = graphOf([]);
+      expect(graph.map((node) => node["@type"])).toEqual(["WebSite", "WebPage", "BreadcrumbList", "SoftwareSourceCode", "Person"]);
+      expect(graph[1]).toMatchObject({
+        "@id": `${url}#webpage`,
+        url,
+        name: "heft-bundle-size-plugin",
+        isPartOf: { "@id": "https://heftplugins.andrewconnell.com/#website" },
+        breadcrumb: { "@id": `${url}#breadcrumb` },
+        mainEntity: { "@id": `${url}#software` },
+      });
+      expect(graph[2]?.itemListElement).toEqual([
+        { "@type": "ListItem", position: 1, name: "All plugins", item: "https://heftplugins.andrewconnell.com/" },
+        { "@type": "ListItem", position: 2, name: "Webpack", item: "https://heftplugins.andrewconnell.com/?category=webpack" },
+        { "@type": "ListItem", position: 3, name: "heft-bundle-size-plugin", item: url },
+      ]);
+      expect(graph[3]).toMatchObject({
+        "@id": `${url}#software`,
+        name: "@andrewconnell/heft-bundle-size-plugin",
+        version: "1.2.3",
+        codeRepository: "https://github.com/andrewconnell/heft-plugins/tree/main/heft-plugins/bundle-size-plugin",
+        sameAs: "https://www.npmjs.com/package/@andrewconnell/heft-bundle-size-plugin",
+        author: { "@id": "https://www.andrewconnell.com/#person" },
+      });
+    });
+
+    it("has the questions of the FAQ section, with their answers as text", () => {
+      const graph = graphOf([{ id: "install", title: "Install", blocks: [] }, faq]);
+      expect(graph.map((node) => node["@type"])).toEqual(["WebSite", "WebPage", "BreadcrumbList", "SoftwareSourceCode", "FAQPage", "Person"]);
+      expect(graph[4]).toMatchObject({
+        "@id": `${url}#faq`,
+        isPartOf: { "@id": `${url}#webpage` },
+        mainEntity: [
+          { "@type": "Question", name: "Does it fail the build?", acceptedAnswer: { "@type": "Answer", text: "Yes, with failOnError.\n\nA </script> stays text." } },
+          { "@type": "Question", name: "Is it free?", acceptedAnswer: { "@type": "Answer", text: "Yes" } },
+        ],
+      });
+    });
+
+    it("points only to entities that the block has", () => {
+      const graph = graphOf([faq]);
+      const ids = new Set(graph.map((entry) => entry["@id"]));
+      const refs = [...JSON.stringify(graph).matchAll(/\{"@id":"([^"]+)"\}/g)].map((match) => match[1]);
+      expect(refs.length).toBeGreaterThan(5);
+      for (const ref of refs) expect(ids).toContain(ref);
+    });
+  });
+
+  it("gives the home page the questions that it shows", () => {
+    const faq: Section = {
+      id: "faq",
+      title: "FAQ",
+      blocks: [
+        { type: "heading", depth: 3, id: "free", content: [{ type: "text", text: "Are the plugins free?" }] },
+        { type: "paragraph", content: [{ type: "text", text: "Yes." }] },
+      ],
+    };
+    const block = /<script type="application\/ld\+json">(.*?)<\/script>/.exec(renderPage(TEMPLATE, "", { kind: "home", plugins: [], faq }))?.[1] ?? "";
+    const graph = (JSON.parse(block) as { "@graph": Record<string, unknown>[] })["@graph"];
+    expect(graph.map((node) => node["@type"])).toEqual(["WebSite", "CollectionPage", "FAQPage", "Person"]);
+    expect(graph[2]).toMatchObject({
+      "@id": "https://heftplugins.andrewconnell.com/#faq",
+      isPartOf: { "@id": "https://heftplugins.andrewconnell.com/#webpage" },
+      mainEntity: [{ "@type": "Question", name: "Are the plugins free?", acceptedAnswer: { "@type": "Answer", text: "Yes." } }],
     });
   });
 

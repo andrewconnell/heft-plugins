@@ -38,6 +38,24 @@ export function factsOf({ version, spfx, downloads }: { version: string; spfx: s
   return [`v${version}`, `SPFx ${spfx}`, ...(downloads ? [`${downloads.toLocaleString("en-US")} downloads last month`] : [])];
 }
 
+/** What the home page says under the heading of the packages that are not Heft plugins. */
+export const PACKAGE_GROUP_NOTE = "Packages for an SPFx project that are not Heft plugins. Each one's page says how to set it up.";
+
+/**
+ * How many plugins and how many other packages a list has, in the words of
+ * the home page: "20 plugins and 1 preset or tool". It leaves the other
+ * packages out when there are none, and the plugins when there are only
+ * other packages.
+ */
+export function countOf(list: { category: { notPlugins?: true } }[]): string {
+  const others = list.filter(({ category }) => category.notPlugins).length;
+  const plugins = list.length - others;
+  return [
+    ...(plugins > 0 || others === 0 ? [plugins === 1 ? "1 plugin" : `${plugins} plugins`] : []),
+    ...(others > 0 ? [others === 1 ? "1 preset or tool" : `${others} presets and tools`] : []),
+  ].join(" and ");
+}
+
 /**
  * The pages about the site, in the order of the footer. The text of each
  * is in content/pages/<slug>.md. See docs/site.md.

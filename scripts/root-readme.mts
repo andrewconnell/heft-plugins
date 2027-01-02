@@ -1,18 +1,27 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CATEGORIES, pageSlug, pluginPage, publishedPackages, readJson } from './plugin-rules.mts';
+import { CATEGORIES, PACKAGE_GROUP, pageSlug, pluginPage, publishedPackages, readJson } from './plugin-rules.mts';
 
 // Checks that the README.md of the repo lists every released package.
 // root-readme.test.mts runs it on every pull request.
 
-/** The table rows below a `### ` heading, up to the next heading. */
+/** The table rows below a heading such as `### Webpack`, up to the next heading. */
 function tableRows(markdown: string, heading: string): string[] {
   const lines = markdown.split('\n');
-  const start = lines.indexOf(`### ${heading}`);
+  const start = lines.indexOf(heading);
   if (start < 0) return [];
   const after = lines.slice(start + 1);
   const end = after.findIndex((line) => /^#{1,3} /.test(line));
   return after.slice(0, end < 0 ? undefined : end).filter((line) => line.startsWith('|'));
+}
+
+/**
+ * The heading that a category's rows are under. A category of plugins is
+ * a `### ` heading under "Plugins". The group of packages that are not
+ * Heft plugins is a section of its own.
+ */
+function headingOf(category: keyof typeof CATEGORIES): string {
+  return `${category === PACKAGE_GROUP ? '##' : '###'} ${CATEGORIES[category]}`;
 }
 
 /**
@@ -31,10 +40,10 @@ export function checkRootReadme(root: string): string[] {
       const { name, category } = readJson<{ name: string; category: keyof typeof CATEGORIES }>(join(root, folder, 'package.json'));
       const page = pluginPage(pageSlug(folder));
       const links = [page, `${page}llms.txt`, `https://www.npmjs.com/package/${name}`];
-      const heading = CATEGORIES[category];
+      const heading = headingOf(category);
       const missing = tableRows(readme, heading)
         .map((row) => links.filter((link) => !row.includes(`](${link})`)))
         .reduce((best, links) => (links.length < best.length ? links : best), links);
-      return missing.length === 0 ? [] : [`README.md: the row of ${name} under "### ${heading}" must link to ${missing.join(', ')}`];
+      return missing.length === 0 ? [] : [`README.md: the row of ${name} under "${heading}" must link to ${missing.join(', ')}`];
     });
 }

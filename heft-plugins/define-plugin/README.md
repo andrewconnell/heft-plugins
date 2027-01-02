@@ -173,6 +173,32 @@ An error of this plugin fails the `webpack` task, so it starts with `[build:webp
 - **`Cannot find name 'WEBPACK__…'` from TypeScript:** declare it, as in [Configure](#configure).
 - **A webpack error shows a value.** Webpack prints the text of an `import()` that it cannot find, and that text can come from a variable.
 
+## FAQ
+
+### Can I put an API key or another secret in the bundle with the define plugin?
+
+No. `@andrewconnell/heft-define-plugin` puts the values in the bundle of a SharePoint Framework (SPFx) project as plain text, and everyone who can open the page can read them. Never use it for passwords, API keys, client secrets, connection strings or tokens.
+
+### How do I use webpack's DefinePlugin in an SPFx project that builds with Heft?
+
+Add `@andrewconnell/heft-define-plugin` to `config/heft.json`. The plugin uses the `DefinePlugin` of the webpack that SPFx runs, and the code gets every environment variable whose name starts with `WEBPACK__`, under the same name.
+
+In a project that builds with gulp, `DefinePlugin` is configured in `gulpfile.js`, and such a project cannot use this plugin.
+
+### Does the define plugin fail the build when an environment variable is not set?
+
+Only when the variable is in the `required` option of `@andrewconnell/heft-define-plugin`. Then a variable that is not set, or is empty, fails the build.
+
+Without `required`, the build passes. A variable in `map` that is not set is `undefined` in the code, and a name with the prefix that is not set does not exist, so the code fails in the browser with a `ReferenceError`.
+
+### Do I have to start heft start again after I change an environment variable?
+
+Yes. `@andrewconnell/heft-define-plugin` reads the variables and the `envFile` once, when webpack gets its config. After you change the file or a variable, stop `heft start` or `heft build-watch` and start it again.
+
+### Do unit tests in Jest get the variables of the define plugin?
+
+No. Webpack replaces the names when it creates the bundle, and unit tests in Jest do not use webpack. Set the names that `@andrewconnell/heft-define-plugin` gives to the code on `globalThis` in the tests.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24

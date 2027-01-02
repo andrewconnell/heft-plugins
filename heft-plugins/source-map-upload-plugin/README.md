@@ -242,6 +242,30 @@ Builds of pull requests should not upload. Run `npx heft build --clean` there, w
 > [!WARNING]
 > Azure Identity, the sign-in library, has its own log, which the variable `AZURE_LOG_LEVEL` turns on. With `info` or `verbose`, **that log can contain an access token**, for example when the Azure CLI or Azure PowerShell answers in an unexpected form. Never turn it on in CI, and never share its output. The plugin cannot filter it.
 
+## FAQ
+
+### Does the source map upload plugin upload in development builds or in heft start?
+
+No. `@andrewconnell/heft-source-map-upload-plugin` uploads only in `heft build --production`, and then removes the maps from `dist` and `release`. In `heft build` without `--production`, and in `heft start` and `heft build-watch`, also with `--production`, it does nothing and the maps stay.
+
+### What happens to the source maps when an upload to Azure Storage fails?
+
+The build fails, and every map stays in `dist`. `@andrewconnell/heft-source-map-upload-plugin` deletes a map only after Azure has confirmed every one of them, so do not publish the whole `dist` folder after a failed build.
+
+Maps that were uploaded before the failure stay in the container. Fix the cause and build again.
+
+### Does the source map upload plugin need a storage account key or a SAS token?
+
+No. `@andrewconnell/heft-source-map-upload-plugin` has no option for a key, a SAS token or a connection string. It signs in with [`DefaultAzureCredential`](https://learn.microsoft.com/azure/developer/javascript/sdk/authentication/credential-chains#defaultazurecredential-overview) of Azure Identity, such as with `az login`, and the account that builds needs the role **Storage Blob Data Contributor** on the container.
+
+### Does the source map upload plugin create the storage account or the container?
+
+No. `@andrewconnell/heft-source-map-upload-plugin` needs a storage account and a container with the access level **Private** that exist already. Before each upload it asks Azure for the access level of the container, and if everyone may read it, the build fails and nothing is uploaded.
+
+### Do I need the source-maps plugin to upload source maps of an SPFx project?
+
+Yes. SPFx creates no source maps in production builds, so there is nothing to upload without them. The [source-maps plugin](https://heftplugins.andrewconnell.com/plugins/source-maps/) turns them on, so install it together with `@andrewconnell/heft-source-map-upload-plugin`.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24

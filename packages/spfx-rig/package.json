@@ -1,7 +1,7 @@
 {
   "name": "@andrewconnell/spfx-rig",
   "description": "Microsoft's SharePoint Framework rig, with Stylelint, the SPFx doctor, version sync and build metrics already in the build.",
-  "category": "quality",
+  "category": "presets-and-tools",
   "version": "0.0.0",
   "repository": {
     "type": "git",

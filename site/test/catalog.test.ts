@@ -151,8 +151,21 @@ describe("loadCatalog", () => {
     renameSync(join(root, FOLDER), join(root, folder));
     rmSync(join(root, folder, "heft-plugin.json"));
     writeFileSync(join(root, ".release-please-manifest.json"), JSON.stringify({ [folder]: "0.1.0" }));
+    const manifest = join(root, folder, "package.json");
+    writeFileSync(manifest, readFileSync(manifest, "utf8").replace('"quality"', '"presets-and-tools"'));
     const plugins = await loadCatalog(root, unknown);
     expect(plugins).toMatchObject([{ slug: "jest-config-spfx", sourceUrl: expect.stringMatching(/\/packages\/jest-config-spfx$/) }]);
+    expect(plugins[0]?.category).toEqual({ id: "presets-and-tools", label: "Presets and tools", notPlugins: true });
+  });
+
+  it("lists the packages that are not Heft plugins after the plugins", async () => {
+    const plugins = await loadCatalog(REPO, unknown);
+    const groups = plugins.map(({ category }) => category.notPlugins ?? false);
+    expect(groups).toEqual([...groups].sort());
+    expect(plugins.find(({ slug }) => slug === "jest-config-spfx")?.category.notPlugins).toBe(true);
+    expect(plugins.find(({ slug }) => slug === "stylelint")?.category).toEqual({ id: "quality", label: "Code quality" });
+    const slugs = plugins.filter(({ category }) => !category.notPlugins).map(({ slug }) => slug);
+    expect(slugs).toEqual([...slugs].sort((a, b) => a.localeCompare(b)));
   });
 
   it("fails for a Heft plugin without a manifest", async () => {

@@ -168,6 +168,24 @@ Nothing changes in `heft.json`. Add a `.stylelintrc.json` to the project, as the
 - **TypeScript or ESLint has another version than before.** Heft takes both from the project's `devDependencies`, where a new SPFx project has them. If the project removed them, Heft took them from Microsoft's rig, and now takes what npm installed at the top. Add them back to `devDependencies`.
 - **A plugin has a newer version than the rig installs.** The rig accepts the patch releases of each plugin. A release of the rig follows a new minor version of a plugin.
 
+## FAQ
+
+### How do I add Stylelint and other checks to an SPFx build without editing `heft.json`?
+
+Install `@andrewconnell/spfx-rig`, and change `rigPackageName` in `config/rig.json` to it. The rig extends Microsoft's SharePoint Framework (SPFx) rig, so the build of SPFx stays as it is, and adds Stylelint, the SPFx doctor, version sync and build metrics with their default options. You write no `config/heft.json`.
+
+### Does this rig replace Microsoft's SPFx rig?
+
+No. `@andrewconnell/spfx-rig` extends `@microsoft/spfx-web-build-rig`, so keep that package installed. `tsconfig.json`, `config/sass.json` and `config/typescript.json` in the project name it too.
+
+### Can I change an option of a plugin, or turn a plugin off, with this rig?
+
+Yes. The rig has no options, but a `config/heft.json` in the project that extends the rig's file can set the options of a plugin, or set its task to `null` to turn it off.
+
+### Does this rig work in an SPFx project that builds with gulp?
+
+No. The project must build with Heft, as new projects do from SPFx 1.22 on. A project that builds with gulp cannot use `@andrewconnell/spfx-rig`.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24

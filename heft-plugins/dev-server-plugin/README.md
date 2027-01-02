@@ -142,6 +142,32 @@ Each of these errors ends `heft start`.
 - **The browser refuses the address with `ERR_UNSAFE_PORT`:** browsers block some ports, such as 6000 and 6666. Use another one.
 - **The page still loads from the old port:** the address of the page has the port in its query, as `debugManifestsFile`. Open the page with the query string that `heft start` shows, and not from a bookmark.
 
+## FAQ
+
+### How do I run two SPFx projects with heft start at the same time?
+
+Give each project its own port with the `port` option of `@andrewconnell/heft-dev-server-plugin`. Without it, `heft start` in a SharePoint Framework (SPFx) project serves the code from `https://localhost:4321`, or from the port in `config/serve.json`.
+
+### What is the difference between the port option and the port in config/serve.json?
+
+The `port` option of `@andrewconnell/heft-dev-server-plugin` wins when both are set. With `port` in `config/serve.json`, SPFx 1.22 to 1.24 leave the first address of every component in the debug manifests at `https://localhost:4321`, so when another project runs on port 4321, the page can get files of that project.
+
+The plugin corrects that first address as well. `heft build` keeps the port of `config/serve.json`, which matters only if you serve its files with another server.
+
+### Do I need a new development certificate when I change the port?
+
+No. The development certificate of SPFx is for `localhost` and every port, so a port that `@andrewconnell/heft-dev-server-plugin` sets needs no new one.
+
+### Does the dev server plugin change heft build or a production build?
+
+`@andrewconnell/heft-dev-server-plugin` works only in `heft start`, also with `--production`. In `heft build` and `heft build-watch` it does nothing, and says so only with `--verbose`.
+
+### What does the dev server plugin do when another program has the port?
+
+If an option is set, `@andrewconnell/heft-dev-server-plugin` looks for another program on the port before the dev server starts. When it finds one, `heft start` ends with exit code 1 and names the port.
+
+The plugin checks both addresses of `localhost`, `127.0.0.1` and `::1`. SPFx alone ends with the stack of an `EADDRINUSE` error, and sometimes does not notice, because the dev server uses only one of the two.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24
