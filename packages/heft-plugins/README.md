@@ -165,6 +165,24 @@ Run the command without `--yes`, and answer `n`. It prints `Nothing was changed.
 
 To undo the command, remove the plugin's entry from `config/heft.json` and run `npm uninstall` with its package. Delete the file if the command created it.
 
+## FAQ
+
+### How do I add a Heft plugin to an SPFx project with one command?
+
+Run `npx @andrewconnell/heft-plugins add <plugin>` in the folder of the SharePoint Framework (SPFx) project, with the name of a plugin such as `stylelint`. The command installs the plugin's package and adds the plugin to `config/heft.json` in the right place. It shows the change and asks first.
+
+### Does the command overwrite my `config/heft.json`?
+
+No. `@andrewconnell/heft-plugins` only adds. It keeps the comments, the order and the layout of the entries, and every value of the file. When the project has no `config/heft.json`, it creates one.
+
+### Can I run the command in a script or from an AI agent?
+
+Yes. Add `--yes`, and the command makes the change without asking. Without `--yes`, it stops where nobody can answer the question.
+
+### Does the command work with pnpm or yarn?
+
+Yes, in two steps. The command installs with npm, so install the plugin with your package manager first. The command then finds the package in `package.json`, and only changes `config/heft.json`.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24

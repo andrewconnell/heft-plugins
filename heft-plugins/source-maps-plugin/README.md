@@ -205,6 +205,30 @@ With no options, open the bundle in the Sources panel of the developer tools in 
 - **`Nothing to do …`** The task is in a phase where it has nothing to change. The message says where it belongs.
 - **The browser still uses the old address after you change `sourceMappingUrl`.** The hash in a bundle's name does not depend on it, so the browser or the CDN can have the old bundle. Change the code or clear the cache.
 
+## FAQ
+
+### Does SharePoint Framework create source maps in production builds?
+
+No. Production builds of SPFx projects have no source maps, so an error in a deployed web part shows a position in minified code. `@andrewconnell/heft-source-maps-plugin` turns on the maps that SPFx can create, but has no setting for.
+
+### Are the source maps deployed with my SPFx solution?
+
+Not without options. `@andrewconnell/heft-source-maps-plugin` creates the maps in `dist` on the computer that builds, and the bundles do not point to them. In production builds, SPFx leaves the maps out of the `release` folder, and the plugin keeps it that way.
+
+### Does the source maps plugin change development builds or heft start?
+
+No. In `heft build`, `heft build-watch` and `heft start`, `@andrewconnell/heft-source-maps-plugin` does nothing, because SPFx creates maps in development builds itself. In `heft start --production`, it creates the maps and points the bundles to them on the dev server.
+
+### Does the source maps plugin upload the maps when I set sourceMappingUrl?
+
+No. With `sourceMappingUrl`, the bundles of a production build point to their maps in that folder, and you publish the maps. Until the `.map` files from `dist` are in that folder, the bundles point to files that nobody can load. The web parts work, but the browser's developer tools show a warning.
+
+### Who can read the source maps when they are in the .sppkg file?
+
+With `includeInPackage` of `@andrewconnell/heft-source-maps-plugin`, those who get the `.sppkg` file can read the maps, and so can everyone who can load the bundles after it is deployed. If the tenant uses the public Microsoft 365 CDN, that can be everyone on the internet.
+
+Do not use `includeInPackage` for code that must stay private, or in packages that you give or sell to others.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24

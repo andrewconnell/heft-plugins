@@ -167,6 +167,34 @@ The first messages start with `Could not add "plugins[0]" (…) in config/heft.j
 - **`Nothing to add. List webpack plugins …`** The build passes. Set the `plugins` option.
 - **`Nothing to add to: this phase has no webpack task …`** The build passes. Move the task to the phase that runs webpack, which is `build` in SPFx projects.
 
+## FAQ
+
+### How do I add a webpack plugin to an SPFx project that has no webpack.config.js?
+
+Install `@andrewconnell/heft-webpack-plugins-plugin`, and list the webpack plugins and their options in `config/heft.json`. This Heft plugin adds them to the SharePoint Framework (SPFx) build, after the webpack plugins that the build has, without a patch file or code. It works with webpack's own plugins and with the ones that you install from npm.
+
+### Do I need to install webpack to use one of its built-in plugins, such as BannerPlugin?
+
+No. With `@andrewconnell/heft-webpack-plugins-plugin`, `"package": "webpack"` is the webpack that runs the build, which SPFx brings. Set `export` to the name of the plugin, such as `BannerPlugin`, because webpack has many plugins.
+
+Do not install webpack for this. If another package needs it in your project, install the version of the build, and no other.
+
+### Which webpack plugins cannot be added from JSON options?
+
+`@andrewconnell/heft-webpack-plugins-plugin` takes a plugin's options as JSON, so a setting that needs a function, a regular expression or an environment variable cannot be written. A plugin with more than one argument, such as `NormalModuleReplacementPlugin`, cannot be used either. For such a plugin, use `config/spfx-customize-webpack.js`.
+
+Only installed packages are accepted. A path to a file in the project, such as `./my-plugin.js`, is not.
+
+### Can I use this plugin together with webpack-patch.json and spfx-customize-webpack.js?
+
+Yes. The project's `config/webpack-patch.json` and `config/spfx-customize-webpack.js` run after `@andrewconnell/heft-webpack-plugins-plugin`, so they can still change or remove the webpack plugins that it added.
+
+### Are the webpack plugins added in production builds and in heft start?
+
+Yes. `@andrewconnell/heft-webpack-plugins-plugin` adds the webpack plugins in development, production and watch builds.
+
+Webpack gets its config once, so `heft start` and `heft build-watch` create the plugins once. Start them again after you change `config/heft.json` or update a package.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24

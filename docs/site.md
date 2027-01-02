@@ -1,6 +1,6 @@
 # The catalog site
 
-`site/` builds the site for `heftplugins.andrewconnell.com`: a home page with search and categories, and one page per plugin. It is its own npm package, outside the Rush workspace.
+`site/` builds the site for `heftplugins.andrewconnell.com`: a home page with search and categories, one page per plugin, and three pages about the site. It is its own npm package, outside the Rush workspace.
 
 ## Commands
 
@@ -21,17 +21,20 @@ The browser tests need Chromium once: `npx playwright install chromium`. The fir
 
 A new plugin needs no change in `site/`. A package in `packages/` gets a page in the same way, at `/plugins/<folder name>/`, and needs no "Options" section.
 
+The home page lists the packages of `packages/` apart from the plugins: under their own heading, "Presets and tools", below the plugins, with their own filter after the categories of the plugins. They are the packages whose `category` is `presets-and-tools`, and `scripts/plugin-rules.mts` checks that these are the packages of `packages/` and no others ([ADR 0031](adrs/0031-packages-that-are-not-plugins-share-one-category.md)). The search covers both lists, and the line above the cards counts them apart: "20 plugins and 1 preset or tool".
+
 | On the page | From |
 | --- | --- |
 | Name, summary, search keywords | `name`, `description` and `keywords` in `package.json` |
 | Name on the home page's cards, above the package name | The folder name, with each word capitalized. Words such as "CSP" and "SPFx" are listed in `WORDS` in `site/src/content/site.ts` |
-| Category | `category` in `package.json` |
+| Category, or the group "Presets and tools" | `category` in `package.json` |
 | Text, `heft.json` snippet, options, examples | `README.md`, one section per `##` heading |
 | Supported SPFx versions | The `SPFx … to …` item under "Supported versions" in `README.md` |
+| Questions and answers, on the page and in its structured data | The `## FAQ` section of `README.md` |
 | Version and downloads | npm, when the site builds |
 | Agent runbook, the last section, with buttons to copy the agent prompt and the runbook | `RUNBOOK.md`, without its title |
 | `llms.txt`, which the agent prompt points to | `RUNBOOK.md` |
-| `index.md` | `README.md`, with the version and the links that the page adds |
+| `index.md` | `README.md`, with the facts, the install command and the agent prompt that the page adds, then `RUNBOOK.md` as the last section |
 
 The README's line of links to the site is for people who come from npm. The page and its `index.md` have those links already, so the build leaves the line out.
 
@@ -41,12 +44,28 @@ The build fails, and names the file, when:
 - an option in the JSON schema has no row in the options table
 - the README does not start with a `# ` title
 - "Supported versions" has no item such as "SPFx 1.22 to 1.24"
+- the "FAQ" section has anything but `### ` questions that end with `?`, each with an answer of paragraphs only
 - a code block has a language that Chroma does not know. Use one that it knows, or `text`
 - the README or the runbook has Markdown that the site cannot show: HTML other than comments, images, footnotes, task lists, strikethrough, `---`, an entity such as `&mdash;`, or a relative link that is not written as `[text](address)`
 
 The runbook's headings get ids that start with `runbook:`, because a README can have the same headings. Its section is `#page:runbook`.
 
 This also covers a plugin that is not released yet, so a problem fails the pull request that brings it. Pull requests test the site only when a file in `site/` or a file that the site shows or imports changes, as `scripts/affected.mts` lists.
+
+## About, contact and privacy pages
+
+`/about/`, `/contact/` and `/privacy/` say who is behind the site, where to ask, and what the site and the plugins record. Every page's footer links to them, and each is in the sitemap and in `llms.txt`, with an `index.md` beside it.
+
+| Part | Where |
+| --- | --- |
+| Text | `site/content/pages/<name>.md`: a `# ` title, then sections with `## ` headings. It can use the Markdown that a README can |
+| Description, footer label and schema.org type | `TEXT_PAGES` in `site/src/content/site.ts` |
+| The sentence about analytics, on the privacy page and in the footer | `ANALYTICS_NOTE` in the same file. The privacy page has it where its text says `{{analytics}}` |
+
+- **These pages speak for Andrew.** He reads a change to their text before it is merged. Write only what the code or he confirms: what the site stores, which services see a request, and where to send a report.
+- **The privacy page follows the build.** A build without analytics, such as a fork's, says that it runs none.
+- **No email address.** The contact page leads to GitHub issues and to the contact page of `www.andrewconnell.com`.
+- **To add a page,** add it to `TEXT_PAGES` and write its file. The build fails when the file has no title, or has a `{{mark}}` that it does not know.
 
 ## Code blocks
 
@@ -70,19 +89,49 @@ To raise the version, when `www.andrewconnell.com` moves to a Hugo with another 
 
 Link previews of every page show `site/public/social.png`. Its source is `site/social/card.html`, and the comment at the top of that file has the command that makes the PNG again. The tags come from `socialImage` in `site/src/content/site.ts`.
 
+## Structured data
+
+The home page has JSON-LD, from `site/src/generate/jsonld.ts`. It names the site as a `WebSite` and Andrew Connell as its publisher, and lists the plugins as the cards do: the plugins, then the presets and tools. The pages about the site have an `AboutPage`, a `ContactPage` or a `WebPage` in place of the list. The `@id` of the person is the one that `www.andrewconnell.com` uses, so the two sites name the same person. Add only values that the page shows.
+
+A plugin's page has three more entities:
+
+| Entity | What it says |
+| --- | --- |
+| `WebPage` | The page, as a part of the site |
+| `BreadcrumbList` | The links above the page's title: all plugins, then the category, then the page |
+| `SoftwareSourceCode` | The package: its name, description, version, source and npm address |
+
+The package is a `SoftwareSourceCode` and not a `SoftwareApplication`. Google accepts a `SoftwareApplication` only with a rating or a review, and the plugins have none, so every page would be reported as an invalid item.
+
+### Questions and answers
+
+A page with an "FAQ" section also has a `FAQPage`, with each question and the text of its answer.
+
+- **On a plugin's page,** the section is `## FAQ` in the package's `README.md`, after "Troubleshooting". Each `### ` heading is a question, and the paragraphs under it are its answer. An answer has no list, code block or table, because the structured data has it as text.
+- **On the home page,** the section is `site/content/home.md`, in the same form. The page shows it under the plugins, and `index.md` has it too. It speaks for Andrew, as the pages about the site do, so he reads a change to it before it is merged.
+- **An answer says only what the page says elsewhere.** Structured data describes the page, and does not add to it.
+- **The questions are not in the page's contents list.** They are sentences, and too long for it.
+- **Google shows no FAQ result for this site.** Since 2023 it shows them only for well-known government and health sites. The `FAQPage` is for other search engines and for answer engines.
+
+`site/src/content/faq.ts` reads the section for the structured data, and the build fails when the section has another form.
+
 ## Files for agents
 
 The build writes these from the same data as the pages, so a new plugin needs no change here either.
 
 | File | What it is |
 | --- | --- |
-| `/llms.txt` and `/index.md` | Every plugin by category: what it does, its page and its runbook |
-| `/catalog.json` | The same plugins as data |
-| `/plugins/<name>/index.md` | The plugin's page as Markdown |
+| `/llms.txt` | Every plugin by category: what it does, its page and its runbook. Then the presets and tools, and the pages about the site |
+| `/index.md` | The home page as Markdown: what each card says, by category, then the presets and tools under their own heading |
+| `/catalog.json` | The same list as data, in `plugins`. A preset or tool has the `category` `presets-and-tools` |
+| `/plugins/<name>/index.md` | The plugin's page as Markdown, with the runbook as its last section |
 | `/plugins/<name>/llms.txt` | The runbook, with a link to the README at the end |
+| `/about/index.md`, `/contact/index.md`, `/privacy/index.md` | The pages about the site as Markdown |
 | `/robots.txt` | Allows every crawler. `Content-Signal` allows search and answers, and not training |
 
 Every page points to its Markdown and its runbook, in the head and in links that only agents see. Relative links in a README or a runbook become links to GitHub.
+
+A page and its `index.md` say the same. When a page gets a new part, write that part in its Markdown too, from the same data. `renderHomeMarkdown` and `renderPluginMarkdown` in `site/src/generate/agents.ts` write the two files, and a test fails when a heading of a plugin's page is not in its Markdown.
 
 ## When a plugin appears
 

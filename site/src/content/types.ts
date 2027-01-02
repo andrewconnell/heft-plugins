@@ -21,6 +21,11 @@ export type Block =
 export interface Category {
   id: string;
   label: string;
+  /**
+   * Set for the group of the packages that are not Heft plugins. The site
+   * lists it apart, after the categories of the plugins.
+   */
+  notPlugins?: true;
 }
 
 /** What the home page shows and searches. */
@@ -59,9 +64,23 @@ export interface PluginPage extends PluginSummary {
   };
 }
 
+/** A page of text about the site: about, contact or privacy. */
+export interface TextPage {
+  /** The page's path: "about" is at /about/. */
+  slug: string;
+  title: string;
+  description: string;
+  /** The schema.org type of the page. */
+  type: "AboutPage" | "ContactPage" | "WebPage";
+  /** The text between the title and the first section. */
+  intro: Block[];
+  sections: Section[];
+}
+
 export type Page = (
-  | { kind: "home"; plugins: PluginSummary[] }
+  | { kind: "home"; plugins: PluginSummary[]; /** The questions under the plugins. See content/home.md. */ faq?: Section }
   | { kind: "plugin"; plugin: PluginPage }
+  | { kind: "text"; page: TextPage }
   | { kind: "not-found" }
 ) & {
   /** Set in the build that is deployed and in the copy that the browser tests use. */

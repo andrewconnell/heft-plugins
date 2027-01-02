@@ -277,6 +277,34 @@ it('greets', () => {
 - **`Cannot find module '…/@jest/core/build/watch.js'` in `heft test-watch`,** in SPFx 1.24.2. That is a bug in the Heft Jest plugin that SPFx brings, and it is there without this package. Use `heft test`. In SPFx 1.22, `test-watch` works, and runs every test again after a change to the code or the strings.
 - **`coverage threshold … not met`, and the build passes.** Heft fails a build for failing tests only. Jest prints the message when you set `coverageThreshold`.
 
+## FAQ
+
+### Why does a Jest test that imports an SPFx web part fail with a missing module error?
+
+A SharePoint Framework (SPFx) project already has Jest, but a test that imports a web part, or only `@microsoft/sp-core-library`, stops with `Cannot find module '@msinternal/…'`. SPFx imports packages that Microsoft does not publish on npm.
+
+`@andrewconnell/jest-config-spfx` is a Jest config that extends the one of SPFx and mocks those packages, so that a test can import and render a real web part.
+
+### Do I need to install Jest, jsdom or ts-jest to test an SPFx project?
+
+No. SPFx brings Jest and jsdom, and `@andrewconnell/jest-config-spfx` uses that same Jest. Jest runs the JavaScript that the build writes to `lib-commonjs`, so do not install `ts-jest` either. The tests run with `heft test`.
+
+### Does this Jest config mock the SPFx packages?
+
+No. With `@andrewconnell/jest-config-spfx`, the SPFx packages run as they are. Only the packages that Microsoft does not publish on npm are mocked, such as `@msinternal/sp-telemetry`, and no other package is.
+
+To replace a mock for one test file, use `jest.mock` or `jest.spyOn` as with any module.
+
+### Can I test React components in an SPFx project with Testing Library?
+
+Yes. `@andrewconnell/jest-config-spfx` has a second config for Testing Library. Set `extends` in `config/jest.config.json` to `@andrewconnell/jest-config-spfx/lib/react.json`, and install Testing Library in the version that fits the project's React. The config loads the matchers, such as `toBeVisible`.
+
+### Does this package replace the Voitanos Jest presets for SPFx?
+
+Yes, in projects that build with Heft. `@andrewconnell/jest-config-spfx` replaces `@voitanos/jest-preset-spfx`, `@voitanos/jest-preset-spfx-react15` and `@voitanos/jest-preset-spfx-react16`. A project that still builds with gulp stays on its preset until it moves to Heft.
+
+Enzyme is not included, so tests that use it are rewritten with Testing Library.
+
 ## Supported versions
 
 - SPFx 1.22 to 1.24

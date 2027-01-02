@@ -42,7 +42,7 @@ The command shows the change and asks before it makes it. You cannot answer its 
    npx heft build --clean
    ```
 
-   Check: the build passes, and the output has a line from the plugin. The plugin's page says which one, under "Configure": the command printed its address, `https://heftplugins.andrewconnell.com/plugins/<plugin>/`. If you cannot read the page, look for a line that starts with `[build:<plugin>]`, or with the phase that the command added in place of `build`. A plugin that needs options says so in one line, and the build continues: say that when you hand back.
+   Check: the build passes, and the output has a line from the plugin. The plugin's page says which one, under "Configure": the command printed its address, which ends in `/plugins/<plugin>/`. If you cannot read the page, look for a line that starts with `[build:<plugin>]`, or with the phase that the command added in place of `build`. A plugin that needs options says so in one line, and the build continues: say that when you hand back.
 
 1. Run the command again, without `--yes`:
 
