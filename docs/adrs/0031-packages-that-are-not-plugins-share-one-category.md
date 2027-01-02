@@ -1,8 +1,8 @@
 ---
 number: "0031"
 title: Packages that are not plugins share one category
-status: Proposed
-approval_date:
+status: Accepted
+approval_date: 2027-01-02
 ---
 
 # Packages that are not plugins share one category
