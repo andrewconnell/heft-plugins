@@ -12,3 +12,11 @@ export function summary(values: Partial<PluginSummary> & { slug: string }): Plug
     ...values,
   };
 }
+
+/** The group of the packages that are not Heft plugins. */
+export const PRESETS = { id: "presets-and-tools", label: "Presets and tools", notPlugins: true } as const;
+
+/** A made-up package that is not a Heft plugin. */
+export function preset(values: Partial<PluginSummary> & { slug: string }): PluginSummary {
+  return summary({ name: `@andrewconnell/${values.slug}`, category: PRESETS, ...values });
+}

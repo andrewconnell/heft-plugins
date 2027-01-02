@@ -3,7 +3,7 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { App } from "../src/App";
 import { mount, stubMatchMedia } from "./dom";
-import { summary } from "./plugins";
+import { preset, summary } from "./plugins";
 
 const plugins = [summary({ slug: "stylelint" }), summary({ slug: "bundle-size", category: { id: "webpack", label: "Webpack" }, downloads: 1234 })];
 
@@ -76,5 +76,53 @@ describe("the home page", () => {
     open("/", []);
     expect(page.container.textContent).toContain("No plugin is published yet");
     expect(page.container.querySelector('input[type="search"]')).toBeNull();
+  });
+
+  describe("with a package that is not a Heft plugin", () => {
+    const all = [...plugins, preset({ slug: "jest-config-spfx", description: "Jest config." })];
+    const sections = () => [...page.container.querySelectorAll("main section[aria-labelledby]")].map((section) => [section.querySelector("h2")?.textContent, [...section.querySelectorAll("h3")].map((heading) => heading.textContent)]);
+    const filters = () => [...page.container.querySelectorAll('[role="group"] button')].map((button) => button.textContent);
+
+    it("lists it in a section of its own, after the plugins, and counts it apart", () => {
+      open("/", all);
+      expect(sections()).toEqual([
+        ["Plugins", ["Stylelint", "Bundle Size"]],
+        ["Presets and tools", ["Jest Config SPFx"]],
+      ]);
+      expect(status()).toBe("2 plugins and 1 preset or tool");
+      expect(page.container.textContent).toContain("not Heft plugins");
+      // its heading names the group, so its card does not
+      const texts = [...page.container.querySelectorAll("main h3")].map((name) => name.closest("li")?.textContent ?? "");
+      expect(texts.map((text) => /^(Code quality|Webpack|Presets and tools)/.exec(text)?.[1])).toEqual(["Code quality", "Webpack", undefined]);
+    });
+
+    it("has a filter for the group, after the categories of the plugins", () => {
+      // "Presets and tools" is before "Webpack" in the alphabet
+      open("/", all);
+      expect(filters()).toEqual(["All", "Code quality", "Webpack", "Presets and tools"]);
+      choose("Presets and tools");
+      expect(sections()).toEqual([
+        ["Plugins", []],
+        ["Presets and tools", ["Jest Config SPFx"]],
+      ]);
+      expect(status()).toBe("1 preset or tool");
+      expect(location.search).toBe("?category=presets-and-tools");
+      expect(page.container.textContent).not.toContain("No plugin matches");
+    });
+
+    it("has no section for the group when a filter leaves nothing in it", () => {
+      open("/?category=webpack", all);
+      expect(sections()).toEqual([["Plugins", ["Bundle Size"]]]);
+      expect(status()).toBe("1 plugin");
+    });
+
+    it("searches the group with the plugins", () => {
+      open("/?q=jest", all);
+      expect(cards()).toEqual(["Jest Config SPFx"]);
+      search("zzz");
+      expect(sections()).toEqual([["Plugins", []]]);
+      expect(status()).toBe("0 plugins");
+      expect(page.container.textContent).toContain("No plugin matches");
+    });
   });
 });

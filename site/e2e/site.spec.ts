@@ -49,6 +49,37 @@ test("searches, and opens a plugin from the result", async ({ page }) => {
   await expect(search).toHaveValue("SCSS lint");
 });
 
+test("lists the packages that are not Heft plugins apart, with a filter of their own", async ({ page, request }) => {
+  await page.goto("/");
+  const group = page.getByRole("region", { name: "Presets and tools" });
+  const plugins = page.getByRole("region", { name: "Plugins", exact: true });
+  await expect(group.getByRole("link", { name: "Jest Config SPFx", exact: true })).toBeVisible();
+  await expect(plugins.getByRole("link", { name: "Stylelint", exact: true })).toBeVisible();
+  await expect(plugins.getByRole("link", { name: "Jest Config SPFx", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveText(/^\d+ plugins and \d+ presets? (or|and) tools?$/);
+  // the group is below every plugin
+  const [lastPlugin, heading] = await Promise.all([plugins.getByRole("listitem").last().boundingBox(), group.getByRole("heading", { level: 2 }).boundingBox()]);
+  expect(heading?.y).toBeGreaterThan((lastPlugin?.y ?? 0) + (lastPlugin?.height ?? 0));
+
+  const filters = page.getByRole("group", { name: "Category" }).getByRole("button");
+  await expect(filters.last()).toHaveText("Presets and tools");
+  await filters.last().click();
+  await expect(page).toHaveURL(/\?category=presets-and-tools$/);
+  await expect(plugins.getByRole("listitem")).toHaveCount(0);
+  await expect(group.getByRole("link", { name: "Jest Config SPFx", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Webpack", exact: true }).click();
+  await expect(group).toHaveCount(0);
+
+  // the files for agents say the same: the group after the categories of the plugins
+  const headings = async (path: string, depth: string): Promise<string[]> => [...(await (await request.get(path)).text()).matchAll(new RegExp(`^${depth} (.*)$`, "gm"))].map((match) => match[1] ?? "");
+  expect((await headings("/llms.txt", "##")).slice(-3)).toEqual(["Presets and tools", "More", "About this site"]);
+  expect(await headings("/index.md", "##")).toEqual(["Plugins", "Presets and tools"]);
+  const catalog = (await (await request.get("/catalog.json")).json()) as { plugins: { slug: string; category: string }[] };
+  const inGroup = catalog.plugins.map(({ category }) => category === "presets-and-tools");
+  expect(inGroup).toEqual([...inGroup].sort());
+  expect(catalog.plugins.find(({ slug }) => slug === "jest-config-spfx")?.category).toBe("presets-and-tools");
+});
+
 test("copies the install command and the agent prompt", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto(PLUGIN);
