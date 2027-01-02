@@ -2,6 +2,7 @@
 // the data that the browser hydrates it with.
 import { agentUrls, pageUrl, shortName, SITE } from "../content/site.ts";
 import type { Analytics, Page } from "../content/types.ts";
+import { renderJsonLd } from "./jsonld.ts";
 
 function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -78,6 +79,7 @@ function renderHead(page: Page): string {
           `<meta name="twitter:card" content="summary_large_image" />`,
         ]
       : [`<meta name="robots" content="noindex" />`]),
+    ...renderJsonLd(page),
     ...(page.analytics ? renderAnalytics(page.analytics) : []),
   ].join("\n    ");
 }

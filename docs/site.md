@@ -70,6 +70,10 @@ To raise the version, when `www.andrewconnell.com` moves to a Hugo with another 
 
 Link previews of every page show `site/public/social.png`. Its source is `site/social/card.html`, and the comment at the top of that file has the command that makes the PNG again. The tags come from `socialImage` in `site/src/content/site.ts`.
 
+## Structured data
+
+The home page has JSON-LD, from `site/src/generate/jsonld.ts`. It names the site as a `WebSite` and Andrew Connell as its publisher, and lists the plugins as the cards do. The `@id` of the person is the one that `www.andrewconnell.com` uses, so the two sites name the same person. Add only values that the page shows.
+
 ## Files for agents
 
 The build writes these from the same data as the pages, so a new plugin needs no change here either.

@@ -1,5 +1,7 @@
 export const SITE = {
   url: "https://heftplugins.andrewconnell.com/",
+  /** The same as `lang` in index.html. */
+  language: "en-US",
   name: "Heft Plugins for SPFx",
   tagline: "Customize your SPFx build with JSON",
   description:
@@ -12,7 +14,8 @@ export const SITE = {
     height: 630,
     alt: "Heft Plugins for SPFx: a horse's head, drawn as a power plug, plugs into one step of a build",
   },
-  author: { name: "Andrew Connell", url: "https://www.andrewconnell.com/" },
+  /** `id` is the one that andrewconnell.com gives him in its own JSON-LD, so the two sites name the same person. */
+  author: { name: "Andrew Connell", url: "https://www.andrewconnell.com/", id: "https://www.andrewconnell.com/#person" },
 } as const;
 
 /**

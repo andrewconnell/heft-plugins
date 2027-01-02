@@ -53,6 +53,49 @@ describe("renderPage", () => {
     }
   });
 
+  describe("the home page's JSON-LD", () => {
+    const home: Page = { kind: "home", plugins: [summary({ slug: "spfx-doctor" }), summary({ slug: "b", description: "</script><script>alert(1)" })] };
+    const block = /<script type="application\/ld\+json">(.*?)<\/script>/.exec(renderPage(TEMPLATE, "", home))?.[1] ?? "";
+    const graph = (JSON.parse(block) as { "@graph": Record<string, unknown>[] })["@graph"];
+    const node = (type: string): Record<string, unknown> | undefined => graph.find((entry) => entry["@type"] === type);
+
+    it("names the site, and the person who publishes it", () => {
+      expect(node("WebSite")).toMatchObject({
+        "@id": "https://heftplugins.andrewconnell.com/#website",
+        name: "Heft Plugins for SPFx",
+        url: "https://heftplugins.andrewconnell.com/",
+        publisher: { "@id": "https://www.andrewconnell.com/#person" },
+      });
+      expect(node("Person")).toEqual({ "@type": "Person", "@id": "https://www.andrewconnell.com/#person", name: "Andrew Connell", url: "https://www.andrewconnell.com/" });
+    });
+
+    it("lists the plugins as the cards do, in their order", () => {
+      expect(node("CollectionPage")).toMatchObject({
+        isPartOf: { "@id": "https://heftplugins.andrewconnell.com/#website" },
+        mainEntity: {
+          "@type": "ItemList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, url: "https://heftplugins.andrewconnell.com/plugins/spfx-doctor/", name: "SPFx Doctor" },
+            { "@type": "ListItem", position: 2, url: "https://heftplugins.andrewconnell.com/plugins/b/", name: "B" },
+          ],
+        },
+      });
+    });
+
+    it("points only to entities that the block has", () => {
+      const ids = new Set(graph.map((entry) => entry["@id"]));
+      const refs = [...block.matchAll(/\{"@id":"([^"]+)"\}/g)].map((match) => match[1]);
+      expect(refs.length).toBeGreaterThan(2);
+      for (const ref of refs) expect(ids).toContain(ref);
+    });
+
+    it("has no list without plugins, and is only on a page that it describes", () => {
+      expect(renderPage(TEMPLATE, "", { kind: "home", plugins: [] })).not.toContain("ItemList");
+      expect(renderPage(TEMPLATE, "", { kind: "plugin", plugin })).not.toContain("ld+json");
+      expect(renderPage(TEMPLATE, "", { kind: "not-found" })).not.toContain("ld+json");
+    });
+  });
+
   it("keeps the 404 page out of search engines", () => {
     const html = renderPage(TEMPLATE, "", { kind: "not-found" });
     expect(html).toContain('<meta name="robots" content="noindex" />');
