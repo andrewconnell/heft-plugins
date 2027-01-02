@@ -1,8 +1,8 @@
 ---
 number: "0030"
 title: The setup command takes each plugin's config from its README
-status: Proposed
-approval_date:
+status: Accepted
+approval_date: 2027-01-02
 ---
 
 # The setup command takes each plugin's config from its README
